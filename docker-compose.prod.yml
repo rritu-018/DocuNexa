@@ -1,0 +1,158 @@
+# Production stack for PaperTrail (PostgreSQL + Rust API + Rust worker + Next.js web).
+#
+# Standalone VPS:
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#
+# Coolify / other Docker PaaS:
+#   Create a "Docker Compose" resource pointing at this file and provide the
+#   variables from docs/DEPLOYMENT_PLAN.md as environment variables/secrets.
+#
+# The API and worker are not published on the host. Browser traffic only
+# reaches `web`; the Next.js server proxies /api/* to `api` over the compose
+# network. Put HTTPS (Coolify's Traefik/Caddy on the host) in front of `web`.
+name: papertrail
+
+x-backend-env: &backend-env
+  PAPERTRAIL_ENV: production
+  PAPERTRAIL_BIND: 0.0.0.0:8080
+  PAPERTRAIL_PUBLIC_ORIGIN: "${PAPERTRAIL_PUBLIC_ORIGIN:?set PAPERTRAIL_PUBLIC_ORIGIN for example https://app.example.com}"
+  PAPERTRAIL_SIGNING_SECRET: "${PAPERTRAIL_SIGNING_SECRET:?set PAPERTRAIL_SIGNING_SECRET with 32 or more random characters}"
+  PAPERTRAIL_COOKIE_SECURE: "true"
+  DATABASE_URL: postgres://${POSTGRES_USER:-papertrail}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-papertrail}
+  PAPERTRAIL_DB_MAX_CONNECTIONS: ${PAPERTRAIL_DB_MAX_CONNECTIONS:-10}
+  PAPERTRAIL_STORAGE_ROOT: /data/documents
+  PAPERTRAIL_STORAGE_BACKEND: ${PAPERTRAIL_STORAGE_BACKEND:-local}
+  BLOB_READ_WRITE_TOKEN: ${BLOB_READ_WRITE_TOKEN:-}
+  PAPERTRAIL_PROVIDER: ${PAPERTRAIL_PROVIDER:-deterministic}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+  OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+  PAPERTRAIL_MAX_UPLOAD_MB: ${PAPERTRAIL_MAX_UPLOAD_MB:-15}
+  PAPERTRAIL_MAX_FILES_PER_UPLOAD: ${PAPERTRAIL_MAX_FILES_PER_UPLOAD:-10}
+  PAPERTRAIL_OCR_TIMEOUT_SECONDS: ${PAPERTRAIL_OCR_TIMEOUT_SECONDS:-90}
+  PAPERTRAIL_AI_TIMEOUT_SECONDS: ${PAPERTRAIL_AI_TIMEOUT_SECONDS:-60}
+  PAPERTRAIL_SESSION_TTL_HOURS: ${PAPERTRAIL_SESSION_TTL_HOURS:-720}
+  PAPERTRAIL_DEMO_ENABLED: ${PAPERTRAIL_DEMO_ENABLED:-false}
+  PAPERTRAIL_EXTRA_ORIGINS: ${PAPERTRAIL_EXTRA_ORIGINS:-}
+  PAPERTRAIL_METRICS_TOKEN: ${PAPERTRAIL_METRICS_TOKEN:-}
+  PAPERTRAIL_LOG_FORMAT: json
+  RUST_LOG: ${RUST_LOG:-info,papertrail_server=info,sqlx=warn}
+
+x-backend-build: &backend-build
+  context: ./backend
+  dockerfile: Dockerfile
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-papertrail}
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set a strong POSTGRES_PASSWORD and URL-encode it for DATABASE_URL}"
+      POSTGRES_DB: ${POSTGRES_DB:-papertrail}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    # No host port: the database is reachable only on the compose network.
+    expose:
+      - "5432"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  api:
+    build: *backend-build
+    image: ${PAPERTRAIL_BACKEND_IMAGE:-papertrail-backend:local}
+    restart: unless-stopped
+    command: ["/usr/local/bin/api"]
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8080"
+    volumes:
+      - files:/data/documents
+    # The Dockerfile healthcheck calls GET /health/ready on :8080.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  worker:
+    build: *backend-build
+    image: ${PAPERTRAIL_BACKEND_IMAGE:-papertrail-backend:local}
+    restart: unless-stopped
+    command: ["/usr/local/bin/worker"]
+    environment:
+      <<: *backend-env
+      PAPERTRAIL_WORKER_CONCURRENCY: ${PAPERTRAIL_WORKER_CONCURRENCY:-2}
+    # Wait for the API so migrations have already run before the worker boots.
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    volumes:
+      - files:/data/documents
+    # The image's baked-in healthcheck expects the API to listen on :8080.
+    # The worker has no HTTP server, so disable the inherited check instead
+    # of reporting a permanently unhealthy container.
+    healthcheck:
+      disable: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Baked into the Next.js standalone rewrite at build time.
+        PAPERTRAIL_API_PROXY_URL: http://api:8080
+    image: ${PAPERTRAIL_WEB_IMAGE:-papertrail-web:local}
+    restart: unless-stopped
+    environment:
+      PAPERTRAIL_API_URL: http://api:8080
+      NODE_ENV: production
+    depends_on:
+      api:
+        condition: service_healthy
+    # Loopback-only by default so a host reverse proxy (or Coolify's proxy
+    # network) can reach it without exposing Next.js directly to the internet.
+    ports:
+      - "127.0.0.1:${PAPERTRAIL_WEB_PORT:-3000}:3000"
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pgdata:
+  files:

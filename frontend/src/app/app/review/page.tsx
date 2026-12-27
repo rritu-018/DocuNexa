@@ -244,7 +244,39 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                   }
                 />
               </CardHeader>
-              <div className="overflow-x-auto">
+              <div className="divide-y divide-line/80 sm:hidden">
+                {remaining.map((item) => (
+                  <Link key={item.id} href={`/app/documents/${item.id}`} className="block min-w-0 px-4 py-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium text-ink">{item.vendor_name ?? item.filename}</p>
+                        <p className="mt-0.5 truncate text-[11px] text-muted">
+                          {item.document_number ?? item.filename} · {item.document_type_label}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-right text-[12.5px] font-medium numeric text-ink">
+                        {formatMoney(item.total_amount, item.currency)}
+                      </span>
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <ReviewBadge status={item.review_status} label={item.review_status_label} />
+                      {item.issue_count > 0 ? (
+                        <span
+                          className={`inline-flex items-center gap-1 text-[10.5px] ${item.critical_count > 0 ? "text-danger" : "text-warning"}`}
+                        >
+                          {item.critical_count > 0 ? <AlertTriangle className="size-3" /> : null}
+                          {item.issue_count} issue{item.issue_count === 1 ? "" : "s"}
+                          {item.critical_count > 0 ? ` · ${item.critical_count} critical` : ""}
+                        </span>
+                      ) : (
+                        <span className="text-[10.5px] text-muted">No issues</span>
+                      )}
+                      <span className="text-[10.5px] text-muted">{relativeTime(item.created_at)}</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[760px] border-collapse text-left">
                   <thead>
                     <tr className="border-y border-line bg-paper-deep/30 text-[9.5px] uppercase tracking-[0.12em] text-muted">

@@ -5,6 +5,10 @@ use std::time::{Duration, Instant};
 /// Small bounded in-memory fixed-window limiter. Suitable for a single API
 /// instance. In a multi-instance deployment this should be replaced with a
 /// shared limiter (e.g. Redis) — the interface is intentionally small.
+///
+/// Note: For deployments behind a load balancer with multiple instances,
+/// replace this with a Redis-backed shared rate limiter to prevent
+/// rate bypass across instances.
 pub struct RateLimiter {
     entries: Mutex<HashMap<String, Window>>,
     max_entries: usize,

@@ -22,7 +22,7 @@ use crate::error::{ApiError, ApiResult, FieldError};
 use crate::routes::auth::enforce;
 use crate::routes::{
     money, report_has_blockers, require_workspace, AuditDto, DocumentDto, DocumentListItemDto,
-    FieldDto, LineItemDto, ValidationDto,
+    FieldDto, LineItemDto, ValidationDto, field_status,
 };
 use crate::services::documents::{self, DocumentFilters};
 use crate::services::jobs;
@@ -529,6 +529,12 @@ async fn file_url(
     ctx: AuthContext,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<FileUrlResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("file-url:{}", ctx.user.id),
+        60,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     documents::fetch_document(&state.pool, workspace.workspace_id, id)
         .await?
@@ -559,6 +565,12 @@ async fn correct_fields(
     Path(id): Path<Uuid>,
     Json(body): Json<CorrectionRequest>,
 ) -> ApiResult<Json<DetailResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("correct-fields:{}", ctx.user.id),
+        60,
+        3600,
+    )?;
     require_workspace(&ctx)?;
     if body.corrections.is_empty() {
         return Err(ApiError::BadRequest("No corrections were provided.".into()));
@@ -618,6 +630,12 @@ async fn rerun_validation(
     ctx: AuthContext,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<DetailResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("rerun-validation:{}", ctx.user.id),
+        30,
+        3600,
+    )?;
     apply_corrections_and_validate(
         &state,
         &ctx,
@@ -914,30 +932,18 @@ async fn apply_corrections_and_validate(
     Ok(())
 }
 
-fn field_status(issues: Option<&[&papertrail_core::models::ValidationIssue]>) -> &'static str {
-    match issues {
-        Some(list) if !list.is_empty() => {
-            match list
-                .iter()
-                .map(|i| i.severity)
-                .max()
-                .unwrap_or(Severity::Info)
-            {
-                Severity::Critical => "critical",
-                Severity::Error => "error",
-                Severity::Warning => "warning",
-                Severity::Info => "valid",
-            }
-        }
-        _ => "valid",
-    }
-}
 
 async fn retry_processing(
     State(state): State<Arc<AppState>>,
     ctx: AuthContext,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Response> {
+    enforce(
+        &state.limiter,
+        &format!("retry-processing:{}", ctx.user.id),
+        30,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     let mut tx = state.pool.begin().await?;
     let doc = documents::fetch_document_for_update(&mut tx, workspace.workspace_id, id)
@@ -987,6 +993,12 @@ async fn approve_document(
     Path(id): Path<Uuid>,
     Json(body): Json<ApproveRequest>,
 ) -> ApiResult<Json<DetailResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("approve-document:{}", ctx.user.id),
+        30,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     if !workspace.role.can_approve() {
         return Err(ApiError::Forbidden(
@@ -1113,6 +1125,12 @@ async fn reject_document(
     Path(id): Path<Uuid>,
     Json(body): Json<RejectRequest>,
 ) -> ApiResult<Json<DetailResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("reject-document:{}", ctx.user.id),
+        30,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     if !workspace.role.can_approve() {
         return Err(ApiError::Forbidden(
@@ -1167,6 +1185,12 @@ async fn document_activity(
     ctx: AuthContext,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Vec<AuditDto>>> {
+    enforce(
+        &state.limiter,
+        &format!("activity:{}", ctx.user.id),
+        120,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     documents::fetch_document(&state.pool, workspace.workspace_id, id)
         .await?
@@ -1181,6 +1205,12 @@ async fn delete_document(
     ctx: AuthContext,
     Path(id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
+    enforce(
+        &state.limiter,
+        &format!("delete-document:{}", ctx.user.id),
+        30,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     if !workspace.role.can_manage_workspace() {
         return Err(ApiError::Forbidden(
@@ -1218,6 +1248,12 @@ async fn download_signed_file(
     ctx: AuthContext,
     Path(token): Path<String>,
 ) -> ApiResult<Response> {
+    enforce(
+        &state.limiter,
+        &format!("download:{}", ctx.user.id),
+        100,
+        3600,
+    )?;
     let verified = verify_file_url(&state.config.signing_secret, &token)
         .ok_or_else(|| ApiError::Forbidden("This file link is invalid or has expired.".into()))?;
     if verified.user_id != ctx.user.id

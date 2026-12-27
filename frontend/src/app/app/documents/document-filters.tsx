@@ -89,7 +89,7 @@ function DocumentFiltersPanel({ total }: { total: number }) {
     );
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-3 shadow-[0_1px_0_rgba(255,255,255,0.7)_inset]">
+    <div className="rounded-xl border border-line bg-surface p-3">
       <div className="flex flex-col gap-2.5">
         <form
           className="flex w-full min-w-0 items-center gap-2 sm:max-w-[440px]"

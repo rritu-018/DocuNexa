@@ -77,7 +77,10 @@ pub fn app(state: Arc<AppState>) -> Router {
             state.clone(),
             middleware::csrf_guard,
         ))
-        .layer(axum::middleware::from_fn(middleware::security_headers))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            middleware::security_headers,
+        ))
         .layer(axum::middleware::from_fn(middleware::request_context))
         .with_state(state)
 }
@@ -88,6 +91,7 @@ async fn health(State(state): State<Arc<AppState>>) -> impl IntoResponse {
         "service": "papertrail-api",
         "version": env!("CARGO_PKG_VERSION"),
         "uptime_seconds": (chrono::Utc::now() - state.started_at).num_seconds().max(0),
+        "worker_id": state.config.worker_id,
     }))
 }
 

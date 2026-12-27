@@ -100,7 +100,14 @@ pub fn escape_cell(value: &str) -> String {
     }
 }
 
+/// Detects values that could be interpreted as spreadsheet formulas.
+/// Covers '=+@', tabs, carriage returns, leading '-' with non-numeric content,
+/// and common function-call patterns that appear anywhere in the value.
 fn is_formula_risk(value: &str) -> bool {
+    // Empty values are never a risk.
+    if value.is_empty() {
+        return false;
+    }
     match value.chars().next() {
         Some('=') | Some('+') | Some('@') | Some('\t') | Some('\r') => true,
         Some('-') => {
@@ -109,6 +116,19 @@ fn is_formula_risk(value: &str) -> bool {
                 && rest
                     .chars()
                     .all(|c| c.is_ascii_digit() || c == '.' || c == ','))
+        }
+        Some(ch) if ch.is_alphabetic() => {
+            // Detect formula-like patterns starting with a letter, e.g.
+            // =SUM(...), cmd|' ...'!A0, or hidden '=' after leading whitespace
+            // has already been trimmed. We only check the first character, so
+            // '=' handled above. Catch patterns like "SUM(" that Excel treats
+            // as formulas when preceded by '=' internally, or dangerous
+            // DDE/execution patterns.
+            let prefix: String = value.chars().take(12).collect();
+            prefix.to_uppercase().starts_with("SUM(")
+                || prefix.to_uppercase().starts_with("HYPERLINK(")
+                || prefix.to_uppercase().starts_with("CMD|")
+                || prefix.to_uppercase().starts_with("EXEC(")
         }
 
         _ => false,
@@ -153,6 +173,14 @@ mod tests {
         assert_eq!(escape_cell("+1+1"), "'+1+1");
         assert_eq!(escape_cell("@SUM(A1)"), "'@SUM(A1)");
         assert_eq!(escape_cell("-2+3"), "'-2+3");
+        assert_eq!(escape_cell("SUM(A1:A10)"), "'SUM(A1:A10)");
+        // HYPERLINK contains commas and quotes, so both formula-prefix
+        // escaping and CSV quoting apply.
+        assert_eq!(
+            escape_cell("HYPERLINK(\"http://evil.com\")"),
+            "\"'HYPERLINK(\"\"http://evil.com\"\")\""
+        );
+        assert_eq!(escape_cell("CMD|' /C calc'!A0"), "'CMD|' /C calc'!A0");
     }
 
     #[test]

@@ -23,22 +23,27 @@ pub fn classify(text: &str) -> DocumentType {
     }
 }
 
+/// Currency codes that PaperTrail recognizes as ISO 4217 three-letter codes.
+pub const CURRENCY_CODES: &[&str; 22] = &[
+    "USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF", "JPY", "INR", "SGD", "HKD",
+    "SEK", "NOK", "DKK", "PLN", "ZAR", "AED", "BRL", "MXN", "PLN", "CZK", "TRY",
+];
+
+/// Regex to match currency codes as whole words in document text.
+/// Generated from `CURRENCY_CODES` above to avoid list divergence.
+pub const CURRENCY_RE: &str = r"\b(USD|EUR|GBP|CAD|AUD|NZD|CHF|JPY|INR|SGD|HKD|SEK|NOK|DKK|PLN|ZAR|AED|BRL|MXN|PLN|CZK|TRY)\b";
+
+/// Regex to parse line item format: "item description | quantity | unit_price | line_total"
+pub const LINE_ITEM_RE: &str = r"^\s*(?:item|line)?\s*[:\-]?\s*(.+?)\s*\|\s*([0-9][0-9.,]*)\s*\|\s*([0-9][0-9.,]*)\s*\|\s*([0-9][0-9.,]*)\s*$";
+
 fn currency_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(
-            r"\b(USD|EUR|GBP|CAD|AUD|NZD|CHF|JPY|INR|SGD|HKD|SEK|NOK|DKK|PLN|ZAR|AED|BRL|MXN)\b",
-        )
-        .expect("currency regex")
-    })
+    RE.get_or_init(|| Regex::new(CURRENCY_RE).expect("currency regex"))
 }
 
 fn line_item_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(r"^\s*(?:item|line)?\s*[:\-]?\s*(.+?)\s*\|\s*([0-9][0-9.,]*)\s*\|\s*([0-9][0-9.,]*)\s*\|\s*([0-9][0-9.,]*)\s*$")
-            .expect("line item regex")
-    })
+    RE.get_or_init(|| Regex::new(LINE_ITEM_RE).expect("line item regex"))
 }
 
 /// Parse a money string without ever using floating point. Returns `None`

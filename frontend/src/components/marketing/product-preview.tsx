@@ -1,7 +1,5 @@
 import {
   AlertTriangle,
-  Check,
-  CheckCircle2,
   ChevronRight,
   FileText,
   History,
@@ -13,23 +11,22 @@ import { cn } from "@/lib/utils";
 
 export function ProductPreview({ className }: { className?: string }) {
   return (
-    <div className={cn("relative", className)}>
-      <div className="absolute -inset-6 rounded-[2rem] bg-[radial-gradient(ellipse_at_top_right,rgba(122,162,247,0.14),transparent_60%)] blur-xl" />
-      <div className="relative overflow-hidden rounded-2xl border border-line-strong/80 bg-surface shadow-lift">
+    <div className={className}>
+      <div className="relative overflow-hidden rounded-lg border border-line bg-surface shadow-lift">
         <div className="flex h-11 items-center justify-between border-b border-line bg-paper px-3.5">
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             <span className="size-2.5 rounded-full bg-danger" />
             <span className="size-2.5 rounded-full bg-amber" />
             <span className="size-2.5 rounded-full bg-success" />
           </div>
-          <div className="flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1 text-[9.5px] text-muted">
-            <ShieldCheck className="size-2.5 text-pine" />
-            app.papertrail.local / review
+          <div className="flex min-w-0 items-center gap-1.5 truncate rounded-md border border-line bg-surface px-2.5 py-1 text-[9.5px] text-muted sm:text-[10.5px]">
+            <ShieldCheck className="size-2.5 shrink-0 text-pine" />
+            <span className="truncate">app.papertrail.local / review</span>
           </div>
-          <div className="w-10" />
+          <div className="hidden w-10 shrink-0 sm:block" />
         </div>
 
-        <div className="grid grid-cols-[132px_1fr] sm:grid-cols-[148px_1fr]">
+        <div className="grid sm:grid-cols-[148px_1fr]">
           <div className="hidden border-r border-line bg-paper-deep px-3 py-4 text-muted sm:block">
             <div className="flex items-center gap-1.5 px-1.5">
               <span className="flex size-5 items-center justify-center rounded border border-line bg-surface text-[9px] font-semibold text-ink">
@@ -58,7 +55,7 @@ export function ProductPreview({ className }: { className?: string }) {
                 >
                   <span>{item.label}</span>
                   {item.count ? (
-                    <span className="rounded-full bg-gold/20 px-1.5 text-[8px] text-gold">
+                    <span className="rounded-full bg-paper-deep px-1.5 text-[8px] text-muted">
                       {item.count}
                     </span>
                   ) : null}
@@ -67,7 +64,7 @@ export function ProductPreview({ className }: { className?: string }) {
             </div>
             <div className="mt-6 border-t border-line/70 pt-3">
               <div className="flex items-center gap-1.5 text-[9px] text-muted">
-                <span className="size-1.5 animate-pulse-soft rounded-full bg-success" />
+                <span className="size-1.5 rounded-full bg-success" />
                 Worker online
               </div>
               <p className="mt-1.5 text-[8px] leading-relaxed text-muted">
@@ -77,28 +74,28 @@ export function ProductPreview({ className }: { className?: string }) {
           </div>
 
           <div className="min-w-0 bg-paper">
-            <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <span className="text-[10.5px] font-medium text-ink">Review queue</span>
-                <Badge variant="warning" className="px-1.5 py-0 text-[8.5px]">
+            <div className="flex items-center justify-between border-b border-line bg-surface px-3 py-2.5 sm:px-4">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="truncate text-[11px] font-medium text-ink sm:text-[10.5px]">Review queue</span>
+                <Badge variant="warning" className="shrink-0 px-1.5 py-0 text-[8.5px]">
                   3 waiting
                 </Badge>
               </div>
-              <div className="flex items-center gap-1.5 text-[9px] text-muted">
-                <span className="rounded border border-line bg-surface px-1.5 py-0.5">Skip</span>
+              <div className="flex shrink-0 items-center gap-1.5 text-[9px] text-muted">
+                <span className="hidden rounded border border-line bg-surface px-1.5 py-0.5 min-[420px]:inline">Skip</span>
                 <span className="rounded bg-paper-deep px-1.5 py-0.5 text-muted">Approve</span>
               </div>
             </div>
 
             <div className="grid gap-0 lg:grid-cols-[1.02fr_1fr]">
-              <div className="border-b border-line p-3.5 lg:border-b-0 lg:border-r">
-                <div className="mx-auto max-w-[230px] rounded-md border border-line bg-surface p-3 shadow-[0_10px_30px_-20px_rgba(0,0,0,0.5)]">
+              <div className="border-b border-line p-3 sm:p-3.5 lg:border-b-0 lg:border-r">
+                <div className="mx-auto w-full max-w-[320px] rounded-md border border-line bg-surface p-3 shadow-soft sm:max-w-[230px]">
                   <div className="flex items-start justify-between">
                     <div>
-                      <p className="font-display text-[11px] font-semibold leading-tight text-ink">
+                      <p className="font-display text-[12px] font-semibold leading-tight text-ink sm:text-[11px]">
                         Meridian Freight Ltd.
                       </p>
-                      <p className="text-[7.5px] uppercase tracking-[0.12em] text-muted">
+                      <p className="text-[8.5px] uppercase tracking-[0.12em] text-muted sm:text-[7.5px]">
                         Supplier invoice
                       </p>
                     </div>
@@ -106,7 +103,7 @@ export function ProductPreview({ className }: { className?: string }) {
                       Review
                     </span>
                   </div>
-                  <div className="mt-3 space-y-1 border-y border-line py-2 text-[7.5px] text-muted">
+                  <div className="mt-3 space-y-1 border-y border-line py-2 text-[9px] text-muted sm:text-[7.5px]">
                     <div className="flex justify-between">
                       <span>Invoice no.</span>
                       <span className="font-medium text-ink">INV-77120</span>
@@ -120,7 +117,7 @@ export function ProductPreview({ className }: { className?: string }) {
                       <span className="font-medium text-ink">24 Oct 2026</span>
                     </div>
                   </div>
-                  <div className="mt-2 space-y-1.5 text-[7.5px]">
+                  <div className="mt-2 space-y-1.5 text-[9px] sm:text-[7.5px]">
                     <div className="flex justify-between border-b border-dashed border-line pb-1">
                       <span className="text-muted">LTL freight, 3 pallets</span>
                       <span className="font-medium text-ink">1,200.00</span>
@@ -133,20 +130,20 @@ export function ProductPreview({ className }: { className?: string }) {
                       <span>Tax</span>
                       <span>96.00</span>
                     </div>
-                    <div className="flex justify-between border-t border-line pt-1 text-[9px] font-semibold text-ink">
+                    <div className="flex justify-between border-t border-line pt-1 text-[10px] font-semibold text-ink sm:text-[9px]">
                       <span>Total due</span>
                       <span>1,350.00</span>
                     </div>
                   </div>
-                  <div className="mt-3 flex items-center gap-1 text-[6.5px] text-muted">
+                  <div className="mt-3 flex items-center gap-1 text-[8px] text-muted sm:text-[6.5px]">
                     <FileText className="size-2" /> 1 of 1 page · PDF
                   </div>
                 </div>
               </div>
 
-              <div className="p-3.5">
+              <div className="p-3 sm:p-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[9px] font-semibold uppercase tracking-[0.14em] text-muted">
+                  <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted sm:text-[9px]">
                     Extracted fields
                   </span>
                   <MoreHorizontal className="size-3 text-muted" />
@@ -170,14 +167,14 @@ export function ProductPreview({ className }: { className?: string }) {
                       className="group flex items-center justify-between gap-2 rounded border border-transparent px-1.5 py-1 hover:border-line hover:bg-surface"
                     >
                       <div className="min-w-0">
-                        <p className="text-[7.5px] text-muted">{field.label}</p>
-                        <p className="truncate text-[9px] font-medium text-ink">{field.value}</p>
+                        <p className="text-[8.5px] text-muted sm:text-[7.5px]">{field.label}</p>
+                        <p className="truncate text-[10.5px] font-medium text-ink sm:text-[9px]">{field.value}</p>
                       </div>
                       <span
                         className={cn(
-                          "shrink-0 rounded-full px-1.5 py-0.5 text-[6.5px] font-medium",
+                          "shrink-0 rounded-full px-1.5 py-0.5 text-[7.5px] font-medium sm:text-[6.5px]",
                           field.tone === "edited"
-                            ? "bg-warning-soft text-amber"
+                            ? "bg-warning-soft text-warning"
                             : "bg-success-soft text-success",
                         )}
                       >
@@ -188,10 +185,10 @@ export function ProductPreview({ className }: { className?: string }) {
                 </div>
                 <div className="mt-2.5 rounded border border-amber/30 bg-warning-soft px-2 py-1.5">
                   <div className="flex items-start gap-1.5">
-                    <AlertTriangle className="mt-0.5 size-2.5 shrink-0 text-amber" />
+                    <AlertTriangle className="mt-0.5 size-2.5 shrink-0 text-warning" />
                     <div>
-                      <p className="text-[7px] font-medium text-amber">Total was overridden</p>
-                      <p className="mt-0.5 text-[6.5px] leading-relaxed text-muted">
+                      <p className="text-[8px] font-medium text-warning sm:text-[7px]">Total was overridden</p>
+                      <p className="mt-0.5 text-[7.5px] leading-relaxed text-muted sm:text-[6.5px]">
                         Subtotal + tax = 1,296.00. Reason recorded in the audit log.
                       </p>
                     </div>
@@ -202,30 +199,17 @@ export function ProductPreview({ className }: { className?: string }) {
           </div>
         </div>
 
-        <div className="flex items-center justify-between border-t border-line bg-surface px-4 py-2">
-          <div className="flex items-center gap-2 text-[8.5px] text-muted">
-            <History className="size-2.5" />
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-line bg-surface px-3 py-2 sm:px-4">
+          <div className="flex items-center gap-2 text-[9px] text-muted sm:text-[8.5px]">
+            <History className="size-2.5 shrink-0" />
             12 audit events on this document
           </div>
-          <div className="flex items-center gap-1 text-[8.5px] font-medium text-pine">
+          <div className="flex shrink-0 items-center gap-1 text-[9px] font-medium text-pine sm:text-[8.5px]">
             Next in queue <ChevronRight className="size-2.5" />
           </div>
         </div>
       </div>
 
-      <div className="absolute -right-4 -top-4 hidden rotate-[2deg] items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-[10px] font-medium text-ink shadow-soft sm:flex">
-        <CheckCircle2 className="size-3.5 text-pine" />
-        Corrections never overwritten
-      </div>
-      <div className="absolute -bottom-5 left-6 hidden -rotate-[1.5deg] items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 shadow-soft sm:flex">
-        <span className="flex size-6 items-center justify-center rounded-full bg-forest">
-          <Check className="size-3 text-pine" />
-        </span>
-        <div>
-          <p className="text-[9px] font-medium text-ink">Approved by Avery Chen</p>
-          <p className="text-[7.5px] text-muted">with a documented override</p>
-        </div>
-      </div>
     </div>
   );
 }

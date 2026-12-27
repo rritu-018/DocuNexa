@@ -62,7 +62,7 @@ export default async function DashboardPage() {
       <PageHeader
         eyebrow={
           <>
-            <span className="size-1.5 animate-pulse-soft rounded-full bg-pine" /> Live workspace
+            <span className="size-1.5 rounded-full bg-pine" /> Live workspace
           </>
         }
         title="Review desk"
@@ -99,7 +99,7 @@ export default async function DashboardPage() {
       ) : (
         <>
           {needsAttention > 0 ? (
-            <div className="relative flex flex-col gap-3 overflow-hidden rounded-xl border border-warning/25 bg-gradient-to-r from-warning-soft/80 via-surface to-surface px-4 py-3.5 shadow-soft sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex flex-col gap-3 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3 sm:items-center">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-warning/25 bg-warning-soft text-warning">
                   <ListChecks className="size-4" />
@@ -209,7 +209,7 @@ export default async function DashboardPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div
-                  className="flex h-2.5 w-full overflow-hidden rounded-full bg-paper-deep shadow-[inset_0_1px_2px_rgb(27_42_36/0.08)]"
+                  className="flex h-2.5 w-full overflow-hidden rounded-full bg-paper-deep"
                   role="img"
                   aria-label="Document status distribution"
                 >
@@ -297,7 +297,34 @@ export default async function DashboardPage() {
                   }
                 />
               </CardHeader>
-              <div className="overflow-x-auto">
+              <div className="divide-y divide-line/80 sm:hidden">
+                {recent_documents.slice(0, 6).map((document) => (
+                  <Link
+                    key={document.id}
+                    href={`/app/documents/${document.id}`}
+                    className="flex min-w-0 items-center gap-3 px-4 py-3"
+                  >
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-pine">
+                      <FileText className="size-3.5" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12.5px] font-medium text-ink">
+                        {document.vendor_name ?? document.filename}
+                      </span>
+                      <span className="mt-0.5 block truncate text-[10.5px] text-muted">
+                        {document.document_number ?? document.filename} · {relativeTime(document.created_at)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-[12px] font-medium numeric text-ink">
+                        {formatMoney(document.total_amount, document.currency)}
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-muted">{document.document_type_label}</span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[620px] border-collapse text-left">
                   <thead>
                     <tr className="border-y border-line bg-paper-deep/30 text-[9.5px] uppercase tracking-[0.12em] text-muted">
@@ -313,7 +340,7 @@ export default async function DashboardPage() {
                       <tr key={document.id} className="group transition-colors hover:bg-paper-deep/30">
                         <td className="px-5 py-3">
                           <Link href={`/app/documents/${document.id}`} className="flex min-w-0 items-center gap-3">
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-muted transition-colors group-hover:border-pine/30 group-hover:bg-success-soft group-hover:text-pine">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-muted text-pine">
                               <FileText className="size-3.5" />
                             </span>
                             <span className="min-w-0">
@@ -430,10 +457,9 @@ function QuickAction({
   return (
     <Link
       href={href}
-      data-spotlight
-      className="group spotlight spotlight-shadow relative flex items-center gap-4 overflow-hidden rounded-xl border border-line bg-surface p-4 transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lift"
+      className="group relative flex items-center gap-4 overflow-hidden rounded-xl border border-line bg-surface p-4"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-pine transition-colors group-hover:border-pine/30 group-hover:bg-success-soft [&_svg]:size-4">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-pine">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
@@ -447,8 +473,8 @@ function QuickAction({
         </span>
         <span className="mt-0.5 block text-[10.5px] leading-relaxed text-muted">{description}</span>
       </span>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-paper text-muted transition-all duration-200 group-hover:border-pine group-hover:bg-pine group-hover:text-white">
-        <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-paper text-muted">
+        <ArrowRight className="size-3.5" />
       </span>
     </Link>
   );

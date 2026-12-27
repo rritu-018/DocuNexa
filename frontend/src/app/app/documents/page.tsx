@@ -124,11 +124,53 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
 
       {data && data.items.length > 0 ? (
         <>
-          <div
-            data-spotlight
-            className="spotlight spotlight-shadow overflow-hidden rounded-xl border border-line bg-surface"
-          >
-            <div className="overflow-x-auto">
+          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+            <div className="divide-y divide-line/80 sm:hidden">
+              {data.items.map((document) => (
+                <Link key={document.id} href={`/app/documents/${document.id}`} className="block min-w-0 px-4 py-3.5">
+                  <div className="flex items-start gap-2.5">
+                    <FileTypeIcon />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-medium text-ink">{document.filename}</p>
+                      <p className="mt-0.5 truncate text-[11px] text-muted">
+                        {document.vendor_name ?? "—"} · {document.document_number ?? "No number"} ·{" "}
+                        {formatDate(document.document_date)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-[12.5px] font-medium numeric text-ink">
+                        {formatMoney(document.total_amount, document.currency)}
+                      </span>
+                      <span className="block text-[10px] text-muted">{document.document_type_label}</span>
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    <ProcessingBadge status={document.processing_status} label={document.processing_status_label} />
+                    <ReviewBadge status={document.review_status} label={document.review_status_label} />
+                    <ValidationBadge status={document.validation_status} label={document.validation_status_label} />
+                    {document.issue_count > 0 ? (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[10px] ${document.critical_count > 0 ? "text-danger" : "text-warning"}`}
+                      >
+                        {document.critical_count > 0 ? <AlertTriangle className="size-2.5" /> : null}
+                        {document.issue_count} issue{document.issue_count === 1 ? "" : "s"}
+                        {document.critical_count > 0 ? ` · ${document.critical_count} critical` : ""}
+                      </span>
+                    ) : null}
+                    {document.duplicate_count > 0 ? (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] text-amber">
+                        <CopyCheck className="size-2.5" /> {document.duplicate_count} duplicate
+                        {document.duplicate_count === 1 ? "" : "s"}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-2 text-[10.5px] text-muted">
+                    Received {relativeTime(document.created_at)} · <span className="font-mono">{shortId(document.id, 6)}</span>
+                  </p>
+                </Link>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[1040px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-paper-deep/35 text-[9.5px] uppercase tracking-[0.12em] text-muted">

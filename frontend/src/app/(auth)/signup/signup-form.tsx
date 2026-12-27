@@ -106,7 +106,7 @@ export function SignupForm() {
   }
 
   return (
-    <div className="page-enter">
+    <div className="space-y-5">
       <div className="mb-7">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
           <Building2 className="size-3 text-amber" />
@@ -122,7 +122,7 @@ export function SignupForm() {
       </div>
 
       {formError ? (
-        <div className="animate-fade-in mb-5">
+        <div className="mb-5">
           <Alert tone="danger" title="Could not create the workspace">
             {formError}
           </Alert>
@@ -234,7 +234,7 @@ export function SignupForm() {
 
         <Button
           type="submit"
-          className={cn("w-full active:scale-[0.99]", isSubmitting && "cursor-wait")}
+          className={cn("w-full", isSubmitting && "cursor-wait")}
           size="lg"
           loading={isSubmitting}
         >
@@ -261,7 +261,7 @@ export function SignupForm() {
         <span className="h-px flex-1 bg-line" />
       </div>
 
-      <Button asChild variant="secondary" className="w-full active:scale-[0.99]">
+      <Button asChild variant="secondary" className="w-full">
         <Link href="/login" className="flex items-center justify-center gap-1.5">
           <ArrowLeft className="size-3.5" /> Sign in to an existing workspace
         </Link>
