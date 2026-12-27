@@ -141,12 +141,12 @@ async fn signup(
     .execute(&mut *tx)
     .await;
     if let Err(err) = inserted {
-        if let sqlx::Error::Database(db) = &err {
-            if db.is_unique_violation() {
-                return Err(ApiError::Conflict(
-                    "An account with that email already exists.".into(),
-                ));
-            }
+        if let sqlx::Error::Database(db) = &err
+            && db.is_unique_violation()
+        {
+            return Err(ApiError::Conflict(
+                "An account with that email already exists.".into(),
+            ));
         }
         return Err(err.into());
     }

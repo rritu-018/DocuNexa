@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use papertrail_core::extraction::{
     canonical_field_keys, deterministic_extract, field_to_string, fields_from_extraction,
 };
-use papertrail_core::models::{ConfidenceBasis, DocumentType, Extraction, FieldValue};
+use papertrail_core::models::{ConfidenceBasis, Extraction, FieldValue};
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::process::Command;
@@ -297,10 +297,9 @@ impl DocumentExtractor for DeterministicExtractor {
                         .as_deref()
                         .is_some_and(|v| p.text.contains(v.trim()))
                 }),
-            ) {
-                if !value.trim().is_empty() {
-                    field.source_page = Some(page.page as i32);
-                }
+            ) && !value.trim().is_empty()
+            {
+                field.source_page = Some(page.page as i32);
             }
         }
         fields_from_extraction(&extraction, &mut fields);

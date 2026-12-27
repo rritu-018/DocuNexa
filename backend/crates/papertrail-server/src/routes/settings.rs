@@ -143,29 +143,29 @@ async fn update_settings(
     require_manage(&ctx)?;
     let workspace = crate::routes::require_workspace(&ctx)?;
     let name = body.workspace_name.as_deref().map(str::trim);
-    if let Some(name) = name {
-        if name.is_empty() || name.chars().count() > 120 {
-            return Err(ApiError::Validation(vec![FieldError::new(
-                "workspace_name",
-                "Use a workspace name between 1 and 120 characters.",
-            )]));
-        }
+    if let Some(name) = name
+        && (name.is_empty() || name.chars().count() > 120)
+    {
+        return Err(ApiError::Validation(vec![FieldError::new(
+            "workspace_name",
+            "Use a workspace name between 1 and 120 characters.",
+        )]));
     }
-    if let Some(currency) = &body.default_currency {
-        if currency.len() != 3 || !currency.chars().all(|c| c.is_ascii_alphabetic()) {
-            return Err(ApiError::Validation(vec![FieldError::new(
-                "default_currency",
-                "Use a three-letter ISO currency code.",
-            )]));
-        }
+    if let Some(currency) = &body.default_currency
+        && (currency.len() != 3 || !currency.chars().all(|c| c.is_ascii_alphabetic()))
+    {
+        return Err(ApiError::Validation(vec![FieldError::new(
+            "default_currency",
+            "Use a three-letter ISO currency code.",
+        )]));
     }
-    if let Some(threshold) = body.review_confidence_threshold {
-        if !(0.0..=1.0).contains(&threshold) {
-            return Err(ApiError::Validation(vec![FieldError::new(
-                "review_confidence_threshold",
-                "Threshold must be between 0 and 1.",
-            )]));
-        }
+    if let Some(threshold) = body.review_confidence_threshold
+        && !(0.0..=1.0).contains(&threshold)
+    {
+        return Err(ApiError::Validation(vec![FieldError::new(
+            "review_confidence_threshold",
+            "Threshold must be between 0 and 1.",
+        )]));
     }
     let tolerance = match &body.rounding_tolerance {
         Some(value) => {
@@ -185,21 +185,21 @@ async fn update_settings(
         }
         None => None,
     };
-    if let Some(days) = body.suspicious_future_days {
-        if !(0..=3650).contains(&days) {
-            return Err(ApiError::Validation(vec![FieldError::new(
-                "suspicious_future_days",
-                "Choose between 0 and 3650 days.",
-            )]));
-        }
+    if let Some(days) = body.suspicious_future_days
+        && !(0..=3650).contains(&days)
+    {
+        return Err(ApiError::Validation(vec![FieldError::new(
+            "suspicious_future_days",
+            "Choose between 0 and 3650 days.",
+        )]));
     }
-    if let Some(score) = body.duplicate_min_score {
-        if !(1..=100).contains(&score) {
-            return Err(ApiError::Validation(vec![FieldError::new(
-                "duplicate_min_score",
-                "Choose a score between 1 and 100.",
-            )]));
-        }
+    if let Some(score) = body.duplicate_min_score
+        && !(1..=100).contains(&score)
+    {
+        return Err(ApiError::Validation(vec![FieldError::new(
+            "duplicate_min_score",
+            "Choose a score between 1 and 100.",
+        )]));
     }
     if let Some(types) = &body.enabled_document_types {
         if types.is_empty() {

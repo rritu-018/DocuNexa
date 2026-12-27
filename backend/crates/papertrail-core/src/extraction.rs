@@ -181,20 +181,19 @@ pub fn parse_date(input: &str) -> Option<NaiveDate> {
     // Slash dates are ambiguous. Accept them only when one component makes the
     // interpretation unambiguous.
     let parts: Vec<&str> = s.split('/').collect();
-    if parts.len() == 3 {
-        if let (Ok(a), Ok(b), Ok(c)) = (
+    if parts.len() == 3
+        && let (Ok(a), Ok(b), Ok(c)) = (
             parts[0].parse::<u32>(),
             parts[1].parse::<u32>(),
             parts[2].parse::<i32>(),
-        ) {
-            if parts[2].len() == 4 {
-                if a > 12 && b <= 12 {
-                    return NaiveDate::from_ymd_opt(c, b, a);
-                }
-                if b > 12 && a <= 12 {
-                    return NaiveDate::from_ymd_opt(c, a, b);
-                }
-            }
+        )
+        && parts[2].len() == 4
+    {
+        if a > 12 && b <= 12 {
+            return NaiveDate::from_ymd_opt(c, b, a);
+        }
+        if b > 12 && a <= 12 {
+            return NaiveDate::from_ymd_opt(c, a, b);
         }
     }
     None
@@ -344,11 +343,11 @@ pub fn deterministic_extract(text: &str) -> (Extraction, Vec<FieldValue>) {
         extraction.purchase_order_number = Some(po.clone());
         push("purchase_order_number", Some(po), Some(0.8), None);
     }
-    if let Some((terms, _)) = find_labeled_value(&lines, &["payment terms", "terms"]) {
-        if terms.len() <= 120 {
-            extraction.payment_terms = Some(terms.clone());
-            push("payment_terms", Some(terms), Some(0.6), None);
-        }
+    if let Some((terms, _)) = find_labeled_value(&lines, &["payment terms", "terms"])
+        && terms.len() <= 120
+    {
+        extraction.payment_terms = Some(terms.clone());
+        push("payment_terms", Some(terms), Some(0.6), None);
     }
 
     for line in &lines {
@@ -453,11 +452,11 @@ fn find_labeled_amount(lines: &[&str], labels: &[&str]) -> Option<Decimal> {
         .ok()?;
         let mut found = None;
         for line in lines {
-            if let Some(caps) = re.captures(line) {
-                if let Some(value) = parse_amount(&caps[1]) {
-                    // Keep the last matching occurrence (totals are often repeated).
-                    found = Some(value);
-                }
+            if let Some(caps) = re.captures(line)
+                && let Some(value) = parse_amount(&caps[1])
+            {
+                // Keep the last matching occurrence (totals are often repeated).
+                found = Some(value);
             }
         }
         if found.is_some() {
@@ -475,10 +474,10 @@ fn find_labeled_date(lines: &[&str], labels: &[&str]) -> Option<NaiveDate> {
         ))
         .ok()?;
         for line in lines {
-            if let Some(caps) = re.captures(line) {
-                if let Some(date) = parse_date(&caps[1]) {
-                    return Some(date);
-                }
+            if let Some(caps) = re.captures(line)
+                && let Some(date) = parse_date(&caps[1])
+            {
+                return Some(date);
             }
         }
     }
@@ -508,10 +507,10 @@ pub fn normalize_extraction(extraction: &mut Extraction) -> Vec<String> {
     for item in &mut extraction.line_items {
         item.description = item.description.trim().to_string();
     }
-    if let Some(n) = &extraction.document_number {
-        if n.len() > 64 {
-            warnings.push("Document number is unusually long".into());
-        }
+    if let Some(n) = &extraction.document_number
+        && n.len() > 64
+    {
+        warnings.push("Document number is unusually long".into());
     }
     warnings
 }

@@ -255,18 +255,18 @@ pub fn validate(extraction: &Extraction, ctx: &ValidationContext<'_>) -> Validat
             );
         }
     }
-    if let (Some(doc_date), Some(due_date)) = (extraction.document_date, extraction.due_date) {
-        if due_date < doc_date {
-            report.issues.push(
-                ValidationIssue::failed(
-                    "DATE_DUE_BEFORE_DOCUMENT",
-                    Some("due_date"),
-                    Severity::Error,
-                    "Due date is earlier than the document date.",
-                )
-                .with_values(format!("on or after {doc_date}"), due_date.to_string()),
-            );
-        }
+    if let (Some(doc_date), Some(due_date)) = (extraction.document_date, extraction.due_date)
+        && due_date < doc_date
+    {
+        report.issues.push(
+            ValidationIssue::failed(
+                "DATE_DUE_BEFORE_DOCUMENT",
+                Some("due_date"),
+                Severity::Error,
+                "Due date is earlier than the document date.",
+            )
+            .with_values(format!("on or after {doc_date}"), due_date.to_string()),
+        );
     }
 
     if !ctx.settings.is_type_enabled(extraction.document_type) {
