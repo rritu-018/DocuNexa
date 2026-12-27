@@ -25,8 +25,8 @@ pub fn classify(text: &str) -> DocumentType {
 
 /// Currency codes that PaperTrail recognizes as ISO 4217 three-letter codes.
 pub const CURRENCY_CODES: &[&str; 22] = &[
-    "USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF", "JPY", "INR", "SGD", "HKD",
-    "SEK", "NOK", "DKK", "PLN", "ZAR", "AED", "BRL", "MXN", "PLN", "CZK", "TRY",
+    "USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF", "JPY", "INR", "SGD", "HKD", "SEK", "NOK",
+    "DKK", "PLN", "ZAR", "AED", "BRL", "MXN", "PLN", "CZK", "TRY",
 ];
 
 /// Regex to match currency codes as whole words in document text.

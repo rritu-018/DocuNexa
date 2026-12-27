@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use axum::extract::{ConnectInfo, State};
-use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -15,9 +15,9 @@ use sqlx::Row;
 use uuid::Uuid;
 
 use crate::auth::{
-    self, clear_session_cookie_header, clear_workspace_cookie_header, consume_password_reset,
-    create_password_reset, create_session, hash_password, session_cookie_header, verify_password,
-    workspace_cookie_header, AuthContext, Membership, SessionCookie,
+    self, AuthContext, Membership, SessionCookie, clear_session_cookie_header,
+    clear_workspace_cookie_header, consume_password_reset, create_password_reset, create_session,
+    hash_password, session_cookie_header, verify_password, workspace_cookie_header,
 };
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::rate_limit::RateLimiter;
@@ -95,12 +95,7 @@ async fn signup(
     Json(body): Json<SignupRequest>,
 ) -> ApiResult<Response> {
     let email = body.email.trim().to_lowercase();
-    enforce(
-        &state.limiter,
-        &format!("signup-email:{email}"),
-        10,
-        3600,
-    )?;
+    enforce(&state.limiter, &format!("signup-email:{email}"), 10, 3600)?;
     enforce(&state.limiter, &format!("signup:{}", addr.ip()), 30, 3600)?;
     let display_name = body.display_name.trim().to_string();
     let workspace_name = body

@@ -6,7 +6,7 @@ use papertrail_core::models::{
     ConfidenceBasis, DocumentType, Extraction, FieldValue, LineItem, Party, Severity,
     ValidationSettings,
 };
-use papertrail_core::validation::{confidence_review_issues, validate, ValidationContext};
+use papertrail_core::validation::{ValidationContext, confidence_review_issues, validate};
 use rust_decimal::Decimal;
 use serde_json::json;
 use sqlx::PgPool;
@@ -302,7 +302,11 @@ fn fixture_purchase_order(today: chrono::NaiveDate) -> Fixture {
 fn fixture_failed(_today: chrono::NaiveDate) -> Fixture {
     Fixture {
         filename: "vela-receipt-scan.pdf",
-        pdf_lines: vec!["Vela Coffee".into(), "Receipt".into(), "(scan too degraded for OCR)".into()],
+        pdf_lines: vec![
+            "Vela Coffee".into(),
+            "Receipt".into(),
+            "(scan too degraded for OCR)".into(),
+        ],
         extraction: Extraction::default(),
         processing_status: "failed",
         review_status: "not_reviewed",

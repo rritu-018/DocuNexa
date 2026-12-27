@@ -590,11 +590,13 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(output.provider, "deterministic-rules-v1");
-        assert!(output
-            .fields
-            .iter()
-            .filter(|f| f.current_value.is_some())
-            .all(|f| f.confidence_basis != ConfidenceBasis::ProviderReported));
+        assert!(
+            output
+                .fields
+                .iter()
+                .filter(|f| f.current_value.is_some())
+                .all(|f| f.confidence_basis != ConfidenceBasis::ProviderReported)
+        );
     }
 
     #[tokio::test]

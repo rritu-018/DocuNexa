@@ -8,7 +8,7 @@ use papertrail_core::models::{
     DocumentType, DuplicateFingerprint, ProcessingStatus, Severity, ValidationIssue,
 };
 use papertrail_core::validation::{
-    approval_blockers, confidence_review_issues, validate, ValidationContext,
+    ValidationContext, approval_blockers, confidence_review_issues, validate,
 };
 use rust_decimal::Decimal;
 use serde_json::json;
@@ -19,7 +19,7 @@ use uuid::Uuid;
 use crate::metrics;
 use crate::services::documents::{self, DocumentFilters};
 use crate::services::jobs::{self, JobRow};
-use crate::services::{audit, DocumentRow, SettingsRow};
+use crate::services::{DocumentRow, SettingsRow, audit};
 use crate::state::AppState;
 use crate::storage::sha256_hex;
 

@@ -164,10 +164,12 @@ mod tests {
         let matches = find_duplicates(&a, &[b], 50);
         assert_eq!(matches.len(), 1);
         assert!(matches[0].score >= 65);
-        assert!(matches[0]
-            .reasons
-            .iter()
-            .any(|r| r.contains("document number")));
+        assert!(
+            matches[0]
+                .reasons
+                .iter()
+                .any(|r| r.contains("document number"))
+        );
     }
 
     #[test]

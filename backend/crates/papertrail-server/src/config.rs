@@ -1,7 +1,7 @@
 use std::env;
 use std::path::PathBuf;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppEnv {
@@ -144,11 +144,14 @@ impl Config {
         let storage_root = PathBuf::from(
             env::var("PAPERTRAIL_STORAGE_ROOT").unwrap_or_else(|_| "./data/documents".into()),
         );
-        let storage_backend = env::var("PAPERTRAIL_STORAGE_BACKEND").unwrap_or_else(|_| "local".into());
+        let storage_backend =
+            env::var("PAPERTRAIL_STORAGE_BACKEND").unwrap_or_else(|_| "local".into());
         if storage_backend != "local" && storage_backend != "vercel-blob" {
             bail!("PAPERTRAIL_STORAGE_BACKEND must be local or vercel-blob");
         }
-        let vercel_blob_token = env::var("BLOB_READ_WRITE_TOKEN").ok().filter(|v| !v.trim().is_empty());
+        let vercel_blob_token = env::var("BLOB_READ_WRITE_TOKEN")
+            .ok()
+            .filter(|v| !v.trim().is_empty());
         if storage_backend == "vercel-blob" && vercel_blob_token.is_none() {
             bail!("BLOB_READ_WRITE_TOKEN is required when PAPERTRAIL_STORAGE_BACKEND=vercel-blob");
         }
