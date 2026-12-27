@@ -28,7 +28,16 @@ pub fn router() -> Router<Arc<AppState>> {
         )
 }
 
-async fn list_workspaces(ctx: AuthContext) -> ApiResult<Json<crate::routes::auth::MeResponse>> {
+async fn list_workspaces(
+    State(state): State<Arc<AppState>>,
+    ctx: AuthContext,
+) -> ApiResult<Json<crate::routes::auth::MeResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("list-workspaces:{}", ctx.user.id),
+        120,
+        3600,
+    )?;
     Ok(Json(me_response(&ctx)))
 }
 
@@ -82,6 +91,12 @@ async fn list_members(
     State(state): State<Arc<AppState>>,
     ctx: AuthContext,
 ) -> ApiResult<Json<Vec<MemberDto>>> {
+    enforce(
+        &state.limiter,
+        &format!("list-members:{}", ctx.user.id),
+        120,
+        3600,
+    )?;
     let workspace = crate::routes::require_workspace(&ctx)?;
     let rows = sqlx::query(
         "SELECT u.id, u.email, u.display_name, m.role, m.created_at,

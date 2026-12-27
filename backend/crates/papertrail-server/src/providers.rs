@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use papertrail_core::extraction::{
     canonical_field_keys, deterministic_extract, field_to_string, fields_from_extraction,
 };
-use papertrail_core::models::{ConfidenceBasis, Extraction, FieldValue};
+use papertrail_core::models::{ConfidenceBasis, DocumentType, Extraction, FieldValue};
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::process::Command;

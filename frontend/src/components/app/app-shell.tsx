@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -81,7 +81,30 @@ export function AppShell({
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [topbarVisible, setTopbarVisible] = useState(true);
+  const lastScrollY = useRef(0);
+  const ticking = useRef(false);
   const pathname = usePathname();
+
+  useEffect(() => {
+    function onScroll() {
+      if (ticking.current) return;
+      ticking.current = true;
+      window.requestAnimationFrame(() => {
+        const scrollY = window.scrollY;
+        const next = scrollY <= 64 || scrollY < lastScrollY.current;
+        lastScrollY.current = scrollY;
+        setTopbarVisible(next);
+        ticking.current = false;
+      });
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Scrolling up (or reaching the top) always brings the bar back, which
+  // also covers arriving on a new page, since Next scrolls to the top there.
+  void pathname;
 
   return (
     <SessionProvider session={session}>
@@ -113,12 +136,14 @@ export function AppShell({
         ) : null}
 
         <div className="lg:pl-[244px]">
-          <Topbar counts={counts} onOpenMenu={() => setMobileOpen(true)} />
+          <Topbar
+            onOpenMenu={() => setMobileOpen(true)}
+            onInteract={() => setTopbarVisible(true)}
+            visible={topbarVisible}
+          />
           <main className="mx-auto w-full max-w-[1480px] px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
             <DemoBanner />
-            <div key={pathname} className="page-enter">
-              {children}
-            </div>
+            <div key={pathname}>{children}</div>
           </main>
         </div>
       </div>
@@ -355,7 +380,15 @@ function WorkspaceSwitcher() {
   );
 }
 
-function Topbar({ onOpenMenu }: { counts: QueueCounts; onOpenMenu: () => void }) {
+function Topbar({
+  onOpenMenu,
+  onInteract,
+  visible,
+}: {
+  onOpenMenu: () => void;
+  onInteract: () => void;
+  visible: boolean;
+}) {
   const session = useSession();
   const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
@@ -376,8 +409,17 @@ function Topbar({ onOpenMenu }: { counts: QueueCounts; onOpenMenu: () => void })
   }
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-paper/90 backdrop-blur-md">
-      <div className="flex h-16 items-center justify-between gap-3 pl-4 pr-16 sm:pl-6 sm:pr-16 lg:pl-8 lg:pr-16">
+    <header
+      data-topbar="app"
+      onFocus={onInteract}
+      onPointerEnter={onInteract}
+      aria-hidden={!visible}
+      className={cn(
+        "sticky top-0 z-30 border-b border-line bg-paper transition-transform duration-300 ease-out motion-reduce:transition-none",
+        !visible && "-translate-y-full",
+      )}
+    >
+      <div className="flex h-14 items-center justify-between gap-2 pl-4 pr-14 sm:h-16 sm:pl-6 sm:pr-16 lg:pl-8 lg:pr-16">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -389,8 +431,6 @@ function Topbar({ onOpenMenu }: { counts: QueueCounts; onOpenMenu: () => void })
           </button>
           <div className="hidden items-center gap-2 text-[11.5px] text-muted sm:flex">
             <span className="font-medium text-ink-soft">{active?.workspace_name ?? "Workspace"}</span>
-            <span className="text-line-strong">/</span>
-            <span className="capitalize">{active?.role ?? "member"}</span>
             {active?.is_demo ? <Badge variant="accent" className="ml-1 py-0 text-[9.5px]">Demo data</Badge> : null}
           </div>
           <span className="sm:hidden">

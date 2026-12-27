@@ -187,10 +187,9 @@ export function UploadWorkspace() {
               : "border-line-strong bg-surface hover:border-ink/25 hover:bg-surface-muted/60",
           )}
         >
-          <div className="absolute inset-x-0 top-0 h-24 bg-[radial-gradient(ellipse_at_top,rgba(47,97,72,0.08),transparent_70%)]" />
           <span
             className={cn(
-              "relative flex size-14 items-center justify-center rounded-2xl border shadow-sm transition-transform",
+              "relative flex size-14 items-center justify-center rounded-2xl border shadow-sm",
               dragging ? "scale-105 border-pine/30 bg-surface text-pine" : "border-line bg-paper text-pine",
             )}
           >

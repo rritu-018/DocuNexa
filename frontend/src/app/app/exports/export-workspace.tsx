@@ -358,7 +358,7 @@ function SummaryCard({
     bad: "text-danger",
   };
   return (
-    <div data-spotlight className="spotlight spotlight-shadow rounded-xl border border-line bg-surface p-4">
+    <div className="rounded-xl border border-line bg-surface p-4">
       <div className="flex items-center justify-between">
         <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</p>
         <span className={`[&_svg]:size-4 ${tones[tone]}`}>{icon}</span>

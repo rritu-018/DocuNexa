@@ -116,8 +116,71 @@ export function MembersManager({
         pretend otherwise.
       </Alert>
 
-      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_0_rgba(255,255,255,0.7)_inset]">
-        <div className="overflow-x-auto">
+      <div className="overflow-hidden rounded-xl border border-line bg-surface">
+        <div className="divide-y divide-line/80 sm:hidden">
+          {members.map((member) => {
+            const blocked = blockedReason(member);
+            const busy = busyId === member.user_id;
+            const isSelf = member.user_id === currentUserId;
+            return (
+              <div key={member.user_id} className="px-4 py-3.5">
+                <div className="flex items-center gap-3">
+                  <Avatar name={member.display_name} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[13px] font-medium text-ink">
+                      {member.display_name}
+                      {isSelf ? <span className="ml-1.5 rounded bg-paper-deep px-1 py-0.5 text-[9px] text-muted">you</span> : null}
+                    </p>
+                    <p className="truncate text-[11px] text-muted">{member.email}</p>
+                  </div>
+                </div>
+                <p className="mt-2 text-[10.5px] leading-relaxed text-muted">{roleNotes[member.role]}</p>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {member.role === "owner" || blocked ? (
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium capitalize text-ink-soft">
+                      {member.role === "owner" ? <ShieldCheck className="size-3.5 text-amber" /> : null}
+                      {member.role}
+                    </span>
+                  ) : (
+                    <Select
+                      value={member.role}
+                      onValueChange={(value) => changeRole(member, value as WorkspaceRole)}
+                      disabled={busy}
+                    >
+                      <SelectTrigger className="h-10 w-[150px] text-[13px]" aria-label={`Role for ${member.display_name}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {assignableRoles.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <span className="text-[10.5px] text-muted">
+                    {member.documents_uploaded} upload{member.documents_uploaded === 1 ? "" : "s"} · joined{" "}
+                    {formatDate(member.joined_at)}
+                  </span>
+                </div>
+                {blocked ? <p className="mt-2 text-[10px] leading-relaxed text-muted">{blocked}</p> : null}
+                {!blocked ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2 -ml-2 text-danger"
+                    disabled={busy}
+                    onClick={() => setRemoving(member)}
+                  >
+                    <Trash2 /> Remove
+                  </Button>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[820px] border-collapse text-left">
             <thead>
               <tr className="border-b border-line bg-paper-deep/35 text-[9.5px] uppercase tracking-[0.12em] text-muted">

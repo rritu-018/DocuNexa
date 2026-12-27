@@ -4,7 +4,6 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/fraunces";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/feedback";
-import { RevealObserver } from "@/components/motion/reveal-observer";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
@@ -24,9 +23,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f4ec" },
-    { media: "(prefers-color-scheme: dark)", color: "#1a1b26" },
+    { media: "(prefers-color-scheme: light)", color: "#f8f9fa" },
+    { media: "(prefers-color-scheme: dark)", color: "#1e2124" },
   ],
 };
 
@@ -42,8 +42,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <TooltipProvider>
-          <RevealObserver />
-          <ThemeToggle className="fixed top-4 right-4 z-50 inline-flex items-center justify-center rounded-full border border-line bg-surface px-3 py-2 text-ink shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:border-line-strong hover:bg-surface-muted hover:shadow-lift" />
+          <a
+            href="#main-content"
+            className="sr-only z-[60] rounded-md bg-forest px-3 py-2 text-[13px] font-medium text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+          >
+            Skip to content
+          </a>
+          <ThemeToggle className="focus-ring fixed right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] z-50 inline-flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink sm:size-auto sm:px-3 sm:py-2" />
           {children}
           <Toaster
             position="bottom-right"

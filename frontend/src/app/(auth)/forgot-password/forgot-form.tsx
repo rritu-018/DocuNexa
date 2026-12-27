@@ -53,7 +53,7 @@ export function ForgotPasswordForm() {
 
   if (result) {
     return (
-      <div className="page-enter">
+      <div className="space-y-5">
         <div className="mb-8">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
             <MailCheck className="size-3 text-success" />
@@ -88,7 +88,7 @@ export function ForgotPasswordForm() {
         </div>
 
         <div className="space-y-3">
-          <Button asChild variant="secondary" className="w-full active:scale-[0.99]">
+          <Button asChild variant="secondary" className="w-full">
             <Link href="/login" className="flex items-center justify-center gap-1.5">
               <ArrowLeft className="size-3.5" /> Back to sign in
             </Link>
@@ -105,7 +105,7 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <div className="page-enter">
+    <div className="space-y-5">
       <div className="mb-8">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
           <Mail className="size-3 text-pine" />
@@ -121,7 +121,7 @@ export function ForgotPasswordForm() {
       </div>
 
       {formError ? (
-        <div className="animate-fade-in mb-4">
+        <div className="mb-4">
           <Alert tone="danger" title="Request failed">
             {formError}
           </Alert>
@@ -149,7 +149,7 @@ export function ForgotPasswordForm() {
 
         <Button
           type="submit"
-          className="w-full active:scale-[0.99]"
+          className="w-full"
           size="lg"
           loading={isSubmitting}
         >

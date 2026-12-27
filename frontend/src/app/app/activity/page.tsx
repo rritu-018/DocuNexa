@@ -130,7 +130,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
               <CardContent className="space-y-6 p-0">
                 {groups.map((group) => (
                   <div key={group.day} className="px-5 pt-5 first:pt-4">
-                    <div className="sticky top-16 z-10 -mx-5 mb-3 flex items-center gap-2 bg-surface/95 px-5 py-1.5 backdrop-blur">
+                    <div className="sticky top-16 z-10 -mx-5 mb-3 flex items-center gap-2 bg-surface px-5 py-1.5">
                       <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
                         {group.label}
                       </span>

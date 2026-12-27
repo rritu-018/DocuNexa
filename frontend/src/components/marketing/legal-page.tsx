@@ -28,7 +28,7 @@ export function LegalPage({
   return (
     <div className="min-h-screen bg-paper">
       <SiteHeader />
-      <main className="mx-auto w-full max-w-[1180px] px-5 py-12 sm:px-8 sm:py-16">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1180px] px-4 py-10 sm:px-8 sm:py-16">
         <div className="max-w-3xl">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber">{eyebrow}</p>
           <h1 className="mt-4 font-display text-[clamp(2.1rem,4vw,3.1rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-ink">

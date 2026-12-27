@@ -44,6 +44,12 @@ async fn review_queue(
     ctx: AuthContext,
     Query(query): Query<crate::routes::documents::ListQuery>,
 ) -> ApiResult<Json<ReviewQueueResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("review-queue:{}", ctx.user.id),
+        120,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     let mut filters = filters_from_query(&query)?;
     filters.needs_review = true;
@@ -154,6 +160,12 @@ async fn list_duplicates(
     ctx: AuthContext,
     Query(query): Query<DuplicateQuery>,
 ) -> ApiResult<Json<Vec<DuplicateDto>>> {
+    enforce(
+        &state.limiter,
+        &format!("list-duplicates:{}", ctx.user.id),
+        120,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     if let Some(status) = &query.status {
         papertrail_core::models::DuplicateStatus::parse(status)
@@ -180,6 +192,12 @@ async fn resolve_duplicate(
     Path(id): Path<Uuid>,
     Json(body): Json<ResolveDuplicateRequest>,
 ) -> ApiResult<Json<serde_json::Value>> {
+    enforce(
+        &state.limiter,
+        &format!("resolve-duplicate:{}", ctx.user.id),
+        60,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     let resolution =
         papertrail_core::models::DuplicateStatus::parse(&body.resolution).map_err(|_| {
@@ -313,6 +331,12 @@ async fn list_exports(
     State(state): State<Arc<AppState>>,
     ctx: AuthContext,
 ) -> ApiResult<Json<Vec<ExportDto>>> {
+    enforce(
+        &state.limiter,
+        &format!("list-exports:{}", ctx.user.id),
+        60,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     let rows = sqlx::query_as::<_, ExportRow>(
         "SELECT e.id, e.format, e.filter_metadata, e.status, e.row_count, e.error_message,
@@ -401,6 +425,12 @@ async fn activity(
     ctx: AuthContext,
     Query(query): Query<ActivityQuery>,
 ) -> ApiResult<Json<ActivityResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("activity:{}", ctx.user.id),
+        120,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     let limit = query.limit.unwrap_or(50).clamp(1, 100);
     let offset = query.offset.unwrap_or(0).max(0);
@@ -467,6 +497,12 @@ async fn dashboard(
     ctx: AuthContext,
     Query(query): Query<DashboardQuery>,
 ) -> ApiResult<Json<DashboardResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("dashboard:{}", ctx.user.id),
+        60,
+        3600,
+    )?;
     let workspace = require_workspace(&ctx)?;
     let days = query.days.unwrap_or(30).clamp(7, 365);
 

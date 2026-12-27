@@ -327,6 +327,27 @@ impl From<AuditRow> for AuditDto {
     }
 }
 
+/// Determines the validation status for a document field based on its issues.
+/// Returns "critical", "error", "warning", or "valid" based on the highest severity.
+pub fn field_status(issues: Option<&[&papertrail_core::models::ValidationIssue]>) -> &'static str {
+    match issues {
+        Some(list) if !list.is_empty() => {
+            match list
+                .iter()
+                .map(|i| i.severity)
+                .max()
+                .unwrap_or(Severity::Info)
+            {
+                Severity::Critical => "critical",
+                Severity::Error => "error",
+                Severity::Warning => "warning",
+                Severity::Info => "valid",
+            }
+        }
+        _ => "valid",
+    }
+}
+
 pub fn require_workspace(
     ctx: &crate::auth::AuthContext,
 ) -> Result<&crate::auth::Membership, ApiError> {

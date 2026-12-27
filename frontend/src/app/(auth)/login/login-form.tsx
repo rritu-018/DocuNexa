@@ -95,7 +95,7 @@ export function LoginForm() {
   }
 
   return (
-    <div className="page-enter">
+    <div className="space-y-5">
       <div className="mb-8">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
           <KeyRound className="size-3 text-pine" />
@@ -111,7 +111,7 @@ export function LoginForm() {
       </div>
 
       {formError ? (
-        <div className="animate-fade-in mb-5">
+        <div className="mb-5">
           <Alert tone="danger" title="Sign-in failed">
             {formError}
           </Alert>
@@ -180,7 +180,7 @@ export function LoginForm() {
 
         <Button
           type="submit"
-          className={cn("w-full active:scale-[0.99]", isSubmitting && "cursor-wait")}
+          className={cn("w-full", isSubmitting && "cursor-wait")}
           size="lg"
           loading={isSubmitting}
         >
@@ -202,7 +202,7 @@ export function LoginForm() {
       <Button
         type="button"
         variant="secondary"
-        className="w-full active:scale-[0.99]"
+        className="w-full"
         size="lg"
         onClick={startDemo}
         loading={demoLoading}
@@ -213,10 +213,7 @@ export function LoginForm() {
         </span>
       </Button>
 
-      <div
-        data-spotlight
-        className="spotlight spotlight-shadow mt-4 rounded-xl border border-line bg-surface/80 px-4 py-3.5 backdrop-blur-sm"
-      >
+      <div className="mt-4 rounded-xl border border-line bg-surface/80 px-4 py-3.5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="mb-1 flex items-center gap-1.5">
@@ -251,8 +248,7 @@ export function LoginForm() {
         ].map((item) => (
           <div
             key={item.label}
-            data-spotlight
-            className="spotlight rounded-xl border border-line bg-surface/60 px-3 py-2.5 text-center backdrop-blur-sm"
+            className="rounded-xl border border-line bg-surface/60 px-3 py-2.5 text-center"
           >
             <div
               className={cn(

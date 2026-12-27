@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::auth::AuthContext;
 use crate::error::{ApiError, ApiResult, FieldError};
+use crate::routes::auth::enforce;
 use crate::routes::require_manage;
 use crate::services::{audit, documents};
 use crate::state::AppState;
@@ -133,6 +134,12 @@ async fn update_settings(
     ctx: AuthContext,
     Json(body): Json<UpdateSettingsRequest>,
 ) -> ApiResult<Json<SettingsResponse>> {
+    enforce(
+        &state.limiter,
+        &format!("update-settings:{}", ctx.user.id),
+        30,
+        3600,
+    )?;
     require_manage(&ctx)?;
     let workspace = crate::routes::require_workspace(&ctx)?;
     let name = body.workspace_name.as_deref().map(str::trim);

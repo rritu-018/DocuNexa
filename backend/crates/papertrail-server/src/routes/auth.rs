@@ -94,8 +94,14 @@ async fn signup(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Json(body): Json<SignupRequest>,
 ) -> ApiResult<Response> {
-    enforce(&state.limiter, &format!("signup:{}", addr.ip()), 30, 3600)?;
     let email = body.email.trim().to_lowercase();
+    enforce(
+        &state.limiter,
+        &format!("signup-email:{email}"),
+        10,
+        3600,
+    )?;
+    enforce(&state.limiter, &format!("signup:{}", addr.ip()), 30, 3600)?;
     let display_name = body.display_name.trim().to_string();
     let workspace_name = body
         .workspace_name
@@ -411,6 +417,12 @@ async fn change_password(
     ctx: AuthContext,
     Json(body): Json<ChangePasswordRequest>,
 ) -> ApiResult<Response> {
+    enforce(
+        &state.limiter,
+        &format!("change-password:{}", ctx.user.id),
+        10,
+        3600,
+    )?;
     let row = sqlx::query("SELECT password_hash FROM users WHERE id = $1")
         .bind(ctx.user.id)
         .fetch_one(&state.pool)

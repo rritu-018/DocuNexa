@@ -26,10 +26,37 @@ export class ApiError extends Error {
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
   rawBody?: BodyInit;
+  retries?: number;
 };
 
+const RETRYABLE_STATUSES = [408, 429, 500, 502, 503, 504];
+
+async function fetchWithRetry(
+  path: string,
+  init: RequestInit,
+  retries: number,
+): Promise<Response> {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await fetch(path, init);
+      if (RETRYABLE_STATUSES.includes(response.status) && attempt < retries) {
+        await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 300));
+        continue;
+      }
+      return response;
+    } catch (error) {
+      lastError = error as Error;
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, Math.pow(2, attempt) * 300));
+      }
+    }
+  }
+  throw lastError ?? new Error("Request failed");
+}
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, rawBody, headers, ...rest } = options;
+  const { body, rawBody, headers, retries = 1, ...rest } = options;
   const init: RequestInit = {
     ...rest,
     credentials: "same-origin",
@@ -41,7 +68,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
   };
 
-  const response = await fetch(path, init);
+  const response = await fetchWithRetry(path, init, retries);
   if (response.status === 204) return undefined as T;
 
   const text = await response.text();

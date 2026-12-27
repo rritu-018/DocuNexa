@@ -146,7 +146,7 @@ export function DuplicatesDesk({ candidates }: { candidates: DuplicateCandidate[
             return (
               <div
                 key={candidate.id}
-                className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_1px_0_rgba(255,255,255,0.7)_inset]"
+                className="overflow-hidden rounded-xl border border-line bg-surface"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-paper-deep/25 px-4 py-2.5">
                   <div className="flex flex-wrap items-center gap-2">

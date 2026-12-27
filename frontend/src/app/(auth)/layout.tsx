@@ -23,8 +23,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
 
   return (
     <div className="grid min-h-screen bg-paper lg:grid-cols-[1.05fr_1fr]">
-      <aside className="grain relative hidden overflow-hidden bg-paper-deep px-10 py-9 text-ink-soft lg:flex lg:flex-col">
-        <div className="absolute inset-0 hairline-grid opacity-[0.07]" />
+      <aside className="relative hidden overflow-hidden bg-paper-deep px-10 py-9 text-ink-soft lg:flex lg:flex-col">
         <div className="relative flex items-center justify-between">
           <Logo href="/" />
           <Link
@@ -35,7 +34,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           </Link>
         </div>
 
-        <div className="relative my-auto max-w-[470px] py-14" data-reveal>
+        <div className="relative my-auto max-w-[470px] py-14">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold">
             The review desk
           </p>
@@ -60,10 +59,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             ))}
           </div>
 
-          <div
-            data-spotlight
-            className="spotlight spotlight-shadow relative mt-10 rounded-xl border border-line bg-surface/70 p-4"
-          >
+          <div className="relative mt-10 rounded-xl border border-line bg-surface/70 p-4">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-[0.16em] text-muted">Sample approval</span>
               <span className="rounded-full border border-success/25 bg-success/10 px-2 py-0.5 text-[9px] text-success">
@@ -91,18 +87,18 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
       </aside>
 
       <main className="flex min-h-screen flex-col">
-        <div className="flex items-center justify-between border-b border-line py-4 pl-5 pr-16 lg:hidden">
+        <div className="flex items-center justify-between border-b border-line py-3.5 pl-4 pr-14 lg:hidden">
           <Logo href="/" />
           <Link href="/" className="text-[11px] uppercase tracking-[0.14em] text-muted">
             Back
           </Link>
         </div>
-        <div className="flex flex-1 items-center justify-center px-5 py-10 sm:px-10">
-          <div className="page-enter w-full max-w-[400px]" data-reveal>
+        <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-10 sm:py-10">
+          <div className="w-full max-w-[400px]">
             {children}
           </div>
         </div>
-        <div className="flex items-center justify-between px-5 py-4 text-[10.5px] text-muted sm:px-10">
+        <div className="flex items-center justify-between px-4 py-4 text-[10.5px] text-muted sm:px-10">
           <span>© {new Date().getFullYear()} PaperTrail</span>
           <div className="flex gap-4">
             <Link href="/privacy" className="hover:text-ink">

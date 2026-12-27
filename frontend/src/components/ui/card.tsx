@@ -4,9 +4,8 @@ import { cn } from "@/lib/utils";
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      data-spotlight
       className={cn(
-        "spotlight spotlight-shadow rounded-xl border border-line bg-surface",
+        "relative overflow-hidden rounded-lg border border-line bg-surface",
         className,
       )}
       {...props}
