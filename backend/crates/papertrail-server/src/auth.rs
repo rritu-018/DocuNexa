@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use anyhow::Result;
 use axum::extract::FromRequestParts;
-use axum::http::request::Parts;
 use axum::http::HeaderMap;
+use axum::http::request::Parts;
 use chrono::{DateTime, Utc};
 use rand::RngCore;
 use sha2::{Digest, Sha256};
@@ -56,8 +56,8 @@ pub struct SessionCookie {
 
 pub async fn hash_password(password: String) -> Result<String, ApiError> {
     tokio::task::spawn_blocking(move || {
-        use argon2::password_hash::{rand_core::OsRng as ArgonOsRng, PasswordHasher, SaltString};
         use argon2::Argon2;
+        use argon2::password_hash::{PasswordHasher, SaltString, rand_core::OsRng as ArgonOsRng};
         let salt = SaltString::generate(&mut ArgonOsRng);
         Argon2::default()
             .hash_password(password.as_bytes(), &salt)
@@ -71,8 +71,8 @@ pub async fn hash_password(password: String) -> Result<String, ApiError> {
 
 pub async fn verify_password(password: String, hash: String) -> Result<bool, ApiError> {
     tokio::task::spawn_blocking(move || {
-        use argon2::password_hash::{PasswordHash, PasswordVerifier};
         use argon2::Argon2;
+        use argon2::password_hash::{PasswordHash, PasswordVerifier};
         let parsed = PasswordHash::new(&hash)
             .map_err(|e| anyhow::anyhow!("stored password hash is invalid: {e}"))?;
         Ok::<bool, anyhow::Error>(
@@ -433,12 +433,16 @@ mod tests {
 
     #[test]
     fn password_policy() {
-        assert!(validate_password("short")
-            .iter()
-            .any(|e| e.field == "password"));
-        assert!(validate_password("allletterslong")
-            .iter()
-            .any(|e| e.message.contains("number")));
+        assert!(
+            validate_password("short")
+                .iter()
+                .any(|e| e.field == "password")
+        );
+        assert!(
+            validate_password("allletterslong")
+                .iter()
+                .any(|e| e.message.contains("number"))
+        );
         assert!(validate_password("correct horse 42").is_empty());
     }
 
@@ -457,12 +461,16 @@ mod tests {
     async fn password_hash_roundtrip() {
         let hash = hash_password("a-long-password-42".into()).await.unwrap();
         assert!(!hash.contains("a-long-password-42"));
-        assert!(verify_password("a-long-password-42".into(), hash.clone())
-            .await
-            .unwrap());
-        assert!(!verify_password("wrong-password-42".into(), hash)
-            .await
-            .unwrap());
+        assert!(
+            verify_password("a-long-password-42".into(), hash.clone())
+                .await
+                .unwrap()
+        );
+        assert!(
+            !verify_password("wrong-password-42".into(), hash)
+                .await
+                .unwrap()
+        );
     }
 
     #[test]

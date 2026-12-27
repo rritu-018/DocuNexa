@@ -5,7 +5,7 @@
 //! It uses in-memory data structures for persistence and mocks for OCR/AI providers.
 
 use chrono::{NaiveDate, NaiveDateTime, Utc};
-use papertrail_core::csv::{escape_cell, render_csv, ExportRow};
+use papertrail_core::csv::{ExportRow, escape_cell, render_csv};
 use papertrail_core::duplicates::{find_duplicates, normalize_key};
 use papertrail_core::extraction::{
     apply_correction, canonical_field_keys, deterministic_extract, fields_from_extraction,
@@ -16,7 +16,7 @@ use papertrail_core::models::{
     LineItem, Party, ProcessingStatus, ReviewStatus, Severity, ValidationIssue, ValidationSettings,
 };
 use papertrail_core::validation::{
-    approval_blockers, confidence_review_issues, validate, ValidationContext, ValidationReport,
+    ValidationContext, ValidationReport, approval_blockers, confidence_review_issues, validate,
 };
 use rust_decimal::Decimal;
 use std::collections::BTreeMap;
@@ -633,11 +633,13 @@ mod validation_tests {
         invoice.document_number = None;
 
         let report = validate_with_defaults(&invoice);
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "REQ_FIELD_MISSING"
-                && i.field_key.as_deref() == Some("document_number")));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "REQ_FIELD_MISSING"
+                    && i.field_key.as_deref() == Some("document_number"))
+        );
     }
 
     #[test]
@@ -659,10 +661,12 @@ mod validation_tests {
         invoice.due_date = Some(NaiveDate::from_ymd_opt(2026, 8, 1).unwrap());
 
         let report = validate_with_defaults(&invoice);
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "DATE_DUE_BEFORE_DOCUMENT"));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "DATE_DUE_BEFORE_DOCUMENT")
+        );
     }
 
     #[test]
@@ -671,10 +675,12 @@ mod validation_tests {
         invoice.total_amount = Some(make_decimal("108.019"));
 
         let report = validate_with_defaults(&invoice);
-        assert!(!report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "FIN_SUBTOTAL_TAX_TOTAL"));
+        assert!(
+            !report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "FIN_SUBTOTAL_TAX_TOTAL")
+        );
     }
 
     #[test]
@@ -699,10 +705,12 @@ mod validation_tests {
         ];
 
         let report = validate_with_defaults(&invoice);
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "FIN_LINE_ITEMS_SUBTOTAL"));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "FIN_LINE_ITEMS_SUBTOTAL")
+        );
     }
 
     #[test]
@@ -752,10 +760,12 @@ mod validation_tests {
         };
 
         let report = validate_with_defaults(&invoice);
-        assert!(!report
-            .failed()
-            .iter()
-            .any(|i| i.field_key.as_deref() == Some("document_number")));
+        assert!(
+            !report
+                .failed()
+                .iter()
+                .any(|i| i.field_key.as_deref() == Some("document_number"))
+        );
     }
 
     #[test]
@@ -764,10 +774,12 @@ mod validation_tests {
         invoice.document_date = Some(NaiveDate::from_ymd_opt(2026, 12, 1).unwrap());
 
         let report = validate_with_defaults(&invoice);
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "DATE_SUSPICIOUS_FUTURE"));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "DATE_SUSPICIOUS_FUTURE")
+        );
     }
 }
 
@@ -1513,10 +1525,12 @@ mod validation_edge_cases_tests {
         invoice.total_amount = Some(make_decimal("0.00"));
 
         let report = validate_with_defaults(&invoice);
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "FIN_TOTAL_ZERO"));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "FIN_TOTAL_ZERO")
+        );
     }
 
     #[test]
@@ -1525,10 +1539,12 @@ mod validation_edge_cases_tests {
         invoice.total_amount = Some(make_decimal("-100.00"));
 
         let report = validate_with_defaults(&invoice);
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "FIN_TOTAL_NEGATIVE" && i.severity == Severity::Error));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "FIN_TOTAL_NEGATIVE" && i.severity == Severity::Error)
+        );
     }
 
     #[test]
@@ -1544,10 +1560,12 @@ mod validation_edge_cases_tests {
         }];
 
         let report = validate_with_defaults(&invoice);
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "FIN_LINE_ITEM_ARITHMETIC"));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "FIN_LINE_ITEM_ARITHMETIC")
+        );
     }
 
     #[test]
@@ -1556,10 +1574,12 @@ mod validation_edge_cases_tests {
         invoice.document_date = Some(NaiveDate::from_ymd_opt(1980, 1, 1).unwrap());
 
         let report = validate_with_defaults(&invoice);
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "DATE_IMPLAUSIBLE"));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "DATE_IMPLAUSIBLE")
+        );
     }
 }
 

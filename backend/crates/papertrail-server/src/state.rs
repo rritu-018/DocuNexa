@@ -22,7 +22,13 @@ pub async fn build_state(config: Config) -> Result<Arc<AppState>> {
     let pool = crate::db::connect(&config).await?;
     let http = crate::providers::new_http_client()?;
     let storage: Arc<dyn Storage> = if config.storage_backend == "vercel-blob" {
-        Arc::new(crate::storage::VercelBlobStorage::new(config.vercel_blob_token.clone().expect("validated Blob token"), http.clone()))
+        Arc::new(crate::storage::VercelBlobStorage::new(
+            config
+                .vercel_blob_token
+                .clone()
+                .expect("validated Blob token"),
+            http.clone(),
+        ))
     } else {
         Arc::new(crate::storage::LocalStorage::new(config.storage_root.clone()).await?)
     };

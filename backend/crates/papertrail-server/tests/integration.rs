@@ -16,17 +16,17 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
-use axum::http::{header, HeaderMap, Method, Request, StatusCode};
-use axum::Router;
+use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use chrono::NaiveDate;
 use http_body_util::BodyExt;
 use papertrail_core::models::{DocumentType, Extraction, Party};
 use papertrail_server::config::{AppEnv, Config, ProviderMode};
-use papertrail_server::state::{build_state, AppState};
+use papertrail_server::state::{AppState, build_state};
 use rust_decimal::Decimal;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use sqlx::Row;
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
@@ -1297,12 +1297,14 @@ async fn export_jobs_generate_injection_safe_csv() {
     );
     let (status, headers, body) = app.send(request).await;
     assert_eq!(status, StatusCode::OK, "{}", body_text(&body));
-    assert!(headers
-        .get(header::CONTENT_TYPE)
-        .unwrap()
-        .to_str()
-        .unwrap()
-        .starts_with("text/csv"));
+    assert!(
+        headers
+            .get(header::CONTENT_TYPE)
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .starts_with("text/csv")
+    );
     let csv = body_text(&body);
     assert!(csv.starts_with('\u{feff}'), "UTF-8 BOM for spreadsheets");
     assert!(csv.contains("original_filename"), "header row present");

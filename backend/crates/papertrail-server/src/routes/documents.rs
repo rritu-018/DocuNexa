@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::extract::{Multipart, Path, Query, State};
-use axum::http::{header, HeaderValue, StatusCode};
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
@@ -11,7 +11,7 @@ use chrono::Utc;
 use papertrail_core::models::{
     ConfidenceBasis, Extraction, FieldValue, ProcessingStatus, Severity, ValidationSettings,
 };
-use papertrail_core::validation::{confidence_review_issues, validate, ValidationContext};
+use papertrail_core::validation::{ValidationContext, confidence_review_issues, validate};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::PgPool;
@@ -21,12 +21,12 @@ use crate::auth::AuthContext;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::routes::auth::enforce;
 use crate::routes::{
-    money, report_has_blockers, require_workspace, AuditDto, DocumentDto, DocumentListItemDto,
-    FieldDto, LineItemDto, ValidationDto, field_status,
+    AuditDto, DocumentDto, DocumentListItemDto, FieldDto, LineItemDto, ValidationDto, field_status,
+    money, report_has_blockers, require_workspace,
 };
 use crate::services::documents::{self, DocumentFilters};
 use crate::services::jobs;
-use crate::services::{audit, ExtractionRunRow, FieldRow};
+use crate::services::{ExtractionRunRow, FieldRow, audit};
 use crate::state::AppState;
 use crate::storage::{
     detect_mime, object_key, safe_filename, sha256_hex, sign_file_url, verify_file_url,
@@ -931,7 +931,6 @@ async fn apply_corrections_and_validate(
     tx.commit().await?;
     Ok(())
 }
-
 
 async fn retry_processing(
     State(state): State<Arc<AppState>>,

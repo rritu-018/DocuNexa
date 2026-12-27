@@ -412,11 +412,13 @@ mod tests {
         let mut invoice = base_invoice();
         invoice.document_number = None;
         let report = validate(&invoice, &ctx(&ValidationSettings::default()));
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "REQ_FIELD_MISSING"
-                && i.field_key.as_deref() == Some("document_number")));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "REQ_FIELD_MISSING"
+                    && i.field_key.as_deref() == Some("document_number"))
+        );
     }
 
     #[test]
@@ -425,10 +427,12 @@ mod tests {
         invoice.total_amount = Some(dec("108.019"));
         let settings = ValidationSettings::default();
         let report = validate(&invoice, &ctx(&settings));
-        assert!(!report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "FIN_SUBTOTAL_TAX_TOTAL"));
+        assert!(
+            !report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "FIN_SUBTOTAL_TAX_TOTAL")
+        );
     }
 
     #[test]
@@ -436,10 +440,12 @@ mod tests {
         let mut invoice = base_invoice();
         invoice.total_amount = Some(dec("118.00"));
         let report = validate(&invoice, &ctx(&ValidationSettings::default()));
-        assert!(report
-            .critical_failures()
-            .iter()
-            .any(|i| i.rule_id == "FIN_SUBTOTAL_TAX_TOTAL"));
+        assert!(
+            report
+                .critical_failures()
+                .iter()
+                .any(|i| i.rule_id == "FIN_SUBTOTAL_TAX_TOTAL")
+        );
     }
 
     #[test]
@@ -449,10 +455,12 @@ mod tests {
         invoice.tax_amount = Some(dec("0.20"));
         invoice.total_amount = Some(dec("0.30"));
         let report = validate(&invoice, &ctx(&ValidationSettings::default()));
-        assert!(!report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "FIN_SUBTOTAL_TAX_TOTAL"));
+        assert!(
+            !report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "FIN_SUBTOTAL_TAX_TOTAL")
+        );
     }
 
     #[test]
@@ -476,10 +484,12 @@ mod tests {
             },
         ];
         let report = validate(&invoice, &ctx(&ValidationSettings::default()));
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "FIN_LINE_ITEMS_SUBTOTAL"));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "FIN_LINE_ITEMS_SUBTOTAL")
+        );
     }
 
     #[test]
@@ -487,10 +497,12 @@ mod tests {
         let mut invoice = base_invoice();
         invoice.due_date = Some(NaiveDate::from_ymd_opt(2026, 8, 1).unwrap());
         let report = validate(&invoice, &ctx(&ValidationSettings::default()));
-        assert!(report
-            .failed()
-            .iter()
-            .any(|i| i.rule_id == "DATE_DUE_BEFORE_DOCUMENT"));
+        assert!(
+            report
+                .failed()
+                .iter()
+                .any(|i| i.rule_id == "DATE_DUE_BEFORE_DOCUMENT")
+        );
     }
 
     #[test]
@@ -498,10 +510,12 @@ mod tests {
         let mut invoice = base_invoice();
         invoice.currency = Some("US$".into());
         let report = validate(&invoice, &ctx(&ValidationSettings::default()));
-        assert!(report
-            .critical_failures()
-            .iter()
-            .any(|i| i.rule_id == "FIN_CURRENCY_FORMAT"));
+        assert!(
+            report
+                .critical_failures()
+                .iter()
+                .any(|i| i.rule_id == "FIN_CURRENCY_FORMAT")
+        );
     }
 
     #[test]
@@ -518,10 +532,12 @@ mod tests {
             ..Default::default()
         };
         let report = validate(&invoice, &ctx(&ValidationSettings::default()));
-        assert!(!report
-            .failed()
-            .iter()
-            .any(|i| i.field_key.as_deref() == Some("document_number")));
+        assert!(
+            !report
+                .failed()
+                .iter()
+                .any(|i| i.field_key.as_deref() == Some("document_number"))
+        );
     }
 
     #[test]
