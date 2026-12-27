@@ -108,12 +108,12 @@ impl IntoResponse for ApiError {
             }),
         )
             .into_response();
-        if let Self::RateLimited { retry_after, .. } = self {
-            if let Ok(value) = retry_after.to_string().parse() {
-                response
-                    .headers_mut()
-                    .insert(axum::http::header::RETRY_AFTER, value);
-            }
+        if let Self::RateLimited { retry_after, .. } = self
+            && let Ok(value) = retry_after.to_string().parse()
+        {
+            response
+                .headers_mut()
+                .insert(axum::http::header::RETRY_AFTER, value);
         }
         response.headers_mut().insert(
             axum::http::header::CACHE_CONTROL,
