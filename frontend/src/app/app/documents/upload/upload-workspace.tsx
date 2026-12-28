@@ -42,7 +42,11 @@ interface PendingFile {
   error: string | null;
 }
 
-export function UploadWorkspace({ aiConfigured }: { aiConfigured: boolean | null }) {
+export function UploadWorkspace({
+  ai,
+}: {
+  ai: "on" | "not-allowed" | "not-configured" | null;
+}) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
@@ -184,7 +188,18 @@ export function UploadWorkspace({ aiConfigured }: { aiConfigured: boolean | null
             onChange={setInstructions}
             disabled={uploading}
           />
-          {aiConfigured === false && instructions.trim() ? (
+          {ai === "not-allowed" && instructions.trim() ? (
+            <Alert
+              tone="warning"
+              title="This workspace has not allowed AI"
+              icon={<AlertCircle />}
+              className="mt-3"
+            >
+              Only labels that appear in the document exactly as you typed them can be found. An
+              owner or admin can allow AI under Settings, AI permissions.
+            </Alert>
+          ) : null}
+          {ai === "not-configured" && instructions.trim() ? (
             <Alert
               tone="warning"
               title="No AI provider is configured"
@@ -427,14 +442,17 @@ export function UploadWorkspace({ aiConfigured }: { aiConfigured: boolean | null
           </ol>
         </div>
 
-        {aiConfigured === false ? (
+        {ai === "not-allowed" || ai === "not-configured" ? (
           <div className="rounded-xl border border-amber/30 bg-warning-soft p-4">
             <div className="flex items-start gap-2.5">
               <Info className="mt-0.5 size-3.5 shrink-0 text-amber" />
               <div>
                 <p className="text-[11.5px] font-medium text-amber">Running without AI</p>
                 <p className="mt-1 text-[10.5px] leading-relaxed text-ink-soft">
-                  No AI credentials are configured, so extraction uses label matching. Values are
+                  {ai === "not-allowed"
+                    ? "This workspace has not allowed AI"
+                    : "No AI credentials are configured"}
+                  , so extraction uses label matching. Values are
                   labelled heuristic, and confidence is not presented as a probability.
                 </p>
               </div>

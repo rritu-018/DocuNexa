@@ -12,8 +12,10 @@ export const dynamic = "force-dynamic";
 
 export default async function UploadPage() {
   // The page still works without this; it only decides which notice to show.
-  const aiConfigured = await serverApi<WorkspaceSettings>("/api/v1/settings")
-    .then((settings) => settings.provider.configured)
+  const ai = await serverApi<WorkspaceSettings>("/api/v1/settings")
+    .then(({ provider }) =>
+      provider.mode === "ai" ? "on" : provider.configured ? "not-allowed" : "not-configured",
+    )
     .catch(() => null);
 
   return (
@@ -34,7 +36,7 @@ export default async function UploadPage() {
           </Button>
         }
       />
-      <UploadWorkspace aiConfigured={aiConfigured} />
+      <UploadWorkspace ai={ai} />
     </div>
   );
 }
