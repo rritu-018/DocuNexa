@@ -108,7 +108,7 @@ export function AppShell({
   return (
     <SessionProvider session={session}>
       <div className="min-h-screen bg-paper">
-        <aside className="fixed inset-y-0 left-0 z-40 hidden w-[244px] flex-col border-r border-white/10 bg-rail text-white/75 lg:flex">
+        <aside className="fixed inset-y-0 left-0 z-40 hidden w-[244px] flex-col border-r border-light/10 bg-rail text-light/75 lg:flex">
           <SidebarContent counts={counts} />
         </aside>
 
@@ -116,15 +116,15 @@ export function AppShell({
           <div className="fixed inset-0 z-50 lg:hidden">
             <button
               type="button"
-              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+              className="absolute inset-0 bg-veil backdrop-blur-sm"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
             />
-            <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col bg-rail text-white/75 shadow-lift">
+            <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col bg-rail text-light/75 shadow-lift">
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="absolute right-3 top-3 rounded p-2 text-muted hover:bg-white/10 hover:text-white"
+                className="absolute right-3 top-3 rounded p-2 text-muted hover:bg-light/10 hover:text-light"
                 aria-label="Close menu"
               >
                 <X className="size-4" />
@@ -160,7 +160,7 @@ function SidebarContent({
   const pathname = usePathname();
   return (
     <>
-      <div className="flex h-16 items-center border-b border-white/10 px-5">
+      <div className="flex h-16 items-center border-b border-light/10 px-5">
         <Logo href="/app" tone="light" />
       </div>
       <div className="px-3 pt-4">
@@ -168,7 +168,7 @@ function SidebarContent({
       </div>
 
       <nav className="scrollbar-thin mt-5 flex-1 overflow-y-auto px-3 pb-4" aria-label="Workspace">
-        <p className="px-2 pb-2 text-[12px] font-semibold text-white/55">
+        <p className="px-2 pb-2 text-[12px] font-semibold text-light/55">
           Workspace
         </p>
         <ul className="space-y-0.5">
@@ -184,14 +184,14 @@ function SidebarContent({
                   className={cn(
                     "group side-link flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px]",
                     active
-                      ? "font-semibold text-white"
-                      : "font-medium text-white/70 hover:bg-white/[0.08] hover:text-white",
+                      ? "font-semibold text-light"
+                      : "font-medium text-light/70 hover:bg-light/[0.08] hover:text-light",
                   )}
                 >
-                  <item.icon className={cn("size-4", active ? "text-marker" : "text-white/55")} />
+                  <item.icon className={cn("size-4", active ? "text-marker" : "text-light/55")} />
                   <span className="flex-1">{item.label}</span>
                   {count > 0 ? (
-                    <span className="min-w-5 rounded-full bg-white/20 px-1.5 py-0.5 text-center text-[12px] font-semibold text-white">
+                    <span className="min-w-5 rounded-full bg-light/20 px-1.5 py-0.5 text-center text-[12px] font-semibold text-light">
                       {count}
                     </span>
                   ) : null}
@@ -201,7 +201,7 @@ function SidebarContent({
           })}
         </ul>
 
-        <p className="mt-6 px-2 pb-2 text-[12px] font-semibold text-white/55">
+        <p className="mt-6 px-2 pb-2 text-[12px] font-semibold text-light/55">
           Manage
         </p>
         <ul className="space-y-0.5">
@@ -216,11 +216,11 @@ function SidebarContent({
                   className={cn(
                     "side-link flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px]",
                     active
-                      ? "font-semibold text-white"
-                      : "font-medium text-white/70 hover:bg-white/[0.08] hover:text-white",
+                      ? "font-semibold text-light"
+                      : "font-medium text-light/70 hover:bg-light/[0.08] hover:text-light",
                   )}
                 >
-                  <item.icon className={cn("size-4", active ? "text-marker" : "text-white/55")} />
+                  <item.icon className={cn("size-4", active ? "text-marker" : "text-light/55")} />
                   {item.label}
                 </Link>
               </li>
@@ -229,19 +229,19 @@ function SidebarContent({
         </ul>
       </nav>
 
-      <div className="border-t border-white/10 p-3">
-        <div className="rounded-lg bg-white/[0.035] p-3">
+      <div className="border-t border-light/10 p-3">
+        <div className="rounded-lg bg-light/[0.035] p-3">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="size-3.5 text-white/75" />
-            <p className="text-[12.5px] font-medium text-white">You have the last word</p>
+            <ShieldCheck className="size-3.5 text-light/75" />
+            <p className="text-[12.5px] font-medium text-light">You have the last word</p>
           </div>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-white/65">
+          <p className="mt-1.5 text-[12px] leading-relaxed text-light/65">
             If the numbers don&apos;t add up, a document can&apos;t be approved without a written reason.
           </p>
           <Link
             href="/privacy#security"
             onClick={onNavigate}
-            className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] text-white/85 underline underline-offset-2 hover:text-white"
+            className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] text-light/85 underline underline-offset-2 hover:text-light"
           >
             How your files are protected <ArrowUpRight className="size-2.5" />
           </Link>
@@ -303,17 +303,17 @@ function WorkspaceSwitcher() {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.045] px-2.5 py-2 text-left transition-colors hover:bg-white/[0.075]"
+            className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-light/10 bg-light/[0.045] px-2.5 py-2 text-left transition-colors hover:bg-light/[0.075]"
             disabled={switching}
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-white/15 text-[12px] font-semibold text-white">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-light/15 text-[12px] font-semibold text-light">
               {initials(active?.workspace_name ?? "Workspace")}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-medium text-white">
+              <span className="block truncate text-[13px] font-medium text-light">
                 {active?.workspace_name ?? "No workspace"}
               </span>
-              <span className="block text-[12px] capitalize text-white/70">
+              <span className="block text-[12px] capitalize text-light/70">
                 {active?.role ?? "member"}{active?.is_demo ? ", demo" : ""}
               </span>
             </span>

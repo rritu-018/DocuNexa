@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/brand";
@@ -16,22 +17,22 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
 
   return (
     <div className="grid min-h-screen bg-paper lg:grid-cols-[1fr_1.1fr]">
-      <aside className="hidden bg-field px-10 py-9 text-white lg:flex lg:flex-col xl:px-14">
-        <Logo tone="light" className="self-start" />
-        <div className="my-auto max-w-[460px] py-14">
-          <p className="font-display text-[clamp(2.2rem,3.4vw,3.25rem)] leading-[1.05] tracking-[-0.03em]">
-            Ask any document. See where the answer came from.
+      <aside className="over-photo relative hidden overflow-hidden px-10 py-9 lg:flex lg:flex-col xl:px-14">
+        <Image
+          src="/dusk-valley.webp"
+          alt=""
+          fill
+          priority
+          sizes="50vw"
+          className="object-cover object-[12%_50%]"
+        />
+        <div className="fog-full absolute inset-0" />
+        <Logo tone="inherit" className="relative self-start text-day-ink" />
+        <div className="relative my-auto max-w-[30rem] pb-32">
+          <p className="section-head font-display text-day-ink">The data you need, from any document</p>
+          <p className="lead mt-5 max-w-[24rem] font-medium text-day-soft">
+            Say what you want. OCR reads the file and AI extracts it.
           </p>
-          <figure className="mt-12 rounded-[3px] bg-white px-7 py-6 text-[#2c365f] shadow-[0_24px_60px_-20px_rgba(8,14,60,0.5)]">
-            <blockquote className="text-[17px] leading-[1.7]">
-              The tenant shall pay <mark className="marker">rent of £1,450 per month</mark>, due on
-              the first day of each month.
-            </blockquote>
-            <figcaption className="mt-4 flex items-baseline justify-between gap-4 border-t border-[#d5ddf0] pt-4">
-              <span className="text-[15px] text-[#59638a]">Monthly rent</span>
-              <span className="text-[20px] font-bold text-[#10183b]">£1,450</span>
-            </figcaption>
-          </figure>
         </div>
       </aside>
 

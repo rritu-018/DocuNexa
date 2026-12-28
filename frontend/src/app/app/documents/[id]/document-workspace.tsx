@@ -377,7 +377,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 <img
                   src={detail.file_url}
                   alt={`Scanned document ${document.filename}`}
-                  className="mx-auto h-full max-w-full rounded-sm bg-white object-contain shadow-sm"
+                  className="mx-auto h-full max-w-full rounded-sm bg-light object-contain shadow-sm"
                 />
               ) : !canPreview ? (
                 <EmptyState
@@ -390,7 +390,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 <iframe
                   src={`${detail.file_url}#navpanes=0`}
                   title={`Preview of ${document.filename}`}
-                  className="h-full w-full rounded-sm border-0 bg-white shadow-sm"
+                  className="h-full w-full rounded-sm border-0 bg-light shadow-sm"
                 />
               )}
             </div>

@@ -26,9 +26,9 @@ export function LegalPage({
   return (
     <div className="min-h-screen bg-paper">
       <SiteHeader />
-      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1180px] px-4 py-10 sm:px-8 sm:py-16">
+      <main id="main-content" tabIndex={-1} className="site-container py-12 sm:py-20">
         <div className="max-w-3xl">
-          <h1 className="font-display text-[clamp(2.1rem,4vw,3.1rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-ink">
+          <h1 className="font-display text-[clamp(2.1rem,4vw,3.1rem)] leading-[1.05] tracking-[-0.03em] text-ink">
             {title}
           </h1>
           <p className="mt-4 text-[15px] leading-relaxed text-muted">{summary}</p>
@@ -74,7 +74,7 @@ export function LegalPage({
             <div className="space-y-10">
               {sections.map((section) => (
                 <section key={section.id} id={section.id} className="scroll-mt-24">
-                  <h2 className="font-display text-[1.5rem] font-semibold tracking-[-0.02em] text-ink">
+                  <h2 className="font-display text-[1.6rem] tracking-[-0.02em] text-ink">
                     {section.title}
                   </h2>
                   <div className="mt-3 space-y-3 text-[14.5px] leading-[1.75] text-ink-soft [&_a]:text-accent [&_a:hover]:underline [&_li]:leading-[1.7] [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">

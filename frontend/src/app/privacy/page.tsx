@@ -14,7 +14,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          DocuNexa reads documents and answers what you ask about them. You upload invoices, receipts and credit notes,
+          DocuNexa reads documents and extracts the data you ask for. You upload invoices, receipts and credit notes,
           the service extracts structured fields, a person reviews the uncertain ones, and reviewed data
           can be exported as CSV (approved-only by default, with an explicit opt-in to include
           unapproved records). This notice describes what the software does with data by default.

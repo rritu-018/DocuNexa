@@ -1,17 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
-import "@fontsource-variable/atkinson-hyperlegible-next";
+import "@fontsource-variable/wix-madefor-display";
+import "@fontsource-variable/wix-madefor-text";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/feedback";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
   title: {
-    default: "DocuNexa: ask any document, see where the answer came from",
+    default: "DocuNexa: the data you need, from any document",
     template: "%s | DocuNexa",
   },
   description:
-    "Upload any file and say what you want to know. DocuNexa reads it, answers with the line each answer came from, and lets you check and export the result.",
+    "Upload any file and describe the data you need. OCR reads scans and photos, AI extracts what you asked for, and you get it as values, lists, tables or a spreadsheet.",
   applicationName: "DocuNexa",
   robots: { index: false, follow: false },
   icons: {
@@ -23,19 +24,16 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f3f6fd" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d1330" },
-  ],
+  themeColor: "#0e1015",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className="dark" suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('theme');var d=t==='dark'||(t===null&&window.matchMedia('(prefers-color-scheme: dark)').matches);if(d)document.documentElement.classList.add('dark');}catch(e){}})();`,
+            __html: `(function(){try{if(location.pathname.indexOf('/app')===0&&localStorage.getItem('theme')==='light')document.documentElement.classList.remove('dark');}catch(e){}})();`,
           }}
         />
       </head>
@@ -43,7 +41,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <TooltipProvider>
           <a
             href="#main-content"
-            className="sr-only z-[60] rounded-md bg-brand px-3 py-2 text-[14px] font-medium text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+            className="sr-only z-[60] rounded-md bg-brand px-3 py-2 text-[14px] font-medium text-brand-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
           >
             Skip to content
           </a>
