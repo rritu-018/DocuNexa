@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use sqlx::PgPool;
 
 use crate::config::Config;
@@ -21,7 +21,12 @@ pub struct AppState {
 pub async fn build_state(config: Config) -> Result<Arc<AppState>> {
     let pool = crate::db::connect(&config).await?;
     let http = crate::providers::new_http_client()?;
-    let storage: Arc<dyn Storage> = if config.storage_backend == "vercel-blob" {
+    let storage: Arc<dyn Storage> = if let Some(supabase) = &config.supabase_storage {
+        Arc::new(crate::storage::SupabaseStorage::new(
+            supabase.clone(),
+            http.clone(),
+        ))
+    } else if config.storage_backend == "vercel-blob" {
         Arc::new(crate::storage::VercelBlobStorage::new(
             config
                 .vercel_blob_token
@@ -32,6 +37,7 @@ pub async fn build_state(config: Config) -> Result<Arc<AppState>> {
     } else {
         Arc::new(crate::storage::LocalStorage::new(config.storage_root.clone()).await?)
     };
+    storage.check().await.context("storage is not usable")?;
     let providers = Arc::new(Providers::build(&config, http.clone()));
     Ok(Arc::new(AppState {
         pool,

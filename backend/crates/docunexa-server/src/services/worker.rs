@@ -2,19 +2,20 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
-use chrono::{NaiveDate, Utc};
+use chrono::Utc;
 use docunexa_core::custom::{
     CustomField, is_custom_key, relevant_canonical_fields, validate_document,
 };
 use docunexa_core::models::{DuplicateFingerprint, ProcessingStatus, Severity, ValidationIssue};
 use docunexa_core::validation::ValidationContext;
-use rust_decimal::Decimal;
 use serde_json::json;
 use sqlx::FromRow;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::metrics;
+use crate::providers::{DocumentExtractor, OcrOutput, PROMPT_VERSION, TextPage, document_text};
+use crate::services::consent::{self, AiConsent, TrainingScope};
 use crate::services::documents::{self, DocumentFilters};
 use crate::services::jobs::{self, JobRow};
 use crate::services::{DocumentRow, SettingsRow, audit};
@@ -186,17 +187,6 @@ async fn worker_loop(state: Arc<AppState>, shutdown: CancellationToken, slot: us
 }
 
 #[derive(FromRow)]
-struct FingerprintRow {
-    id: Uuid,
-    sha256: String,
-    vendor_name: Option<String>,
-    document_number: Option<String>,
-    document_date: Option<NaiveDate>,
-    currency: Option<String>,
-    total_amount: Option<Decimal>,
-}
-
-#[derive(FromRow)]
 struct HumanCorrection {
     field_key: String,
     current_value: Option<String>,
@@ -253,6 +243,11 @@ async fn process_document(state: &AppState, job: &JobRow) -> Result<(), ProcessF
     )
     .await;
 
+    let consent = consent::load(&state.pool, workspace_id)
+        .await
+        .map_err(|e| ProcessFailure::retryable(format!("could not load AI consent: {e}")))?;
+    let use_ai = state.providers.ai_configured() && consent.external_api_allowed;
+
     let run_id = Uuid::new_v4();
     sqlx::query(
         "INSERT INTO extraction_runs
@@ -261,8 +256,12 @@ async fn process_document(state: &AppState, job: &JobRow) -> Result<(), ProcessF
     )
     .bind(run_id)
     .bind(document_id)
-    .bind(state.providers.provider_label())
-    .bind(if state.providers.ai_configured() {
+    .bind(if use_ai {
+        state.providers.provider_label()
+    } else {
+        "deterministic-rules-v1"
+    })
+    .bind(if use_ai {
         Some(state.config.openai_model.as_str())
     } else {
         None
@@ -272,30 +271,39 @@ async fn process_document(state: &AppState, job: &JobRow) -> Result<(), ProcessF
     .await
     .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
 
-    let result = process_inner(state, &doc, &settings, job, started).await;
+    let result = process_inner(state, &doc, &settings, consent, job, started).await;
 
     match result {
-        Ok((provider, model, duration_ms, ocr_duration_ms, fallback_reason)) => {
+        Ok(outcome) => {
             sqlx::query(
                 "UPDATE extraction_runs
                  SET provider = $1, model_name = $2, status = 'succeeded',
-                     completed_at = now(), processing_duration_ms = $3
-                 WHERE id = $4",
+                     completed_at = now(), processing_duration_ms = $3,
+                     prompt_version = $4, raw_output = $5, input_tokens = $6,
+                     output_tokens = $7
+                 WHERE id = $8",
             )
-            .bind(&provider)
-            .bind(&model)
-            .bind(duration_ms as i64)
+            .bind(&outcome.provider)
+            .bind(&outcome.model)
+            .bind(outcome.duration_ms as i64)
+            .bind(outcome.prompt_version)
+            .bind(&outcome.raw_output)
+            .bind(outcome.input_tokens)
+            .bind(outcome.output_tokens)
             .bind(run_id)
             .execute(&state.pool)
             .await
             .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
 
-            metrics::OCR_MS_TOTAL.fetch_add(ocr_duration_ms, std::sync::atomic::Ordering::Relaxed);
+            metrics::OCR_MS_TOTAL.fetch_add(
+                outcome.ocr_duration_ms,
+                std::sync::atomic::Ordering::Relaxed,
+            );
             metrics::OCR_RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             metrics::PROCESSING_MS_TOTAL
-                .fetch_add(duration_ms, std::sync::atomic::Ordering::Relaxed);
+                .fetch_add(outcome.duration_ms, std::sync::atomic::Ordering::Relaxed);
             metrics::PROCESSING_RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            if let Some(reason) = fallback_reason {
+            if let Some(reason) = outcome.fallback_reason {
                 let _ = audit::record(
                     &state.pool,
                     workspace_id,
@@ -306,6 +314,13 @@ async fn process_document(state: &AppState, job: &JobRow) -> Result<(), ProcessF
                     json!({"reason": reason.chars().take(300).collect::<String>()}),
                 )
                 .await;
+            }
+            // The trained model knows only the standard fields, so documents with
+            // a typed request are left out.
+            if consent.training_scope != TrainingScope::None
+                && doc.extraction_instructions.is_none()
+            {
+                run_shadow_model(state, document_id, job.attempt_count, &outcome.pages).await;
             }
             Ok(())
         }
@@ -327,15 +342,78 @@ async fn process_document(state: &AppState, job: &JobRow) -> Result<(), ProcessF
     }
 }
 
-type ProcessOk = (String, Option<String>, u64, u64, Option<String>);
+/// Lets the model being tried out read the same text and saves its answer. The
+/// document is already finished by now, so nothing here can fail or change it.
+async fn run_shadow_model(state: &AppState, document_id: Uuid, attempt: i32, pages: &[TextPage]) {
+    let Some(shadow) = state.providers.shadow() else {
+        return;
+    };
+    let started_at = Utc::now();
+    let result = shadow.extract("", pages, None).await;
+    let elapsed = (Utc::now() - started_at).num_milliseconds();
+    let (output, error) = match result {
+        Ok(output) => (Some(output), None),
+        Err(err) => {
+            tracing::warn!(document_id = %document_id, error = %err.message, "background model failed");
+            (
+                None,
+                Some(err.message.chars().take(500).collect::<String>()),
+            )
+        }
+    };
+    let saved = sqlx::query(
+        "INSERT INTO extraction_runs
+         (id, document_id, provider, model_name, status, attempt_number, started_at,
+          completed_at, processing_duration_ms, safe_error_message, is_shadow,
+          prompt_version, raw_output, input_tokens, output_tokens)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, now(), $8, $9, TRUE, $10, $11, $12, $13)",
+    )
+    .bind(Uuid::new_v4())
+    .bind(document_id)
+    .bind(shadow.name())
+    .bind(shadow.model())
+    .bind(if error.is_none() {
+        "succeeded"
+    } else {
+        "failed"
+    })
+    .bind(attempt)
+    .bind(started_at)
+    .bind(elapsed)
+    .bind(error)
+    .bind(PROMPT_VERSION)
+    .bind(output.as_ref().and_then(|o| o.raw_output.as_ref()))
+    .bind(output.as_ref().and_then(|o| o.input_tokens))
+    .bind(output.as_ref().and_then(|o| o.output_tokens))
+    .execute(&state.pool)
+    .await;
+    if let Err(err) = saved {
+        // For example, the document was deleted while the model was reading it.
+        tracing::warn!(document_id = %document_id, error = %err, "background answer was not saved");
+    }
+}
+
+struct ProcessOutcome {
+    pages: Vec<TextPage>,
+    provider: String,
+    model: Option<String>,
+    duration_ms: u64,
+    ocr_duration_ms: u64,
+    fallback_reason: Option<String>,
+    prompt_version: Option<&'static str>,
+    raw_output: Option<serde_json::Value>,
+    input_tokens: Option<i32>,
+    output_tokens: Option<i32>,
+}
 
 async fn process_inner(
     state: &AppState,
     doc: &DocumentRow,
     settings: &SettingsRow,
+    consent: AiConsent,
     job: &JobRow,
     started: Instant,
-) -> Result<ProcessOk, ProcessFailure> {
+) -> Result<ProcessOutcome, ProcessFailure> {
     let bytes = state
         .storage
         .get(&doc.storage_path)
@@ -358,6 +436,7 @@ async fn process_inner(
             &ocr.text,
             &ocr.pages,
             doc.extraction_instructions.as_deref(),
+            consent.external_api_allowed,
             job.attempt_count >= job.max_attempts,
         )
         .await
@@ -370,7 +449,7 @@ async fn process_inner(
     let mut fields = output.fields;
     let mut custom = output.custom;
     let has_request = doc.extraction_instructions.is_some();
-    let mut warnings = ocr.warnings;
+    let mut warnings = ocr.warnings.clone();
     warnings.extend(output.warnings);
 
     // Never silently overwrite a human correction with a later extraction.
@@ -422,34 +501,6 @@ async fn process_inner(
     );
 
     // Duplicate matching, scoped strictly to the workspace.
-    let fingerprints = if settings.duplicate_detection_enabled {
-        let rows = sqlx::query_as::<_, FingerprintRow>(
-            "SELECT id, sha256, vendor_name, document_number, document_date, currency, total_amount
-             FROM documents
-             WHERE workspace_id = $1 AND id <> $2
-               AND processing_status IN ('completed', 'review_required')
-             LIMIT 500",
-        )
-        .bind(doc.workspace_id)
-        .bind(doc.id)
-        .fetch_all(&state.pool)
-        .await
-        .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
-        rows.into_iter()
-            .map(|r| DuplicateFingerprint {
-                document_id: r.id,
-                sha256: r.sha256,
-                vendor_name: r.vendor_name,
-                document_number: r.document_number,
-                document_date: r.document_date,
-                currency: r.currency,
-                total_amount: r.total_amount,
-            })
-            .collect::<Vec<_>>()
-    } else {
-        Vec::new()
-    };
-
     let incoming = DuplicateFingerprint {
         document_id: doc.id,
         sha256: doc.sha256.clone(),
@@ -459,6 +510,14 @@ async fn process_inner(
         currency: extraction.currency.clone(),
         total_amount: extraction.total_amount,
     };
+    let fingerprints = if settings.duplicate_detection_enabled {
+        documents::possible_duplicates(&state.pool, doc.workspace_id, &incoming)
+            .await
+            .map_err(|e| ProcessFailure::retryable(e.to_string()))?
+    } else {
+        Vec::new()
+    };
+
     let matches = docunexa_core::duplicates::find_duplicates(
         &incoming,
         &fingerprints,
@@ -484,6 +543,7 @@ async fn process_inner(
         doc,
         settings,
         job,
+        &ocr,
         &extraction,
         &fields,
         &report,
@@ -516,13 +576,18 @@ async fn process_inner(
     )
     .await;
 
-    Ok((
+    Ok(ProcessOutcome {
+        pages: ocr.pages,
         provider,
         model,
         duration_ms,
-        ocr.duration_ms,
+        ocr_duration_ms: ocr.duration_ms,
         fallback_reason,
-    ))
+        prompt_version: output.prompt_version,
+        raw_output: output.raw_output,
+        input_tokens: output.input_tokens,
+        output_tokens: output.output_tokens,
+    })
 }
 
 fn validation_status(report: &docunexa_core::validation::ValidationReport) -> &'static str {
@@ -547,6 +612,7 @@ async fn persist_extraction(
     doc: &DocumentRow,
     settings: &SettingsRow,
     job: &JobRow,
+    ocr: &OcrOutput,
     extraction: &docunexa_core::models::Extraction,
     fields: &[docunexa_core::models::FieldValue],
     report: &docunexa_core::validation::ValidationReport,
@@ -603,6 +669,16 @@ async fn persist_extraction(
             )));
         }
     }
+
+    documents::save_document_text(
+        &mut tx,
+        doc.id,
+        &ocr.engine,
+        ocr.page_count,
+        &document_text(&ocr.pages),
+    )
+    .await
+    .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
 
     let extracted_json = serde_json::to_value(extraction)
         .map_err(|e| ProcessFailure::permanent(format!("could not serialize extraction: {e}")))?;

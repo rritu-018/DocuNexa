@@ -137,7 +137,8 @@ These are the production variables the stack needs (see `docker-compose.prod.yml
 | `DOCUNEXA_PROVIDER` | No | `deterministic` (default), `auto`, or `openai`. |
 | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` | Only for AI provider | Needed when provider is `openai`, or optionally with `auto`. |
 | `DOCUNEXA_DEMO_ENABLED` | No | Defaults to `false` in production Compose. Leave off on public hosts. |
-| `DOCUNEXA_STORAGE_BACKEND` | No | `local` (named volume) or `vercel-blob` with `BLOB_READ_WRITE_TOKEN`. |
+| `DOCUNEXA_STORAGE_BACKEND` | No | `local` (named volume), `vercel-blob` with `BLOB_READ_WRITE_TOKEN`, or `supabase` with `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. |
+| `DOCUNEXA_DATABASE_URL` | No | Overrides the bundled `db`, for example with Supabase. The `db` container still starts, unused, so `POSTGRES_PASSWORD` is still needed. |
 | `DOCUNEXA_METRICS_TOKEN` | No | Bearer token for `/metrics`. Set if you scrape metrics. |
 | `DOCUNEXA_WORKER_CONCURRENCY` | No | Default `2`; clamp 1–16. |
 | `DOCUNEXA_MAX_UPLOAD_MB`, `DOCUNEXA_MAX_FILES_PER_UPLOAD` | No | Defaults 15 MB and 10 files. |
