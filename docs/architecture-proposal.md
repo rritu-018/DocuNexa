@@ -9,8 +9,8 @@ This document splits DocuNexa into three layers:
 > **Status:** this is a target architecture proposal. In the repository today, there is no separate middleware service, no Java API, no Anthropic adapter, no LoRA adapter and no self-hosted model training pipeline. The current codebase has a Rust API/worker with a deterministic extractor and an optional OpenAI-compatible provider call in `backend/crates/docunexa-server/src/providers.rs`. Sections below mark clearly what exists versus what is proposed.
 
 Related documents:
-- [`BACKEND_DOCKERIZATION.md`](BACKEND_DOCKERIZATION.md) — container implementation details.
-- [`DEPLOYMENT_PLAN.md`](DEPLOYMENT_PLAN.md) — Hostinger VPS + Coolify deployment workflow.
+- [`docker.md`](docker.md) — container implementation details.
+- [`deployment.md`](deployment.md) — Hostinger VPS + Coolify deployment workflow.
 
 ---
 
@@ -301,7 +301,7 @@ Not yet implemented in `config.rs`; these would be added when the middleware cli
 | Backend | `db`, `api`, `worker` + `pgdata` / `files` volumes | Same Compose stack on the VPS; DB/API internal only |
 | Middleware | `middleware-java-preprocess`, `middleware-gateway` (LLM/LoRA adapters), optional `middleware-inference`, offline `middleware-trainer`, model artifact storage | Separate private deployment (separate Compose/project, separate host or GPU VPS); reachable from backend over private network/VPN. If Java/LLM calls are external SaaS, gateway is the only middleware component calling out over HTTPS. |
 
-The earlier production `docker-compose.prod.yml` remains the backend + frontend stack: `db`, `api`, `worker`, `web`. Middleware is intentionally **not** added to that file by default so that:
+The earlier production `deploy/docker-compose.prod.yml` remains the backend + frontend stack: `db`, `api`, `worker`, `web`. Middleware is intentionally **not** added to that file by default so that:
 
 - middleware can scale or move to GPU hardware independently;
 - backend images do not contain provider secrets or model weights;

@@ -180,7 +180,7 @@ Supabase can host the database and the private files. The API and worker stay th
 
 1. Create a project and turn the Data API off. Row level security is enabled on every table with no policies, so its public roles would see no rows anyway.
 2. Create a private Storage bucket named `documents`, with a file size limit at or above `DOCUNEXA_MAX_UPLOAD_MB`.
-3. Set `DATABASE_URL` to the direct connection or the session pooler (port 5432) with `?sslmode=require`. Do not use the transaction pooler (port 6543). With `docker-compose.prod.yml`, set `DOCUNEXA_DATABASE_URL` instead.
+3. Set `DATABASE_URL` to the direct connection or the session pooler (port 5432) with `?sslmode=require`. Do not use the transaction pooler (port 6543). With `deploy/docker-compose.prod.yml`, set `DOCUNEXA_DATABASE_URL` instead.
 4. Set `DOCUNEXA_STORAGE_BACKEND=supabase`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
 
 Changing the storage backend does not move files that are already stored.
@@ -195,7 +195,7 @@ DocuNexa can collect approved documents, train Qwen on them and try the result b
 4. **Try it.** Serve the model, set `SHADOW_MODEL_BASE_URL` and `SHADOW_MODEL_NAME`, and restart the worker. It reads each new document after the live extractor has finished, and its answers are only saved.
 5. **Compare.** `training compare` scores both against the approved values.
 
-From source, run the commands with `cargo run --bin training --`. In the production stack, use `docker compose -f docker-compose.prod.yml run --rm worker training ...` and write the export to `/data/documents`.
+From source, run the commands with `cargo run --bin training --`. In the production stack, use `docker compose -f deploy/docker-compose.prod.yml run --rm worker training ...` and write the export to `/data/documents`.
 
 ---
 
@@ -301,21 +301,7 @@ The integration suite (`backend/crates/docunexa-server/tests/integration.rs`) co
 13. single-use password reset tokens, session revocation and login with the new password;
 14. a real worker-generated CSV export with formula-injection neutralisation, RFC 4180 escaping, an approved-only default and exclusion of unapproved rows.
 
-### Recorded results (2026-10-22)
-
-| Check | Result |
-| --- | --- |
-| `cargo fmt --all -- --check` | pass |
-| `cargo clippy --workspace --all-targets -- -D warnings` | pass, no warnings |
-| `cargo test --workspace` | 25 core + 14 server unit tests + 15 PostgreSQL integration tests pass |
-| `npm run lint` | pass |
-| `npm run typecheck` | pass |
-| `npm run build` | pass; all app routes compiled (static `/`, `/privacy`, `/terms`; dynamic app routes) |
-| Live API/worker edge cases | stale `dn_workspace` cookie returns `200` instead of `500`; forged `x-workspace-id` returns `403`; six-file upload returns `201` with six rows; eleven-file batch returns `400` with no new rows or jobs; correction without a note returns `422`; malformed and nonexistent document ids render `404`; no-cookie `/app` redirects to `/login` |
-| Live API/worker smoke test | auth/me, dashboard, documents, review, duplicates, activity, settings, workspaces, members and exports return `200`; signed file download returns `200`; cross-workspace read returns `404`; no-cookie API call returns `401`; uploaded batches were claimed and processed by the worker |
-| Page smoke test via production server | signed-in `/app`, `/app/exports` and document pages render; `/login`, `/signup`, `/forgot-password` redirect to `/app` when already signed in; exports page shows the unapproved-records warning |
-| `docker compose config` | pass (exit 0) with `DOCUNEXA_SIGNING_SECRET` supplied |
-| Docker Compose build/run | **not verified** — Docker socket unavailable in the authoring environment |
+CI runs all of these on every push and pull request.
 
 No AI benchmark, accuracy percentage, customer count or certification is asserted anywhere in this repository.
 
@@ -329,7 +315,7 @@ backend/
   crates/docunexa-core/        domain models, validation, duplicates, CSV
   crates/docunexa-server/      API, worker, auth, storage, providers, seed
     src/routes/                  auth, workspaces, settings, documents, review
-    src/services/                documents, jobs, worker, seed, audit
+    src/services/                documents, jobs, worker, consent, training, audit
     tests/integration.rs         PostgreSQL integration tests
   migrations/0001_init.sql       schema, indexes, audit immutability trigger
   migrations/0002_document_field_corrections.sql  per-field correction history
@@ -342,9 +328,17 @@ frontend/
   src/components/                custom Radix-based UI and app shell
   src/lib/                       API client, formatters, document field metadata
   Dockerfile                     standalone Next.js image
-.github/workflows/ci.yml         Rust + Next.js verification
-docker-compose.yml               db, api, worker, web, optional seed
-docs/screenshots/                README screenshots (fictional demo workspace)
+deploy/
+  docker-compose.prod.yml        whole stack on one server
+  docker-compose.vps.yml         backend only, for a VPS with the website on Vercel
+docs/
+  deployment.md                  server setup, step by step
+  docker.md                      how the images and containers fit together
+  architecture-proposal.md       possible future design, not built yet
+  marketing/                     launch texts
+  screenshots/                   README screenshots (fictional demo workspace)
+.github/workflows/               CI checks, and image builds after CI passes on main
+docker-compose.yml               local stack: db, api, worker, web, optional seed
 ```
 
 ---

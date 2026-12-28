@@ -122,5 +122,5 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
             "cd '$DEPLOY_PATH' && \
              export DOCUNEXA_BACKEND_IMAGE='$IMAGE_PREFIX-api:$IMAGE_TAG' DOCUNEXA_WEB_IMAGE='$IMAGE_PREFIX-web:$IMAGE_TAG' && \
-             docker compose --env-file .env.production -f docker-compose.prod.yml pull && \
-             docker compose --env-file .env.production -f docker-compose.prod.yml up -d --remove-orphans"
+             docker compose --env-file .env.production -f deploy/docker-compose.prod.yml pull && \
+             docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --remove-orphans"

@@ -1,8 +1,8 @@
 # Backend Dockerization — Implementation Guide
 
-This document explains how the DocuNexa backend is containerised, which containers make up the production stack, and how to build and run them. For the step-by-step server rollout, see [`DEPLOYMENT_PLAN.md`](DEPLOYMENT_PLAN.md).
+This document explains how the DocuNexa backend is containerised, which containers make up the production stack, and how to build and run them. For the step-by-step server rollout, see [`deployment.md`](deployment.md).
 
-> Status: `docker-compose.prod.yml` in the repository root has been validated with `docker compose config`. No live Hostinger deployment was performed as part of writing this guide.
+> Status: `deploy/docker-compose.prod.yml` has been validated with `docker compose config`. No live Hostinger deployment was performed as part of writing this guide.
 
 ---
 
@@ -13,7 +13,7 @@ This document explains how the DocuNexa backend is containerised, which containe
 | `backend/Dockerfile` | Multi-stage image containing the `api`, `worker` and `seed` binaries plus OCR dependencies. |
 | `frontend/Dockerfile` | Multi-stage Next.js standalone image (not a backend container, but part of the same stack). |
 | `docker-compose.yml` | Local development/reference stack (builds from source, development env defaults). |
-| `docker-compose.prod.yml` | Production stack: internal PostgreSQL, API, worker and web, with production defaults and healthchecks. |
+| `deploy/docker-compose.prod.yml` | Production stack: internal PostgreSQL, API, worker and web, with production defaults and healthchecks. |
 | `.github/workflows/ci.yml` | Existing CI (fmt, clippy, tests, lint, typecheck, build). |
 | `.github/workflows/deploy.yml` | Optional automated deployment workflow (builds images to GHCR, triggers Coolify and/or SSH deploy). |
 
@@ -80,7 +80,7 @@ Build the backend image directly (same command CI/deploy uses):
 docker build -t docunexa-backend:local ./backend
 ```
 
-Production config is **only** supplied through environment variables/secrets at runtime. No secrets are baked into the image. The frontend image is different: `DOCUNEXA_API_PROXY_URL` is a build argument because Next.js bakes rewrites into the standalone build. In the Compose stack it must be `http://api:8080` (already the default in the Dockerfile and set explicitly in `docker-compose.prod.yml`).
+Production config is **only** supplied through environment variables/secrets at runtime. No secrets are baked into the image. The frontend image is different: `DOCUNEXA_API_PROXY_URL` is a build argument because Next.js bakes rewrites into the standalone build. In the Compose stack it must be `http://api:8080` (already the default in the Dockerfile and set explicitly in `deploy/docker-compose.prod.yml`).
 
 Optional image-size/security improvements (not required for first deployment):
 
@@ -144,7 +144,7 @@ Important production invariants enforced in `backend/crates/docunexa-server/src/
 | `DOCUNEXA_DEV_EXPOSE_RESET_TOKEN` | Forced off in production. There is no outbound email integration, so the forgot-password flow cannot deliver tokens in production yet. |
 | `DOCUNEXA_EXTRA_ORIGINS` | Optional comma-separated extra origins allowed for credentialed requests. |
 
-Other supported variables (`DOCUNEXA_MAX_UPLOAD_MB`, `DOCUNEXA_MAX_FILES_PER_UPLOAD`, `DOCUNEXA_WORKER_CONCURRENCY`, `DOCUNEXA_LOG_FORMAT`, `RUST_LOG`, etc.) are wired in `docker-compose.prod.yml` with sensible defaults.
+Other supported variables (`DOCUNEXA_MAX_UPLOAD_MB`, `DOCUNEXA_MAX_FILES_PER_UPLOAD`, `DOCUNEXA_WORKER_CONCURRENCY`, `DOCUNEXA_LOG_FORMAT`, `RUST_LOG`, etc.) are wired in `deploy/docker-compose.prod.yml` with sensible defaults.
 
 ---
 
@@ -167,14 +167,14 @@ EOF
 chmod 600 .env.production
 
 # 2. Validate the resolved configuration
-docker compose --env-file .env.production -f docker-compose.prod.yml config
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml config
 
 # 3. Build and start
-docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --build
 
 # 4. Check status and logs
-docker compose --env-file .env.production -f docker-compose.prod.yml ps
-docker compose --env-file .env.production -f docker-compose.prod.yml logs -f api worker
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml ps
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml logs -f api worker
 ```
 
 Verify from the host:
@@ -184,7 +184,7 @@ Verify from the host:
 curl -fsS http://127.0.0.1:3000/ >/dev/null && echo "web ok"
 
 # API readiness (from inside the compose network)
-docker compose --env-file .env.production -f docker-compose.prod.yml \
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml \
   exec api curl -fsS http://127.0.0.1:8080/health/ready
 
 # Unauthenticated API request should return a JSON 401, not HTML
@@ -252,7 +252,7 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 | `api` won't start, config error about signing secret / secure cookies | `DOCUNEXA_ENV=production` with weak/missing secret, or `DOCUNEXA_COOKIE_SECURE=false` | Provide a 32+ character `DOCUNEXA_SIGNING_SECRET`; keep secure cookies enabled and use HTTPS. |
 | Login succeeds but cookie is not stored | Visiting via `http://` or wrong hostname | Use the exact HTTPS `DOCUNEXA_PUBLIC_ORIGIN`. |
 | Upload rejected with `413` | Batch exceeds body limit | Increase `DOCUNEXA_MAX_UPLOAD_MB` / lower batch size; restart. |
-| `worker` shows `unhealthy` in a custom compose file | Container uses the API image healthcheck on `:8080` | Disable the healthcheck for the worker service (already done in `docker-compose.prod.yml`). |
+| `worker` shows `unhealthy` in a custom compose file | Container uses the API image healthcheck on `:8080` | Disable the healthcheck for the worker service (already done in `deploy/docker-compose.prod.yml`). |
 | Worker never processes jobs | Worker not running or cannot see DB/files | Check worker logs; confirm both `api` and `worker` mount the same `files` volume and `DATABASE_URL`. |
 | OCR failures / missing `tesseract` or `pdftotext` | Custom image missing runtime packages | Build from the repository `backend/Dockerfile` rather than a slim base. |
 | Forgot-password gives no email | Expected limitation — no email provider is integrated | Use an admin-assisted reset for now or connect an email provider before relying on self-service resets. |
@@ -275,23 +275,23 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 # Validate
 POSTGRES_PASSWORD=x DOCUNEXA_SIGNING_SECRET=$(printf 'x%.0s' {1..40}) \
   DOCUNEXA_PUBLIC_ORIGIN=https://app.example.com \
-  docker compose -f docker-compose.prod.yml config
+  docker compose -f deploy/docker-compose.prod.yml config
 
 # Build only
-docker compose --env-file .env.production -f docker-compose.prod.yml build
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml build
 
 # Start/update
-docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --build
 
 # Logs / status
-docker compose --env-file .env.production -f docker-compose.prod.yml ps
-docker compose --env-file .env.production -f docker-compose.prod.yml logs -f --tail=100
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml ps
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml logs -f --tail=100
 
 # Stop (keeps volumes)
-docker compose --env-file .env.production -f docker-compose.prod.yml down
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml down
 
 # Database backup
-docker compose --env-file .env.production -f docker-compose.prod.yml \
+docker compose --env-file .env.production -f deploy/docker-compose.prod.yml \
   exec -T db pg_dump -U "${POSTGRES_USER:-docunexa}" -d "${POSTGRES_DB:-docunexa}" | gzip > docunexa-db-$(date +%F).sql.gz
 
 # Files backup (adjust volume/project name if you changed `name:`)
