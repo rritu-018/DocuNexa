@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -28,7 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/toggle";
 import { Alert, EmptyState, Spinner } from "@/components/ui/primitives";
-import { formatDate, formatDateTime, relativeTime } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 
 interface FiltersPayload {
   approved_only: boolean;
@@ -158,16 +159,16 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
           <CardHeader>
             <div>
               <CardTitle>New CSV export</CardTitle>
-              <p className="mt-1 text-[12px] text-muted">Choose what to include, then queue the worker.</p>
+              <p className="mt-1 text-[13.5px] text-muted">Choose what to include, then queue the worker.</p>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-start justify-between gap-4 rounded-lg border border-line bg-paper-deep/30 px-3.5 py-3">
               <div>
-                <p className="text-[12px] font-medium text-ink">
+                <p className="text-[13.5px] font-medium text-ink">
                   Approved only{approvedOnly ? "" : " — off"}
                 </p>
-                <p className="mt-0.5 text-[10.5px] leading-relaxed text-muted">
+                <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
                   Include only documents with an approved review status. Turning this off includes
                   unapproved, rejected and still-in-review records in the CSV.
                 </p>
@@ -232,7 +233,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
             <Button onClick={createExport} loading={creating} className="w-full">
               {creating ? null : <Download />} Queue CSV export
             </Button>
-            <p className="text-[10.5px] leading-relaxed text-muted">
+            <p className="text-[12.5px] leading-relaxed text-muted">
               Filters are resolved when the worker runs, so a document approved after you queue this
               export can still be included. Re-queue if you need a later snapshot.
             </p>
@@ -243,7 +244,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
           <CardHeader className="pb-3">
             <div>
               <CardTitle>Export history</CardTitle>
-              <p className="mt-1 text-[12px] text-muted">
+              <p className="mt-1 text-[13.5px] text-muted">
                 {exports.length === 0
                   ? "No exports yet"
                   : `${exports.length} export${exports.length === 1 ? "" : "s"} · newest first`}
@@ -276,7 +277,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <ExportStatus status={record.status} />
-                        <span className="text-[11.5px] text-ink-soft">
+                        <span className="text-[13px] text-ink-soft">
                           {record.row_count !== null
                             ? `${record.row_count} row${record.row_count === 1 ? "" : "s"}`
                             : busy
@@ -284,16 +285,16 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
                               : "no rows"}
                         </span>
                       </div>
-                      <p className="mt-1.5 max-w-xl text-[10.5px] leading-relaxed text-muted">
+                      <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted">
                         {summarise(record)}
                       </p>
-                      <p className="mt-1 text-[10px] text-muted">
+                      <p className="mt-1 text-[12px] text-muted">
                         {record.requested_by_name ? `${record.requested_by_name} · ` : ""}
-                        queued {relativeTime(record.created_at)}
-                        {record.completed_at ? ` · finished ${formatDateTime(record.completed_at)}` : ""}
+                        queued <LocalTime value={record.created_at} />
+                        {record.completed_at ? <> · finished <LocalTime value={record.completed_at} exact /></> : null}
                       </p>
                       {record.error_message ? (
-                        <p className="mt-1.5 rounded-md border border-danger/20 bg-danger-soft/60 px-2 py-1 text-[10.5px] text-danger">
+                        <p className="mt-1.5 rounded-md border border-danger/20 bg-danger-soft/60 px-2 py-1 text-[12.5px] text-danger">
                           {record.error_message}
                         </p>
                       ) : null}
@@ -301,7 +302,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
 
                     <div className="flex shrink-0 items-center gap-2">
                       {busy ? (
-                        <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+                        <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
                           <Spinner className="size-3.5" /> Generating
                         </span>
                       ) : null}
@@ -360,7 +361,7 @@ function SummaryCard({
   return (
     <div className="rounded-xl border border-line bg-surface p-4">
       <div className="flex items-center justify-between">
-        <p className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</p>
+        <p className="text-[12.5px] font-semibold text-muted">{label}</p>
         <span className={`[&_svg]:size-4 ${tones[tone]}`}>{icon}</span>
       </div>
       <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none numeric text-ink">{value}</p>

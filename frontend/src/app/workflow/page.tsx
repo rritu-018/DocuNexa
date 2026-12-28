@@ -1,28 +1,28 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { MarketingPage, PageIntro, WorkflowStrip } from "@/components/marketing/content";
-import { Button } from "@/components/ui/button";
-import { DemoButton } from "@/components/marketing/demo-button";
+import { MarketingPage, PageIntro, Points, StepList } from "@/components/marketing/content";
 
 export const metadata: Metadata = {
-  title: "Workflow",
+  title: "How it works",
   description:
-    "From upload to a defensible export: magic-byte checks, labelled OCR extraction, deterministic validation, human review with reasons, and approved-only CSV exports.",
+    "Add your files, say what you want, check the answers against the document, and export the approved ones.",
 };
 
-const notes = [
+const details = [
   {
-    title: "Deterministic fallback",
-    body: "No key? The rules extractor still runs, labelled heuristic.",
+    title: "The file can't be read",
+    body: "DocuNexa tries up to three times, then tells you why it failed. Your file is kept, and you can start it again.",
   },
   {
-    title: "Bounded retries",
-    body: "Three attempts with backoff; no infinite OCR loops.",
+    title: "The scan is poor",
+    body: "Text it is unsure of is marked, with a score where there is one, so you know where to look first.",
   },
   {
-    title: "Reasoned overrides",
-    body: "Owners and admins only, minimum 10-character reason.",
+    title: "The numbers don't add up",
+    body: "A serious mismatch blocks approval. An owner or admin can approve anyway, but has to write down why.",
+  },
+  {
+    title: "The AI service is down",
+    body: "The file is tried again. If that doesn't help, the built-in rules read it and the document says so.",
   },
 ] as const;
 
@@ -30,34 +30,15 @@ export default function WorkflowPage() {
   return (
     <MarketingPage>
       <PageIntro
-        eyebrow="Workflow"
-        title="From upload to a defensible export."
-        intro="Each step has a durable record. Jobs survive restarts, extraction runs keep their provider and attempt number, and a rejected document stays rejected with its reason."
+        title="Four steps, and you check the third"
+        intro="DocuNexa does the reading. You decide what's right before anything leaves the workspace."
       />
-
-      <section className="border-b border-line bg-surface-muted">
-        <div className="mx-auto w-full max-w-[1180px] px-4 py-10 sm:px-8 sm:py-20">
-          <WorkflowStrip />
-
-          <div className="mt-8 grid gap-3 sm:grid-cols-3">
-            {notes.map((note) => (
-              <div key={note.title} className="rounded-lg border border-line bg-surface px-4 py-3.5">
-                <p className="text-[11.5px] font-medium text-ink">{note.title}</p>
-                <p className="mt-1 text-[10.5px] leading-relaxed text-ink-soft">{note.body}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-12 flex flex-wrap items-center gap-3">
-            <Button asChild>
-              <Link href="/product">
-                Back to the product <ArrowRight />
-              </Link>
-            </Button>
-            <DemoButton variant="secondary" />
-          </div>
+      <section className="border-b border-line bg-surface">
+        <div className="mx-auto w-full max-w-[1180px] px-4 py-14 sm:px-8 sm:py-20">
+          <StepList />
         </div>
       </section>
+      <Points title="When something goes wrong" points={details} />
     </MarketingPage>
   );
 }

@@ -40,20 +40,19 @@ function ServiceUnavailable() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-paper px-5">
       <div className="w-full max-w-md rounded-xl border border-line bg-surface p-7 text-center shadow-soft">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-full border border-line bg-paper text-amber">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-full border border-line bg-paper text-warning">
           <WifiOff className="size-5" />
         </span>
-        <h1 className="mt-5 font-display text-2xl font-semibold text-ink">The API is not reachable.</h1>
-        <p className="mt-2.5 text-[13px] leading-relaxed text-muted">
-          The web app is running, but it could not reach the DocuNexa API. Check that the API service
-          is running, then try again.
+        <h1 className="mt-5 font-display text-2xl font-semibold text-ink">DocuNexa is not responding</h1>
+        <p className="mt-2.5 text-[14px] leading-relaxed text-muted">
+          Your files are safe. Wait a minute, then try again.
         </p>
         <div className="mt-6 flex flex-col gap-2">
           <Button asChild>
             <Link href="/app">Try again</Link>
           </Button>
           <Button asChild variant="ghost">
-            <Link href="/">Back to the marketing site</Link>
+            <Link href="/">Back to the home page</Link>
           </Button>
         </div>
       </div>

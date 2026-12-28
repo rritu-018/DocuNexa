@@ -1,22 +1,23 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
+/** A page with one line marked, and the mark carried out to an answer. */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <span
-      className={cn(
-        "relative inline-flex size-8 items-center justify-center rounded-[9px] bg-forest text-[#f4eddc]",
-        className,
-      )}
-      aria-hidden
-    >
-      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.6">
-        <path d="M7 4.75h7.2L18 8.6v10.65H7z" strokeLinejoin="round" />
-        <path d="M14.2 4.75V8.6H18" strokeLinejoin="round" />
-        <path d="M9.6 12.2h5.6M9.6 15h4" strokeLinecap="round" opacity="0.7" />
-        <path d="M5 7.2v12h9.2" strokeLinecap="round" opacity="0.45" />
-      </svg>
-    </span>
+    <svg viewBox="0 0 32 32" className={cn("size-8 shrink-0", className)} aria-hidden>
+      <rect width="32" height="32" rx="7" fill="#2340d9" />
+      <path d="M6.5 5.500h10L21 10v16.500H6.500z" fill="#fff" />
+      <path d="M16.5 5.500V10H21z" fill="#a9b8ff" />
+      <path
+        d="M9.5 13.200h5M9.5 22.300h6.5"
+        stroke="#2340d9"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        opacity=".45"
+      />
+      <path d="M9.5 17.800h15" stroke="#ffe94a" strokeWidth="3.4" strokeLinecap="round" />
+      <circle cx="25" cy="17.8" r="2.9" fill="#ffe94a" />
+    </svg>
   );
 }
 
@@ -24,36 +25,25 @@ export function Logo({
   href = "/",
   className,
   tone = "ink",
-  showTag = false,
 }: {
   href?: string;
   className?: string;
   tone?: "ink" | "light";
-  showTag?: boolean;
 }) {
   return (
-    <Link href={href} className={cn("group inline-flex items-center gap-2.5", className)}>
-      <LogoMark />
+    <Link
+      href={href}
+      className={cn("focus-ring inline-flex items-center gap-2.5 rounded-md", className)}
+    >
+      <LogoMark className={tone === "light" ? "rounded-[8px] ring-1 ring-white/25" : undefined} />
       <span
         className={cn(
-          "font-display text-[20px] font-semibold leading-none tracking-[-0.035em]",
-          tone === "light" ? "text-[#f4eddc]" : "text-ink",
+          "font-display text-[20px] leading-none",
+          tone === "light" ? "text-white" : "text-ink",
         )}
       >
         DocuNexa
       </span>
-      {showTag ? (
-        <span
-          className={cn(
-            "ml-1 hidden rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.14em] sm:inline",
-            tone === "light"
-              ? "border-white/20 text-ink-soft"
-              : "border-line-strong text-muted",
-          )}
-        >
-          Document ops
-        </span>
-      ) : null}
     </Link>
   );
 }

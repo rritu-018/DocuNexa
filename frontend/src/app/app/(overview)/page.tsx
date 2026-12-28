@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -24,7 +25,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { DashboardResponse } from "@/lib/api/types";
-import { formatMoney, humanizeAction, percent, relativeTime } from "@/lib/utils";
+import { formatMoney, humanizeAction, percent } from "@/lib/utils";
 
 export const metadata = { title: "Overview" };
 
@@ -40,7 +41,7 @@ export default async function DashboardPage() {
   if (!dashboard) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Overview" description="Workspace metrics, recent documents and the review queue." />
+        <PageHeader title="Overview" description="What came in and what still needs you." />
         <Alert tone="danger" title="Dashboard unavailable">
           {error}
         </Alert>
@@ -60,13 +61,8 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={
-          <>
-            <span className="size-1.5 rounded-full bg-pine" /> Live workspace
-          </>
-        }
-        title="Review desk"
-        description={`A ${days}-day view of intake, decisions and the exceptions that still need a person.`}
+        title="Overview"
+        description={`The last ${days} days: what came in, what was decided, and what still needs you.`}
         actions={
           <>
             <Button asChild variant="secondary">
@@ -87,7 +83,7 @@ export default async function DashboardPage() {
         <EmptyState
           icon={<ScanLine />}
           title="No documents yet"
-          description="Upload a supplier invoice, receipt or credit note. Processing starts automatically and the result lands in the review queue."
+          description="Upload any file and say what you want from it. DocuNexa starts reading straight away."
           action={
             <Button asChild>
               <Link href="/app/documents/upload">
@@ -105,10 +101,10 @@ export default async function DashboardPage() {
                   <ListChecks className="size-4" />
                 </span>
                 <div>
-                  <p className="text-[12.5px] font-semibold text-ink">
+                  <p className="text-[14px] font-semibold text-ink">
                     {needsAttention} item{needsAttention === 1 ? "" : "s"} need attention
                   </p>
-                  <p className="mt-0.5 text-[11.5px] text-muted">
+                  <p className="mt-0.5 text-[13px] text-muted">
                     {metrics.pending_review} awaiting review · {metrics.pending_duplicates} duplicate
                     {metrics.pending_duplicates === 1 ? "" : "s"} open · {metrics.failed_processing} failed
                   </p>
@@ -170,24 +166,24 @@ export default async function DashboardPage() {
               <CardHeader>
                 <div>
                   <CardTitle>Intake and approvals</CardTitle>
-                  <p className="mt-1 text-[12px] text-muted">
+                  <p className="mt-1 text-[13.5px] text-muted">
                     Uploaded versus approved documents, last {days} days
                   </p>
                 </div>
-                <div className="flex items-center gap-2 rounded-full border border-line bg-paper-deep/40 px-2.5 py-1 text-[10.5px] text-muted">
+                <div className="flex items-center gap-2 rounded-full border border-line bg-paper-deep/40 px-2.5 py-1 text-[12.5px] text-muted">
                   <span className="flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-pine" /> Uploaded
+                    <span className="size-1.5 rounded-full bg-accent" /> Uploaded
                   </span>
                   <span className="h-3 w-px bg-line" />
                   <span className="flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-gold" /> Approved
+                    <span className="size-1.5 rounded-full bg-success" /> Approved
                   </span>
                 </div>
               </CardHeader>
               <CardContent className="pb-3 pt-4">
                 <TrendChart data={trend} />
               </CardContent>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-[11px] text-muted">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-[13px] text-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <Timer className="size-3.5" />
                   Average processing: <span className="font-medium text-ink-soft">{processingSeconds}</span>
@@ -202,8 +198,8 @@ export default async function DashboardPage() {
             <Card>
               <CardHeader>
                 <div>
-                  <CardTitle>Status composition</CardTitle>
-                  <p className="mt-1 text-[12px] text-muted">Where every document currently sits</p>
+                  <CardTitle>Where documents are</CardTitle>
+                  <p className="mt-1 text-[13.5px] text-muted">Every document in this workspace, by status</p>
                 </div>
                 <Badge variant="outline">{totalStatusCount} total</Badge>
               </CardHeader>
@@ -217,9 +213,9 @@ export default async function DashboardPage() {
                     const width = totalStatusCount ? (status.count / totalStatusCount) * 100 : 0;
                     const tone =
                       status.status === "approved"
-                        ? "bg-pine"
+                        ? "bg-success"
                         : status.status === "review_required" || status.status === "in_review"
-                          ? "bg-gold"
+                          ? "bg-warning-fill"
                           : status.status === "failed" || status.status === "rejected"
                             ? "bg-danger"
                             : "bg-muted";
@@ -238,21 +234,21 @@ export default async function DashboardPage() {
                   {status_distribution.map((status) => {
                     const tone =
                       status.status === "approved"
-                        ? "bg-pine"
+                        ? "bg-success"
                         : status.status === "review_required" || status.status === "in_review"
-                          ? "bg-gold"
+                          ? "bg-warning-fill"
                           : status.status === "failed" || status.status === "rejected"
                             ? "bg-danger"
                             : "bg-muted";
                     return (
                       <div
                         key={status.status}
-                        className="-mx-1.5 flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-[11.5px] transition-colors hover:bg-paper-deep/40"
+                        className="-mx-1.5 flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-[13px] transition-colors hover:bg-paper-deep/40"
                       >
                         <span className={`size-2 shrink-0 rounded-full ${tone}`} />
                         <span className="flex-1 text-ink-soft">{status.label}</span>
                         <span className="numeric font-semibold text-ink">{status.count}</span>
-                        <span className="numeric w-9 text-right text-[10.5px] text-muted">
+                        <span className="numeric w-9 text-right text-[12.5px] text-muted">
                           {percent(status.count, totalStatusCount)}%
                         </span>
                       </div>
@@ -267,14 +263,14 @@ export default async function DashboardPage() {
                   }
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] text-muted">Decision pressure</span>
-                    <span className="text-[11px] font-semibold text-ink-soft">
+                    <span className="text-[13px] text-muted">Waiting on a person</span>
+                    <span className="text-[13px] font-semibold text-ink-soft">
                       {openItems > 0 ? `${openItems} open item${openItems === 1 ? "" : "s"}` : "All clear"}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted">
+                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
                     {openItems > 0
-                      ? "Review items and failed runs are the two queues that need a human."
+                      ? "These are documents to review and files that could not be read."
                       : "Nothing is waiting on a person right now."}
                   </p>
                 </div>
@@ -287,7 +283,7 @@ export default async function DashboardPage() {
               <CardHeader className="pb-3">
                 <SectionHeading
                   title="Recent documents"
-                  description="Newest intake across this workspace"
+                  description="The newest files in this workspace"
                   action={
                     <Button asChild variant="ghost" size="sm">
                       <Link href="/app/documents">
@@ -304,22 +300,22 @@ export default async function DashboardPage() {
                     href={`/app/documents/${document.id}`}
                     className="flex min-w-0 items-center gap-3 px-4 py-3"
                   >
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-pine">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-accent">
                       <FileText className="size-3.5" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12.5px] font-medium text-ink">
+                      <span className="block truncate text-[14px] font-medium text-ink">
                         {document.vendor_name ?? document.filename}
                       </span>
-                      <span className="mt-0.5 block truncate text-[10.5px] text-muted">
-                        {document.document_number ?? document.filename} · {relativeTime(document.created_at)}
+                      <span className="mt-0.5 block truncate text-[12.5px] text-muted">
+                        {document.document_number ?? document.filename} · <LocalTime value={document.created_at} />
                       </span>
                     </span>
                     <span className="shrink-0 text-right">
-                      <span className="block text-[12px] font-medium numeric text-ink">
+                      <span className="block text-[13.5px] font-medium numeric text-ink">
                         {formatMoney(document.total_amount, document.currency)}
                       </span>
-                      <span className="mt-0.5 block text-[10px] text-muted">{document.document_type_label}</span>
+                      <span className="mt-0.5 block text-[12px] text-muted">{document.document_type_label}</span>
                     </span>
                   </Link>
                 ))}
@@ -327,7 +323,7 @@ export default async function DashboardPage() {
               <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[620px] border-collapse text-left">
                   <thead>
-                    <tr className="border-y border-line bg-paper-deep/30 text-[9.5px] uppercase tracking-[0.12em] text-muted">
+                    <tr className="border-y border-line bg-paper-deep/30 text-[12px] text-muted">
                       <th className="px-5 py-2.5 font-semibold">Document</th>
                       <th className="px-3 py-2.5 font-semibold">Type</th>
                       <th className="px-3 py-2.5 text-right font-semibold">Total</th>
@@ -340,21 +336,21 @@ export default async function DashboardPage() {
                       <tr key={document.id} className="group transition-colors hover:bg-paper-deep/30">
                         <td className="px-5 py-3">
                           <Link href={`/app/documents/${document.id}`} className="flex min-w-0 items-center gap-3">
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-muted text-pine">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-muted text-accent">
                               <FileText className="size-3.5" />
                             </span>
                             <span className="min-w-0">
-                              <span className="block max-w-[240px] truncate text-[12px] font-medium text-ink group-hover:text-pine">
+                              <span className="block max-w-[240px] truncate text-[13.5px] font-medium text-ink group-hover:text-accent">
                                 {document.vendor_name ?? document.filename}
                               </span>
-                              <span className="mt-0.5 block max-w-[240px] truncate text-[10.5px] text-muted">
+                              <span className="mt-0.5 block max-w-[240px] truncate text-[12.5px] text-muted">
                                 {document.document_number ?? document.filename}
                               </span>
                             </span>
                           </Link>
                         </td>
-                        <td className="px-3 py-3 text-[11px] text-muted">{document.document_type_label}</td>
-                        <td className="px-3 py-3 text-right text-[11.5px] font-medium numeric text-ink-soft">
+                        <td className="px-3 py-3 text-[13px] text-muted">{document.document_type_label}</td>
+                        <td className="px-3 py-3 text-right text-[13px] font-medium numeric text-ink-soft">
                           {formatMoney(document.total_amount, document.currency)}
                         </td>
                         <td className="px-3 py-3">
@@ -363,8 +359,8 @@ export default async function DashboardPage() {
                             label={document.processing_status_label}
                           />
                         </td>
-                        <td className="px-5 py-3 text-right text-[10.5px] text-muted">
-                          {relativeTime(document.created_at)}
+                        <td className="px-5 py-3 text-right text-[12.5px] text-muted">
+                          <LocalTime value={document.created_at} />
                         </td>
                       </tr>
                     ))}
@@ -377,7 +373,7 @@ export default async function DashboardPage() {
               <CardHeader>
                 <SectionHeading
                   title="Recent activity"
-                  description="Append-only workspace history"
+                  description="What people and DocuNexa did"
                   action={
                     <Button asChild variant="ghost" size="sm">
                       <Link href="/app/activity">
@@ -396,17 +392,17 @@ export default async function DashboardPage() {
                       ) : null}
                       <span className="relative mt-1.5 size-[11px] shrink-0 rounded-full border-2 border-surface bg-line-strong ring-1 ring-line" />
                       <div className="min-w-0 flex-1">
-                        <p className="text-[11.5px] leading-snug text-ink-soft">
+                        <p className="text-[13px] leading-snug text-ink-soft">
                           {humanizeAction(event.action)}
                         </p>
-                        <p className="mt-0.5 truncate text-[10px] text-muted">
-                          {event.actor_name ?? "System"} · {relativeTime(event.created_at)}
+                        <p className="mt-0.5 truncate text-[12px] text-muted">
+                          {event.actor_name ?? "System"} · <LocalTime value={event.created_at} />
                         </p>
                       </div>
                     </div>
                   ))}
                   {recent_activity.length === 0 ? (
-                    <p className="py-6 text-center text-[11.5px] text-muted">No activity recorded yet.</p>
+                    <p className="py-6 text-center text-[13px] text-muted">No activity recorded yet.</p>
                   ) : null}
                 </div>
               </CardContent>
@@ -418,7 +414,7 @@ export default async function DashboardPage() {
               href="/app/review"
               icon={<Clock3 />}
               title="Work the review queue"
-              description="One document at a time, with fields, evidence and a next item."
+              description="One document at a time, next to its answers."
               count={metrics.pending_review}
             />
             <QuickAction
@@ -432,7 +428,7 @@ export default async function DashboardPage() {
               href="/app/exports"
               icon={<Download />}
               title="Export approved data"
-              description="Build a CSV from the rows currently in this workspace."
+              description="Download approved documents as a CSV."
             />
           </div>
         </>
@@ -459,19 +455,19 @@ function QuickAction({
       href={href}
       className="group relative flex items-center gap-4 overflow-hidden rounded-xl border border-line bg-surface p-4"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-pine">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-accent">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className="text-[12.5px] font-semibold text-ink">{title}</span>
+          <span className="text-[14px] font-semibold text-ink">{title}</span>
           {count !== undefined && count > 0 ? (
-            <span className="rounded-full bg-amber-soft px-1.5 py-0.5 text-[9.5px] font-semibold text-amber">
+            <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-[12px] font-semibold text-warning">
               {count}
             </span>
           ) : null}
         </span>
-        <span className="mt-0.5 block text-[10.5px] leading-relaxed text-muted">{description}</span>
+        <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted">{description}</span>
       </span>
       <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-paper text-muted">
         <ArrowRight className="size-3.5" />

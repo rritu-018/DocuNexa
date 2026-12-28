@@ -159,9 +159,9 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <SlidersHorizontal className="size-3.5 text-pine" /> Workspace identity
+                  <SlidersHorizontal className="size-3.5 text-accent" /> Workspace identity
                 </CardTitle>
-                <p className="mt-1 text-[12px] text-muted">
+                <p className="mt-1 text-[13.5px] text-muted">
                   Shown in the sidebar, exports and every audit event.
                 </p>
               </div>
@@ -220,9 +220,9 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <BadgeCheck className="size-3.5 text-pine" /> Validation &amp; review
+                  <BadgeCheck className="size-3.5 text-accent" /> Validation &amp; review
                 </CardTitle>
-                <p className="mt-1 text-[12px] text-muted">
+                <p className="mt-1 text-[13.5px] text-muted">
                   These values feed the validation rules that run after every extraction.
                 </p>
               </div>
@@ -233,7 +233,7 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
                   <Label htmlFor="threshold" className="mb-0">
                     Review confidence threshold
                   </Label>
-                  <span className="rounded-full bg-paper-deep px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-soft">
+                  <span className="rounded-full bg-paper-deep px-2 py-0.5 text-[13px] font-medium tabular-nums text-ink-soft">
                     {Math.round(threshold * 100)}%
                   </span>
                 </div>
@@ -246,7 +246,7 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
                   value={threshold}
                   onChange={(event) => setThreshold(Number(event.target.value))}
                   disabled={!canManage}
-                  className="mt-2 w-full accent-pine"
+                  className="mt-2 w-full accent-accent"
                 />
                 <FieldHint>
                   Extracted values below this confidence are flagged for review. Confidence is a
@@ -297,7 +297,7 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
                     return (
                       <label
                         key={option.value}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-paper-deep/25 px-3 py-2.5 text-[12px] text-ink-soft transition-colors hover:border-line-strong"
+                        className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-paper-deep/25 px-3 py-2.5 text-[13.5px] text-ink-soft transition-colors hover:border-line-strong"
                       >
                         <Checkbox
                           checked={checked}
@@ -325,9 +325,9 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <CopyCheck className="size-3.5 text-pine" /> Duplicate detection
+                  <CopyCheck className="size-3.5 text-accent" /> Duplicate detection
                 </CardTitle>
-                <p className="mt-1 text-[12px] text-muted">
+                <p className="mt-1 text-[13.5px] text-muted">
                   Controls the heuristic that compares each new document with the existing library.
                 </p>
               </div>
@@ -344,7 +344,7 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
                   <Label htmlFor="min-score" className="mb-0">
                     Minimum match score
                   </Label>
-                  <span className="rounded-full bg-paper-deep px-2 py-0.5 text-[11px] font-medium tabular-nums text-ink-soft">
+                  <span className="rounded-full bg-paper-deep px-2 py-0.5 text-[13px] font-medium tabular-nums text-ink-soft">
                     {minScore}
                   </span>
                 </div>
@@ -357,10 +357,10 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
                   value={minScore}
                   onChange={(event) => setMinScore(Number(event.target.value))}
                   disabled={!canManage || !duplicatesEnabled}
-                  className="mt-2 w-full accent-pine"
+                  className="mt-2 w-full accent-accent"
                 />
                 <FieldHint>
-                  Pairs scoring at or above this value appear on the duplicates desk. A lower score
+                  Pairs scoring at or above this value appear under Duplicates. A lower score
                   surfaces more pairs but adds noise.
                 </FieldHint>
               </div>
@@ -371,9 +371,9 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <ShieldCheck className="size-3.5 text-pine" /> AI permissions
+                  <ShieldCheck className="size-3.5 text-accent" /> AI permissions
                 </CardTitle>
-                <p className="mt-1 text-[12px] text-muted">
+                <p className="mt-1 text-[13.5px] text-muted">
                   Both are off until an owner or admin turns them on. Changes apply to documents
                   processed from then on.
                 </p>
@@ -426,7 +426,7 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
 
           {canManage ? (
             <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[11.5px] text-muted">
+              <p className="text-[13px] text-muted">
                 {dirty ? "You have unsaved changes." : "All changes are saved."}
               </p>
               <div className="flex items-center gap-2">
@@ -446,9 +446,9 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Bot className="size-3.5 text-pine" /> Extraction provider
+                  <Bot className="size-3.5 text-accent" /> Extraction provider
                 </CardTitle>
-                <p className="mt-1 text-[12px] text-muted">Configured outside the workspace.</p>
+                <p className="mt-1 text-[13.5px] text-muted">Configured outside the workspace.</p>
               </div>
               <Badge variant={settings.provider.mode === "ai" ? "success" : "info"}>
                 {settings.provider.mode === "ai" ? "AI enabled" : "Deterministic"}
@@ -457,11 +457,11 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
             <CardContent className="space-y-3">
               <InfoRow label="Provider" value={settings.provider.label} />
               <InfoRow label="Model" value={settings.provider.model ?? "Not configured"} />
-              <p className="rounded-lg border border-line bg-paper-deep/35 px-3 py-2.5 text-[10.5px] leading-relaxed text-muted">
+              <p className="rounded-lg border border-line bg-paper-deep/35 px-3 py-2.5 text-[12.5px] leading-relaxed text-muted">
                 {settings.provider.note}
               </p>
               {settings.provider.mode === "ai" ? null : (
-                <p className="text-[10px] leading-relaxed text-muted">
+                <p className="text-[12px] leading-relaxed text-muted">
                   Demo and heuristic values are labelled in the review view. No AI result is invented
                   when credentials are absent.
                 </p>
@@ -473,7 +473,7 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <HardDrive className="size-3.5 text-pine" /> Storage &amp; retention
+                  <HardDrive className="size-3.5 text-accent" /> Storage &amp; retention
                 </CardTitle>
               </div>
             </CardHeader>
@@ -481,7 +481,7 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
               <InfoRow label="Backend" value={settings.storage_backend} />
               <InfoRow label="File access" value="Signed, user-bound URLs" />
               <InfoRow label="Audit log" value="Append-only in PostgreSQL" />
-              <p className="text-[10px] leading-relaxed text-muted">
+              <p className="text-[12px] leading-relaxed text-muted">
                 Files are stored privately. The browser never receives a durable path or storage key.
               </p>
             </CardContent>
@@ -491,15 +491,15 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
             <CardHeader>
               <div>
                 <CardTitle className="flex items-center gap-2">
-                  <Sparkles className="size-3.5 text-pine" /> Workspace ID
+                  <Sparkles className="size-3.5 text-accent" /> Workspace ID
                 </CardTitle>
               </div>
             </CardHeader>
             <CardContent>
-              <p className="break-all rounded-md bg-paper-deep/50 px-2.5 py-2 font-mono text-[10.5px] text-muted">
+              <p className="break-all rounded-md bg-paper-deep/50 px-2.5 py-2 font-mono text-[12.5px] text-muted">
                 {settings.workspace_id}
               </p>
-              <p className="mt-2 flex items-center gap-1.5 text-[10px] text-muted">
+              <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
                 <Clock3 className="size-3" /> Role: <span className="font-medium capitalize">{settings.role}</span>
               </p>
             </CardContent>
@@ -513,8 +513,8 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-line/60 pb-2 last:border-0 last:pb-0">
-      <span className="text-[10.5px] uppercase tracking-[0.1em] text-muted">{label}</span>
-      <span className="truncate text-[11.5px] font-medium text-ink-soft" title={value}>
+      <span className="text-[12.5px] text-muted">{label}</span>
+      <span className="truncate text-[13px] font-medium text-ink-soft" title={value}>
         {value}
       </span>
     </div>

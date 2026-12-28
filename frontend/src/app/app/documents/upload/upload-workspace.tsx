@@ -10,10 +10,6 @@ import {
   FileText,
   Files,
   Info,
-  Loader2,
-  LockKeyhole,
-  ScanLine,
-  ShieldCheck,
   Trash2,
   UploadCloud,
   X,
@@ -177,8 +173,8 @@ export function UploadWorkspace({
     <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
       <div className="space-y-4">
         <div className="rounded-xl border border-line bg-surface p-5">
-          <Label htmlFor="extraction-request">What do you want to extract?</Label>
-          <p className="mb-3 text-[12px] leading-relaxed text-muted">
+          <Label htmlFor="extraction-request">What do you want to know?</Label>
+          <p className="mb-3 text-[13.5px] leading-relaxed text-muted">
             Describe it in your own words. It applies to every file in this batch and can be changed
             later. Leave it empty to extract the standard invoice and receipt fields.
           </p>
@@ -230,14 +226,14 @@ export function UploadWorkspace({
           className={cn(
             "relative flex min-h-[240px] flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed px-6 py-10 text-center transition-colors",
             dragging
-              ? "border-pine bg-success-soft/50"
+              ? "border-accent bg-success-soft/50"
               : "border-line-strong bg-surface hover:border-ink/25 hover:bg-surface-muted/60",
           )}
         >
           <span
             className={cn(
               "relative flex size-14 items-center justify-center rounded-2xl border shadow-sm",
-              dragging ? "scale-105 border-pine/30 bg-surface text-pine" : "border-line bg-paper text-pine",
+              dragging ? "scale-105 border-accent/30 bg-surface text-accent" : "border-line bg-paper text-accent",
             )}
           >
             <UploadCloud className="size-6" />
@@ -245,7 +241,7 @@ export function UploadWorkspace({
           <h2 className="relative mt-5 font-display text-xl font-semibold text-ink">
             {dragging ? "Drop to add documents" : "Drop documents here"}
           </h2>
-          <p className="relative mt-2 max-w-sm text-[12.5px] leading-relaxed text-muted">
+          <p className="relative mt-2 max-w-sm text-[14px] leading-relaxed text-muted">
             PDF, images, Word, Excel, PowerPoint, OpenDocument or text. Up to {MAX_FILES} files per
             batch, 15 MB each. The server checks each file&apos;s real type before storing it.
           </p>
@@ -253,7 +249,7 @@ export function UploadWorkspace({
             <Button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}>
               <Files /> Choose files
             </Button>
-            <span className="text-[10.5px] text-muted">or drag and drop</span>
+            <span className="text-[12.5px] text-muted">or drag and drop</span>
           </div>
           <input
             ref={inputRef}
@@ -278,10 +274,10 @@ export function UploadWorkspace({
           <div className="overflow-hidden rounded-xl border border-line bg-surface">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <div>
-                <p className="text-[12px] font-medium text-ink">
+                <p className="text-[13.5px] font-medium text-ink">
                   {files.length} file{files.length === 1 ? "" : "s"} in this batch
                 </p>
-                <p className="mt-0.5 text-[10.5px] text-muted">
+                <p className="mt-0.5 text-[12.5px] text-muted">
                   {(totalBytes / 1024 / 1024).toFixed(1)} MB total
                   {invalidCount > 0 ? ` · ${invalidCount} need attention` : ""}
                 </p>
@@ -299,12 +295,12 @@ export function UploadWorkspace({
             <ul className="divide-y divide-line/80">
               {files.map((entry) => (
                 <li key={entry.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-paper text-pine">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-paper text-accent">
                     <FileText className="size-3.5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11.5px] font-medium text-ink">{entry.file.name}</p>
-                    <p className="mt-0.5 text-[10px] text-muted">
+                    <p className="truncate text-[13px] font-medium text-ink">{entry.file.name}</p>
+                    <p className="mt-0.5 text-[12px] text-muted">
                       {(entry.file.size / 1024).toFixed(0)} KB
                       {entry.error ? ` · ${entry.error}` : " · ready"}
                     </p>
@@ -325,7 +321,7 @@ export function UploadWorkspace({
             <div className="space-y-3 border-t border-line px-4 py-3">
               {uploading ? (
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between text-[10.5px] text-muted">
+                  <div className="mb-1.5 flex items-center justify-between text-[12.5px] text-muted">
                     <span>Uploading and verifying…</span>
                     <span className="numeric">{progress}%</span>
                   </div>
@@ -333,7 +329,7 @@ export function UploadWorkspace({
                 </div>
               ) : null}
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[10.5px] text-muted">
+                <p className="text-[12.5px] text-muted">
                   {validCount} file{validCount === 1 ? "" : "s"} will be queued for processing.
                 </p>
                 <div className="flex gap-2">
@@ -362,8 +358,8 @@ export function UploadWorkspace({
           <div className="overflow-hidden rounded-xl border border-line bg-surface">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <div>
-                <p className="text-[12px] font-medium text-ink">Upload results</p>
-                <p className="mt-0.5 text-[10.5px] text-muted">
+                <p className="text-[13.5px] font-medium text-ink">Upload results</p>
+                <p className="mt-0.5 text-[12.5px] text-muted">
                   {results.filter((result) => result.status !== "failed").length} accepted ·{" "}
                   {results.filter((result) => result.status === "failed").length} rejected
                 </p>
@@ -380,11 +376,11 @@ export function UploadWorkspace({
                   {result.status === "failed" ? (
                     <AlertCircle className="size-4 shrink-0 text-danger" />
                   ) : (
-                    <CheckCircle2 className="size-4 shrink-0 text-pine" />
+                    <CheckCircle2 className="size-4 shrink-0 text-accent" />
                   )}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11.5px] font-medium text-ink">{result.filename}</p>
-                    <p className="mt-0.5 text-[10px] text-muted">
+                    <p className="truncate text-[13px] font-medium text-ink">{result.filename}</p>
+                    <p className="mt-0.5 text-[12px] text-muted">
                       {result.error ?? (result.status === "queued" ? "Queued for processing" : result.status)}
                     </p>
                   </div>
@@ -402,40 +398,31 @@ export function UploadWorkspace({
 
       <aside className="space-y-4">
         <div className="rounded-xl border border-line bg-surface p-5">
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.12em] text-ink">What happens next</h2>
+          <h2 className="text-[13.5px] font-semibold text-ink">What happens next</h2>
           <ol className="mt-4 space-y-4">
             {[
               {
-                icon: ShieldCheck,
-                title: "Signature verification",
-                body: "The server detects the real type from the file's content. The browser's content type is ignored.",
+                title: "We check the file",
+                body: "DocuNexa looks at what the file really is and stores it privately.",
               },
               {
-                icon: ScanLine,
-                title: "Private storage + queue",
-                body: "The file is written under a random key and a PostgreSQL job is enqueued. A durable worker picks it up.",
+                title: "It gets read",
+                body: "Scans and photos are turned into text first. This usually takes a few seconds.",
               },
               {
-                icon: Info,
-                title: "Extraction, then validation",
-                body: "Scans go through OCR, then the text and your request go to the extractor. Missing answers and low confidence are flagged; invoices also get arithmetic checks.",
+                title: "You get answers",
+                body: "Anything missing or uncertain is flagged. Totals and dates on invoices are checked too.",
               },
               {
-                icon: LockKeyhole,
-                title: "A person decides",
-                body: "Uncertain documents land in review. Critical mismatches need an explicit, reasoned override.",
+                title: "You decide",
+                body: "Compare the answers with the file, fix what's wrong, then approve or reject it.",
               },
             ].map((step, index) => (
               <li key={step.title} className="flex gap-3">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-paper text-pine">
-                  <step.icon className="size-3.5" />
-                </span>
+                <span className="w-4 shrink-0 text-[15px] font-semibold text-accent">{index + 1}</span>
                 <div>
-                  <p className="text-[11.5px] font-medium text-ink">
-                    <span className="mr-1.5 font-mono text-[9.5px] text-muted">0{index + 1}</span>
-                    {step.title}
-                  </p>
-                  <p className="mt-1 text-[10.5px] leading-relaxed text-muted">{step.body}</p>
+                  <p className="text-[15px] font-semibold text-ink">{step.title}</p>
+                  <p className="mt-0.5 text-[14px] leading-relaxed text-muted">{step.body}</p>
                 </div>
               </li>
             ))}
@@ -443,31 +430,22 @@ export function UploadWorkspace({
         </div>
 
         {ai === "not-allowed" || ai === "not-configured" ? (
-          <div className="rounded-xl border border-amber/30 bg-warning-soft p-4">
+          <div className="rounded-xl border border-warning/30 bg-warning-soft p-4">
             <div className="flex items-start gap-2.5">
-              <Info className="mt-0.5 size-3.5 shrink-0 text-amber" />
+              <Info className="mt-0.5 size-3.5 shrink-0 text-warning" />
               <div>
-                <p className="text-[11.5px] font-medium text-amber">Running without AI</p>
-                <p className="mt-1 text-[10.5px] leading-relaxed text-ink-soft">
+                <p className="text-[13px] font-medium text-warning">Running without AI</p>
+                <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">
                   {ai === "not-allowed"
-                    ? "This workspace has not allowed AI"
-                    : "No AI credentials are configured"}
-                  , so extraction uses label matching. Values are
-                  labelled heuristic, and confidence is not presented as a probability.
+                    ? "This workspace has not allowed AI."
+                    : "This site has no AI service set up."}{" "}
+                  Built-in rules look for the labels you type, exactly as they appear in the file.
                 </p>
               </div>
             </div>
           </div>
         ) : null}
 
-        <div className="rounded-xl border border-line bg-surface-muted/60 p-4">
-          <div className="flex items-center gap-2">
-            <Loader2 className={cn("size-3.5 text-muted", uploading && "animate-spin")} />
-            <p className="text-[10.5px] text-muted">
-              Worker status is visible on the dashboard. Failed runs can be retried.
-            </p>
-          </div>
-        </div>
       </aside>
     </div>
   );

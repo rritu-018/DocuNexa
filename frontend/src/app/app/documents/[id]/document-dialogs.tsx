@@ -159,7 +159,7 @@ export function FieldEditorDialog({
               />
             )}
             {fieldError ? <FieldError>{fieldError}</FieldError> : null}
-            <p className="mt-1.5 text-[10.5px] text-muted">
+            <p className="mt-1.5 text-[12.5px] text-muted">
               Original value:{" "}
               <span className="line-clamp-3 break-words font-mono text-ink-soft">{field?.original_value || "not extracted"}</span>
               {isAmount ? " · amounts accept currency symbols and grouped separators" : ""}
@@ -176,7 +176,7 @@ export function FieldEditorDialog({
               maxLength={500}
               rows={3}
             />
-            <p className="mt-1.5 text-[10.5px] text-muted">
+            <p className="mt-1.5 text-[12.5px] text-muted">
               Required. Stored with your user ID in the append-only audit log. {note.length}/500
             </p>
           </div>
@@ -236,7 +236,7 @@ export function ExtractionRequestDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>What do you want to extract?</DialogTitle>
+          <DialogTitle>What do you want to know?</DialogTitle>
           <DialogDescription>
             The stored file is read again with this request. Earlier answers are replaced; values a
             person corrected are kept. Leave it empty for the standard fields only.
@@ -328,7 +328,7 @@ export function ApproveDialog({
             <Alert tone="warning" title={`${detail.approval_blockers.length} critical issue${detail.approval_blockers.length === 1 ? "" : "s"} will be waived`}>
               <ul className="mt-1 space-y-1">
                 {detail.approval_blockers.map((blocker) => (
-                  <li key={blocker} className="font-mono text-[10.5px] leading-relaxed">
+                  <li key={blocker} className="font-mono text-[12.5px] leading-relaxed">
                     {blocker}
                   </li>
                 ))}
@@ -349,7 +349,7 @@ export function ApproveDialog({
                   rows={4}
                   maxLength={500}
                 />
-                <p className="mt-1.5 text-[10.5px] text-muted">
+                <p className="mt-1.5 text-[12.5px] text-muted">
                   At least 10 characters. Recorded with your user ID. {reason.length}/500
                 </p>
               </div>
@@ -444,7 +444,7 @@ export function RejectDialog({
               rows={4}
               maxLength={500}
             />
-            <p className="mt-1.5 text-[10.5px] text-muted">{reason.length}/500</p>
+            <p className="mt-1.5 text-[12.5px] text-muted">{reason.length}/500</p>
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { ArrowLeft, Building2, Check, Eye, EyeOff, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
 import type { MeResponse } from "@/lib/api/types";
@@ -108,16 +108,11 @@ export function SignupForm() {
   return (
     <div className="space-y-5">
       <div className="mb-7">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
-          <Building2 className="size-3 text-amber" />
-          New workspace
-        </span>
-        <h1 className="mt-5 font-display text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] text-ink">
-          Start with a clean desk.
+        <h1 className="font-display text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] text-ink">
+          Create your account
         </h1>
-        <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
-          You become the owner of a private workspace. Upload up to ten documents at a time and
-          review them with the deterministic extractor.
+        <p className="mt-2.5 text-[14.5px] leading-relaxed text-muted">
+          You get a private workspace for your documents.
         </p>
       </div>
 
@@ -164,12 +159,12 @@ export function SignupForm() {
           <Input
             id="workspace_name"
             autoComplete="organization"
-            placeholder="Harbor &amp; Pine Studio"
+            placeholder="Harbour Row Studio"
             className="mt-1.5"
             aria-invalid={Boolean(errors.workspace_name)}
             {...register("workspace_name")}
           />
-          <FieldHint className="mt-1.5 text-[10px] text-muted/70">
+          <FieldHint className="mt-1.5 text-[12px] text-muted/70">
             Defaults to &quot;Your name&apos;s workspace&quot;.
           </FieldHint>
           {errors.workspace_name ? <FieldError>{errors.workspace_name.message}</FieldError> : null}
@@ -203,7 +198,7 @@ export function SignupForm() {
                 <span
                   key={requirement.label}
                   className={cn(
-                    "inline-flex items-center gap-1 text-[10.5px] transition-colors duration-200",
+                    "inline-flex items-center gap-1 text-[12.5px] transition-colors duration-200",
                     met ? "text-success" : "text-muted",
                   )}
                 >
@@ -238,32 +233,31 @@ export function SignupForm() {
           size="lg"
           loading={isSubmitting}
         >
-          <Sparkles className="size-4" />
-          Create workspace
+          Create account
         </Button>
       </form>
 
-      <p className="mt-5 text-[11px] leading-relaxed text-muted">
+      <p className="mt-5 text-[13px] leading-relaxed text-muted">
         By creating an account you agree to the{" "}
-        <Link href="/terms" className="text-pine underline-offset-2 hover:underline">
+        <Link href="/terms" className="text-accent underline-offset-2 hover:underline">
           terms
         </Link>{" "}
         and acknowledge the{" "}
-        <Link href="/privacy" className="text-pine underline-offset-2 hover:underline">
+        <Link href="/privacy" className="text-accent underline-offset-2 hover:underline">
           privacy notice
         </Link>
-        . This build does not claim regulatory certification.
+        .
       </p>
 
       <div className="my-6 flex items-center gap-3">
         <span className="h-px flex-1 bg-line" />
-        <span className="text-[10px] uppercase tracking-[0.14em] text-muted">already set up</span>
+        <span className="text-[12px] text-muted">or</span>
         <span className="h-px flex-1 bg-line" />
       </div>
 
       <Button asChild variant="secondary" className="w-full">
         <Link href="/login" className="flex items-center justify-center gap-1.5">
-          <ArrowLeft className="size-3.5" /> Sign in to an existing workspace
+          <ArrowLeft className="size-3.5" /> I already have an account
         </Link>
       </Button>
     </div>

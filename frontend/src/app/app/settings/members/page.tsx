@@ -1,4 +1,3 @@
-import { Users } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { Alert } from "@/components/ui/primitives";
 import { requireSession, serverApi } from "@/lib/api/server";
@@ -27,13 +26,8 @@ export default async function MembersPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={
-          <>
-            <Users className="size-3" /> Workspace access
-          </>
-        }
         title="Members"
-        description="Who can upload, review and approve documents in this workspace. Roles are enforced by the API, not just hidden in the interface."
+        description="Who can upload, review and approve documents in this workspace."
       />
 
       {error ? (

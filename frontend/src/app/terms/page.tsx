@@ -4,7 +4,7 @@ import { LegalPage, type LegalSection } from "@/components/marketing/legal-page"
 export const metadata: Metadata = {
   title: "Terms of service",
   description:
-    "Terms for using the DocuNexa document desk reference implementation, covering accounts, uploaded content, acceptable use and warranties.",
+    "Terms for using the DocuNexa reference implementation, covering accounts, uploaded content, acceptable use and warranties.",
 };
 
 const sections: LegalSection[] = [
@@ -14,7 +14,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          These terms govern use of the DocuNexa document desk. By creating an account, signing in, or
+          These terms govern use of DocuNexa. By creating an account, signing in, or
           uploading a document, you agree to them on behalf of yourself and, where applicable, the
           organisation operating this instance.
         </p>
@@ -206,7 +206,6 @@ const sections: LegalSection[] = [
 export default function TermsPage() {
   return (
     <LegalPage
-      eyebrow="Using the desk"
       title="Terms of service"
       summary="The rules for using this DocuNexa deployment, written to match what the software actually does — including the limits it does not hide."
       updated="October 2026"

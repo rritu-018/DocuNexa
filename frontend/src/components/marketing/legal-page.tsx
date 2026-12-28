@@ -11,14 +11,12 @@ export interface LegalSection {
 }
 
 export function LegalPage({
-  eyebrow,
   title,
   summary,
   updated,
   notice,
   sections,
 }: {
-  eyebrow: string;
   title: string;
   summary: string;
   updated: string;
@@ -30,12 +28,11 @@ export function LegalPage({
       <SiteHeader />
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1180px] px-4 py-10 sm:px-8 sm:py-16">
         <div className="max-w-3xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber">{eyebrow}</p>
-          <h1 className="mt-4 font-display text-[clamp(2.1rem,4vw,3.1rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-ink">
+          <h1 className="font-display text-[clamp(2.1rem,4vw,3.1rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-ink">
             {title}
           </h1>
-          <p className="mt-4 text-[14px] leading-relaxed text-muted">{summary}</p>
-          <p className="mt-3 font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted/80">
+          <p className="mt-4 text-[15px] leading-relaxed text-muted">{summary}</p>
+          <p className="mt-3 text-[14px] text-muted/80">
             Last updated {updated}
           </p>
         </div>
@@ -45,7 +42,7 @@ export function LegalPage({
             aria-label="On this page"
             className="rounded-xl border border-line bg-surface p-4 lg:sticky lg:top-24"
           >
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+            <p className="flex items-center gap-1.5 text-[12px] font-semibold text-muted">
               <FileText className="size-3" /> On this page
             </p>
             <ul className="mt-3 space-y-1.5">
@@ -53,7 +50,7 @@ export function LegalPage({
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="block rounded-md px-2 py-1.5 text-[12px] text-muted transition-colors hover:bg-paper-deep hover:text-ink"
+                    className="block rounded-md px-2 py-1.5 text-[13.5px] text-muted transition-colors hover:bg-paper-deep hover:text-ink"
                   >
                     {section.title}
                   </a>
@@ -63,7 +60,7 @@ export function LegalPage({
             <div className="mt-4 border-t border-line pt-3">
               <Link
                 href="/privacy#security"
-                className="inline-flex items-center gap-1.5 text-[11px] text-pine hover:underline"
+                className="inline-flex items-center gap-1.5 text-[13px] text-accent hover:underline"
               >
                 <Scale className="size-3" /> Security model
               </Link>
@@ -80,7 +77,7 @@ export function LegalPage({
                   <h2 className="font-display text-[1.5rem] font-semibold tracking-[-0.02em] text-ink">
                     {section.title}
                   </h2>
-                  <div className="mt-3 space-y-3 text-[13.5px] leading-[1.75] text-ink-soft [&_a]:text-pine [&_a:hover]:underline [&_li]:leading-[1.7] [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
+                  <div className="mt-3 space-y-3 text-[14.5px] leading-[1.75] text-ink-soft [&_a]:text-accent [&_a:hover]:underline [&_li]:leading-[1.7] [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
                     {section.content}
                   </div>
                 </section>

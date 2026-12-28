@@ -1,17 +1,29 @@
 import Link from "next/link";
-import { ArrowRight, Fingerprint, ShieldCheck, Workflow } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { AskExample } from "@/components/marketing/ask-example";
+import { ClosingCall, StepList } from "@/components/marketing/content";
 import { DemoButton } from "@/components/marketing/demo-button";
-import { DEMO_ENABLED } from "@/lib/demo";
-import { ProductPreview } from "@/components/marketing/product-preview";
+import { Button } from "@/components/ui/button";
 
-const highlights = [
-  ["Storage", "Private, signed access"],
-  ["Extraction", "OCR + explainable rules"],
-  ["Review", "Human corrections held"],
-  ["Exports", "CSV, injection-safe"],
+const results = [
+  {
+    field: "Joining date",
+    value: "1 February 2027",
+    source: "will commence employment on 1 February 2027",
+    note: "Found, with the line it came from.",
+  },
+  {
+    field: "Notice period",
+    value: null,
+    source: null,
+    note: "Not in the file, so it says so instead of guessing.",
+  },
+  {
+    field: "Total",
+    value: "1,350.00",
+    source: "Total due 1,350.00",
+    note: "The subtotal and tax add up to 1,296.00, so it asks you to check.",
+  },
 ] as const;
 
 export default function HomePage() {
@@ -20,69 +32,85 @@ export default function HomePage() {
       <SiteHeader />
 
       <main id="main-content" tabIndex={-1}>
-        {/* Hero */}
-        <section>
-          <div className="mx-auto grid w-full max-w-[1180px] items-center gap-10 px-4 pb-14 pt-10 sm:px-8 sm:pb-16 sm:pt-14 lg:grid-cols-[1fr_1.15fr] lg:gap-16 lg:pb-24 lg:pt-24">
-            <div className="max-w-xl">
-              <Badge variant="outline" className="text-ink-soft">
-                Review-first document intake
-              </Badge>
-
-              <h1 className="mt-5 font-display text-[clamp(2rem,8vw,4rem)] font-semibold leading-[1.05] tracking-[-0.035em] text-ink sm:mt-6 sm:leading-[1.02]">
-                Every invoice leaves a trail.
-              </h1>
-
-              <p className="mt-5 text-[15px] leading-[1.75] text-ink-soft sm:mt-6">
-                Upload bills, receipts and credit notes. DocuNexa reads the fields, checks the
-                arithmetic, and hands anything uncertain to a person. Corrections are recorded,
-                approvals are gated, and exports are approved-only by default.
-              </p>
-
-              <div className="mt-7 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-                <Button asChild size="lg" className="w-full sm:w-auto">
-                  <Link href="/signup">
-                    Create a workspace <ArrowRight />
-                  </Link>
-                </Button>
-                <DemoButton variant="secondary" label="Open demo workspace" className="w-full sm:w-auto" />
-              </div>
-
-              <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-muted sm:mt-8 sm:gap-x-5">
-                <span className="inline-flex items-center gap-1.5">
-                  <ShieldCheck className="size-3.5 text-pine" />
-                  No AI key required
-                </span>
-                {DEMO_ENABLED ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <Fingerprint className="size-3.5 text-pine" />
-                    Demo data is fictional
-                  </span>
-                ) : null}
-                <span className="inline-flex items-center gap-1.5">
-                  <Workflow className="size-3.5 text-pine" />
-                  Real worker, not a mockup
-                </span>
-              </div>
+        <section className="overflow-hidden bg-field text-white">
+          <AskExample>
+            <h1 className="font-display text-[clamp(2.5rem,5.4vw,4.25rem)] leading-[1.02] tracking-[-0.035em]">
+              Ask any document. See where the answer came from.
+            </h1>
+            <p className="mt-5 max-w-[30rem] text-[18px] leading-[1.55] text-white/90">
+              Upload a file and type what you want to know. DocuNexa reads it, answers, and quotes
+              the line behind each answer so you can check it.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Button asChild size="lg" variant="light">
+                <Link href="/signup">Create an account</Link>
+              </Button>
+              <DemoButton variant="on-field" label="Open a demo workspace" />
             </div>
-
-            <ProductPreview />
-          </div>
+          </AskExample>
         </section>
 
-        {/* Trust row */}
+        <section className="mx-auto w-full max-w-[1180px] px-4 py-16 sm:px-8 sm:py-24">
+          <h2 className="max-w-[18ch] font-display text-[clamp(1.9rem,3.6vw,2.75rem)] leading-[1.08] text-ink">
+            From a pile of files to a clean spreadsheet
+          </h2>
+          <StepList className="mt-10" />
+        </section>
+
         <section className="border-y border-line bg-surface">
-          <div className="mx-auto grid w-full max-w-[1180px] grid-cols-1 gap-px bg-line px-4 py-px min-[480px]:grid-cols-2 sm:px-8 lg:grid-cols-4">
-            {highlights.map(([label, value]) => (
-              <div key={label} className="bg-surface px-5 py-4 sm:py-5 sm:px-7">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">
-                  {label}
-                </p>
-                <p className="mt-1 text-[13px] font-medium text-ink">{value}</p>
-              </div>
-            ))}
+          <div className="mx-auto grid w-full max-w-[1180px] gap-10 px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:gap-20">
+            <div>
+              <h2 className="font-display text-[clamp(1.9rem,3.6vw,2.75rem)] leading-[1.08] text-ink">
+                It tells you when it isn&apos;t sure
+              </h2>
+              <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.6] text-ink-soft">
+                Reading a bad scan is hard, and a confident wrong answer is worse than none.
+                DocuNexa shows you what to check first. Anything you correct stays corrected, even
+                if the file is read again.
+              </p>
+            </div>
+            <dl className="divide-y divide-line border-y border-line">
+              {results.map((item) => (
+                <div key={item.field} className="grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[9rem_1fr]">
+                  <dt className="text-[15px] text-muted">{item.field}</dt>
+                  <dd>
+                    <p
+                      className={
+                        item.value
+                          ? "text-[19px] font-semibold text-ink"
+                          : "text-[19px] text-muted"
+                      }
+                    >
+                      {item.value ?? "Not found in the document"}
+                    </p>
+                    {item.source ? (
+                      <p className="mt-1.5 text-[15px]">
+                        <mark className="marker">{item.source}</mark>
+                      </p>
+                    ) : null}
+                    <p className="mt-2 text-[15px] text-ink-soft">{item.note}</p>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
         </section>
 
+        <section className="mx-auto w-full max-w-[1180px] px-4 py-16 sm:px-8 sm:py-24">
+          <h2 className="font-display text-[clamp(1.9rem,3.6vw,2.75rem)] leading-[1.08] text-ink">
+            Bring whatever you have
+          </h2>
+          <p className="mt-6 max-w-[24ch] text-[clamp(1.5rem,4.2vw,3.1rem)] font-light leading-[1.2] tracking-[-0.02em] text-accent sm:max-w-none">
+            PDFs, phone photos, scans, Word, Excel, PowerPoint, OpenDocument, web pages and plain
+            text.
+          </p>
+          <p className="mt-6 max-w-[40rem] text-[17px] leading-[1.6] text-ink-soft">
+            Up to 10 files at a time, 15 MB each. Old .doc and .xls files and HEIC photos need
+            converting first, and DocuNexa tells you how.
+          </p>
+        </section>
+
+        <ClosingCall />
       </main>
 
       <SiteFooter />

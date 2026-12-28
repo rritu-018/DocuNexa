@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,10 +36,8 @@ import { fieldLabel, isEditableField, isRequestedField } from "@/lib/document-fi
 import { parseRequestedValue } from "@/lib/extraction-request";
 import {
   formatDate,
-  formatDateTime,
   formatMoney,
   humanizeAction,
-  relativeTime,
   shortId,
 } from "@/lib/utils";
 import { useSession } from "@/components/app/session-provider";
@@ -161,7 +160,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
       <div className="flex flex-col gap-4">
         <Link
           href="/app/documents"
-          className="inline-flex w-fit items-center gap-1.5 text-[11px] text-muted transition-colors hover:text-ink"
+          className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-ink"
         >
           <ArrowLeft className="size-3" /> Document library
         </Link>
@@ -170,7 +169,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <ProcessBadges detail={detail} />
-              <span className="text-[10px] text-muted">Received {relativeTime(document.created_at)}</span>
+              <span className="text-[12px] text-muted">Received <LocalTime value={document.created_at} /></span>
             </div>
             <div className="mt-2.5 flex items-start gap-3">
               <FileTypeIcon filename={document.filename} className="mt-1 size-9" />
@@ -178,7 +177,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 <h1 className="max-w-[720px] truncate font-display text-[clamp(1.5rem,2.6vw,2rem)] font-semibold leading-tight tracking-[-0.03em] text-ink">
                   {document.filename}
                 </h1>
-                <p className="mt-1 text-[12px] text-muted">
+                <p className="mt-1 text-[13.5px] text-muted">
                   {document.vendor_name ??
                     (document.extraction_instructions
                       ? document.document_type_label
@@ -310,7 +309,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
       {isFailed ? (
         <Alert tone="danger" icon={<AlertCircle />} title="Processing failed">
           <p>{document.processing_error ?? "The worker did not produce a usable extraction."}</p>
-          <p className="mt-1 text-[11px]">
+          <p className="mt-1 text-[13px]">
             The stored file is intact. Retrying creates a new attempt and keeps the failed run in the
             history.
           </p>
@@ -333,7 +332,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
 
       {isApproved ? (
         <Alert tone="success" icon={<CheckCircle2 />} title="Approved">
-          Approved {document.approved_at ? formatDateTime(document.approved_at) : ""}. The document is
+          Approved {document.approved_at ? <LocalTime value={document.approved_at} exact /> : null}. The document is
           available to approved-only exports.
         </Alert>
       ) : null}
@@ -342,12 +341,12 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
         <Alert tone="warning" icon={<ShieldAlert />} title="Critical validation blocks approval">
           <ul className="mt-1 space-y-1">
             {detail.approval_blockers.map((blocker) => (
-              <li key={blocker} className="font-mono text-[10.5px]">
+              <li key={blocker} className="font-mono text-[12.5px]">
                 {blocker}
               </li>
             ))}
           </ul>
-          <p className="mt-1.5 text-[11px]">
+          <p className="mt-1.5 text-[13px]">
             Correct the field, or use an owner/admin override with a written reason.
           </p>
         </Alert>
@@ -357,12 +356,12 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
         <div className="space-y-4 xl:sticky xl:top-20">
           <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-soft">
             <div className="flex items-center justify-between border-b border-line/80 bg-surface px-3 py-2">
-              <div className="flex items-center gap-2 text-[10.5px] text-muted">
+              <div className="flex items-center gap-2 text-[12.5px] text-muted">
                 <FileText className="size-3.5" />
                 <span className="max-w-[260px] truncate">{document.filename}</span>
               </div>
               <div className="flex items-center gap-1">
-                <span className="mr-1 hidden text-[9.5px] text-muted sm:inline">
+                <span className="mr-1 hidden text-[12px] text-muted sm:inline">
                   {(document.file_size_bytes / 1024).toFixed(0)} KB
                 </span>
                 <Button asChild variant="ghost" size="icon-sm" aria-label="Open file in a new tab">
@@ -389,15 +388,15 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 />
               ) : (
                 <iframe
-                  src={detail.file_url}
+                  src={`${detail.file_url}#navpanes=0`}
                   title={`Preview of ${document.filename}`}
                   className="h-full w-full rounded-sm border-0 bg-white shadow-sm"
                 />
               )}
             </div>
-            <div className="flex items-center justify-between border-t border-line/80 bg-surface px-3 py-2 text-[9.5px] text-muted">
+            <div className="flex items-center justify-between border-t border-line/80 bg-surface px-3 py-2 text-[12px] text-muted">
               <span>Private preview · signed link expires in minutes</span>
-              <a href={detail.file_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-pine hover:underline">
+              <a href={detail.file_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
                 <Download className="size-3" /> Open original
               </a>
             </div>
@@ -415,7 +414,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                   <TabsTrigger value="checks">
                     Checks
                     {failedValidations.length > 0 ? (
-                      <span className="ml-1.5 rounded-full bg-danger/10 px-1.5 text-[9px] text-danger">
+                      <span className="ml-1.5 rounded-full bg-danger/10 px-1.5 text-[11.5px] text-danger">
                         {failedValidations.length}
                       </span>
                     ) : null}
@@ -431,8 +430,8 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
             <TabsContent value="fields" className="mt-0">
               <div className="flex items-start justify-between gap-3 border-b border-line bg-paper-deep/25 px-4 py-2.5">
                 <div className="min-w-0">
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted">Your request</p>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-[11.5px] leading-relaxed text-ink-soft">
+                  <p className="text-[12px] text-muted">Your request</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink-soft">
                     {document.extraction_instructions ??
                       "None. Only the standard fields were extracted."}
                   </p>
@@ -460,10 +459,10 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 </div>
               ) : null}
               <div className="flex items-center justify-between border-b border-line bg-paper-deep/25 px-4 py-2">
-                <p className="text-[10px] uppercase tracking-[0.12em] text-muted">
+                <p className="text-[12px] text-muted">
                   {fields.length} standard field{fields.length === 1 ? "" : "s"}
                 </p>
-                <span className="inline-flex items-center gap-1 text-[9.5px] text-muted">
+                <span className="inline-flex items-center gap-1 text-[12px] text-muted">
                   <Pencil className="size-2.5" /> click to correct
                 </span>
               </div>
@@ -491,7 +490,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 />
               ) : null}
               <div className="border-t border-line bg-paper-deep/25 px-4 py-3">
-                <p className="text-[10px] leading-relaxed text-muted">
+                <p className="text-[12px] leading-relaxed text-muted">
                   Confidence is a provider signal, not a probability. Corrected values are stored
                   separately from the original extraction and are never overwritten by later runs.
                 </p>
@@ -501,11 +500,11 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
             <TabsContent value="checks" className="mt-0">
               <div className="flex items-center justify-between border-b border-line bg-paper-deep/25 px-4 py-2">
                 <div className="flex items-center gap-2">
-                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted">
+                  <p className="text-[12px] text-muted">
                     {detail.validations.length} rule result{detail.validations.length === 1 ? "" : "s"}
                   </p>
                   {waivedValidations.length > 0 ? (
-                    <Badge variant="info" className="py-0 text-[9px]">
+                    <Badge variant="info" className="py-0 text-[11.5px]">
                       {waivedValidations.length} waived
                     </Badge>
                   ) : null}
@@ -571,18 +570,18 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <SeverityBadge severity={validation.severity} />
-                                <span className="font-mono text-[9px] text-muted">{validation.rule_id}</span>
+                                <span className="font-mono text-[11.5px] text-muted">{validation.rule_id}</span>
                                 {validation.status === "waived" ? (
-                                  <Badge variant="info" className="py-0 text-[9px]">
+                                  <Badge variant="info" className="py-0 text-[11.5px]">
                                     Waived
                                   </Badge>
                                 ) : null}
                               </div>
-                              <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">
+                              <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
                                 {validation.message}
                               </p>
                               {validation.expected_value || validation.actual_value ? (
-                                <p className="mt-1 font-mono text-[9.5px] text-muted">
+                                <p className="mt-1 font-mono text-[12px] text-muted">
                                   expected {validation.expected_value ?? "—"} · actual{" "}
                                   {validation.actual_value ?? "—"}
                                 </p>
@@ -594,7 +593,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                                     if (field && isEditableField(field.field_key)) setEditField(field);
                                     else setTab("fields");
                                   }}
-                                  className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-pine hover:underline"
+                                  className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
                                 >
                                   {fieldLabel(validation.field_key, field?.label)} <ArrowRight className="size-2.5" />
                                 </button>
@@ -720,22 +719,22 @@ function FieldRow({
     <div className="group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-4 py-2.5 transition-colors hover:bg-paper-deep/20">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
-          <p className="text-[9.5px] font-medium uppercase tracking-[0.09em] text-muted">
+          <p className="text-[12px] font-medium text-muted">
             {fieldLabel(field.field_key, field.label)}
           </p>
           {field.human_modified ? (
-            <span className="rounded-full bg-warning-soft px-1.5 py-px text-[8.5px] font-medium text-amber">
+            <span className="rounded-full bg-warning-soft px-1.5 py-px text-[11px] font-medium text-warning">
               human edit
             </span>
           ) : null}
           {field.validation_status === "invalid" ? (
-            <span className="text-[8.5px] text-danger">invalid</span>
+            <span className="text-[11px] text-danger">invalid</span>
           ) : null}
         </div>
         {requestedValue?.kind === "table" ? (
           <div className="mt-1.5 max-h-80 overflow-auto rounded-lg border border-line">
-            <table className="w-full text-left text-[10.5px]">
-              <thead className="sticky top-0 bg-paper-deep text-[9px] uppercase tracking-[0.08em] text-muted">
+            <table className="w-full text-left text-[12.5px]">
+              <thead className="sticky top-0 bg-paper-deep text-[11.5px] text-muted">
                 <tr>
                   {requestedValue.columns.map((column) => (
                     <th key={column} className="px-2.5 py-1.5 font-semibold">
@@ -760,7 +759,7 @@ function FieldRow({
         ) : (
           <p
             className={cn(
-              "mt-1 whitespace-pre-line break-words text-[12.5px] leading-snug",
+              "mt-1 whitespace-pre-line break-words text-[14px] leading-snug",
               field.current_value ? "font-medium text-ink" : "italic text-muted/70",
             )}
           >
@@ -768,18 +767,18 @@ function FieldRow({
           </p>
         )}
         {field.evidence ? (
-          <p className="mt-1 line-clamp-2 text-[9.5px] leading-relaxed text-muted/80">
-            Source: {field.evidence}
+          <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">
+            From the document: <mark className="marker">{field.evidence}</mark>
           </p>
         ) : field.source_page ? (
-          <p className="mt-1 text-[9px] text-muted/70">Source page {field.source_page}</p>
+          <p className="mt-1 text-[11.5px] text-muted/70">Source page {field.source_page}</p>
         ) : null}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
         {confidence !== null ? (
           <span
             className={cn(
-              "rounded-full px-1.5 py-0.5 text-[8.5px] font-medium tabular-nums",
+              "rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
               lowConfidence ? "bg-warning-soft text-warning" : "bg-success-soft/70 text-success",
             )}
             title={`${field.confidence_basis} confidence`}
@@ -787,7 +786,7 @@ function FieldRow({
             {Math.round(confidence * 100)}%
           </span>
         ) : (
-          <span className="text-[8.5px] text-muted/60">no score</span>
+          <span className="text-[11px] text-muted/60">no score</span>
         )}
         {editable ? (
           <button
@@ -819,26 +818,26 @@ function DocumentFacts({ detail }: { detail: DocumentDetail }) {
   return (
     <div className="rounded-xl border border-line bg-surface p-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Document facts</h2>
-        <span className="font-mono text-[9px] text-muted/60" title={document.sha256}>
+        <h2 className="text-[12px] font-semibold text-muted">Document facts</h2>
+        <span className="font-mono text-[11.5px] text-muted/60" title={document.sha256}>
           sha256 {shortId(document.sha256, 10)}
         </span>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0">
-            <dt className="text-[9px] uppercase tracking-[0.08em] text-muted">{label}</dt>
-            <dd className="mt-0.5 truncate text-[11px] text-ink-soft" title={String(value)}>
+            <dt className="text-[11.5px] text-muted">{label}</dt>
+            <dd className="mt-0.5 truncate text-[13px] text-ink-soft" title={String(value)}>
               {value}
             </dd>
           </div>
         ))}
       </dl>
       <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5">
-        <div className="flex items-center gap-1.5 text-[9.5px] text-muted">
+        <div className="flex items-center gap-1.5 text-[12px] text-muted">
           <UserRound className="size-3" /> Uploaded by {detail.activity.find((a) => a.action === "document.uploaded")?.actor_name ?? "workspace member"}
         </div>
-        <span className="text-[9px] text-muted">{formatDate(document.created_at)}</span>
+        <span className="text-[11.5px] text-muted">{formatDate(document.created_at)}</span>
       </div>
     </div>
   );
@@ -846,7 +845,7 @@ function DocumentFacts({ detail }: { detail: DocumentDetail }) {
 
 function DocumentDetails({ detail }: { detail: DocumentDetail }) {
   const document = detail.document;
-  const rows = [
+  const rows: [string, React.ReactNode][] = [
     ["Document type", document.document_type_label],
     ["Vendor", document.vendor_name ?? "—"],
     ["Document number", document.document_number ?? "—"],
@@ -862,18 +861,18 @@ function DocumentDetails({ detail }: { detail: DocumentDetail }) {
     ["File size", `${(document.file_size_bytes / 1024).toFixed(1)} KB`],
     ["Provider", document.provider ?? "—"],
     ["Provider model", document.provider_model ?? "—"],
-    ["Processed", document.processed_at ? formatDateTime(document.processed_at) : "—"],
+    ["Read on", <LocalTime key="processed" value={document.processed_at} exact />],
   ];
 
   return (
     <div className="space-y-5 p-4">
       <section>
-        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Canonical record</h3>
+        <h3 className="text-[12px] font-semibold text-muted">Standard values</h3>
         <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
           {rows.map(([label, value]) => (
             <div key={label} className="min-w-0 border-b border-line/50 py-1.5">
-              <dt className="text-[9px] uppercase tracking-[0.07em] text-muted">{label}</dt>
-              <dd className="mt-0.5 break-words text-[11px] text-ink-soft">{value}</dd>
+              <dt className="text-[11.5px] text-muted">{label}</dt>
+              <dd className="mt-0.5 break-words text-[13px] text-ink-soft">{value}</dd>
             </div>
           ))}
         </dl>
@@ -881,13 +880,13 @@ function DocumentDetails({ detail }: { detail: DocumentDetail }) {
 
       <section>
         <div className="flex items-center justify-between">
-          <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Line items</h3>
-          <span className="text-[9px] text-muted">{detail.line_items.length} row{detail.line_items.length === 1 ? "" : "s"}</span>
+          <h3 className="text-[12px] font-semibold text-muted">Line items</h3>
+          <span className="text-[11.5px] text-muted">{detail.line_items.length} row{detail.line_items.length === 1 ? "" : "s"}</span>
         </div>
         {detail.line_items.length ? (
           <div className="mt-2 overflow-x-auto rounded-lg border border-line">
             <table className="w-full min-w-[330px] text-left">
-              <thead className="bg-paper-deep/40 text-[8.5px] uppercase tracking-[0.1em] text-muted">
+              <thead className="bg-paper-deep/40 text-[11px] text-muted">
                 <tr>
                   <th className="px-2.5 py-1.5 font-semibold">Description</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Qty</th>
@@ -895,7 +894,7 @@ function DocumentDetails({ detail }: { detail: DocumentDetail }) {
                   <th className="px-2.5 py-1.5 text-right font-semibold">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line/70 text-[10.5px]">
+              <tbody className="divide-y divide-line/70 text-[12.5px]">
                 {detail.line_items.map((item) => (
                   <tr key={item.id}>
                     <td className="max-w-[180px] truncate px-2.5 py-1.5 text-ink-soft">{item.description}</td>
@@ -908,39 +907,39 @@ function DocumentDetails({ detail }: { detail: DocumentDetail }) {
             </table>
           </div>
         ) : (
-          <p className="mt-2 text-[10.5px] text-muted">No line items were extracted.</p>
+          <p className="mt-2 text-[12.5px] text-muted">No line items were extracted.</p>
         )}
       </section>
 
       <section>
-        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Extraction runs</h3>
+        <h3 className="text-[12px] font-semibold text-muted">Extraction runs</h3>
         <ul className="mt-2 space-y-1.5">
           {detail.extraction_runs.map((run) => (
             <li key={run.id} className="rounded-lg border border-line px-2.5 py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[9.5px] text-ink-soft">{run.provider}</span>
-                <Badge variant={run.status === "succeeded" ? "success" : "danger"} className="py-0 text-[8.5px]">
+                <span className="font-mono text-[12px] text-ink-soft">{run.provider}</span>
+                <Badge variant={run.status === "succeeded" ? "success" : "danger"} className="py-0 text-[11px]">
                   {run.status}
                 </Badge>
               </div>
-              <p className="mt-1 text-[9px] text-muted">
+              <p className="mt-1 text-[11.5px] text-muted">
                 Attempt {run.attempt_number}
                 {run.processing_duration_ms ? ` · ${(run.processing_duration_ms / 1000).toFixed(2)}s` : ""}
-                {run.completed_at ? ` · ${relativeTime(run.completed_at)}` : ""}
+                {run.completed_at ? <> · <LocalTime value={run.completed_at} /></> : null}
               </p>
               {run.safe_error_message ? (
-                <p className="mt-1 text-[9px] text-danger">{run.safe_error_message}</p>
+                <p className="mt-1 text-[11.5px] text-danger">{run.safe_error_message}</p>
               ) : null}
             </li>
           ))}
           {detail.extraction_runs.length === 0 ? (
-            <li className="text-[10.5px] text-muted">No extraction runs recorded.</li>
+            <li className="text-[12.5px] text-muted">No extraction runs recorded.</li>
           ) : null}
         </ul>
       </section>
 
       <section>
-        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">Duplicate candidates</h3>
+        <h3 className="text-[12px] font-semibold text-muted">Duplicate candidates</h3>
         {detail.duplicates.length ? (
           <ul className="mt-2 space-y-2">
             {detail.duplicates.map((duplicate) => (
@@ -948,31 +947,31 @@ function DocumentDetails({ detail }: { detail: DocumentDetail }) {
                 <div className="flex items-center justify-between gap-2">
                   <Link
                     href={`/app/documents/${duplicate.other_document_id}`}
-                    className="truncate text-[11px] font-medium text-pine hover:underline"
+                    className="truncate text-[13px] font-medium text-accent hover:underline"
                   >
                     {duplicate.other_filename}
                   </Link>
-                  <Badge variant={duplicate.status === "pending" ? "warning" : "neutral"} className="py-0 text-[8.5px]">
+                  <Badge variant={duplicate.status === "pending" ? "warning" : "neutral"} className="py-0 text-[11px]">
                     {duplicate.status}
                   </Badge>
                 </div>
-                <p className="mt-1 text-[9.5px] text-muted">
+                <p className="mt-1 text-[12px] text-muted">
                   Score {duplicate.score} · {duplicate.reasons.join(" · ")}
                 </p>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="mt-2 text-[10.5px] text-muted">No duplicate candidates for this document.</p>
+          <p className="mt-2 text-[12.5px] text-muted">No duplicate candidates for this document.</p>
         )}
-        <Link href="/app/duplicates" className="mt-2 inline-flex items-center gap-1 text-[10px] text-pine hover:underline">
-          Open duplicates desk <ArrowRight className="size-2.5" />
+        <Link href="/app/duplicates" className="mt-2 inline-flex items-center gap-1 text-[12px] text-accent hover:underline">
+          Open duplicates <ArrowRight className="size-2.5" />
         </Link>
       </section>
 
       <section>
-        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">File fingerprint</h3>
-        <p className="mt-1.5 break-all rounded-md bg-paper-deep/50 px-2 py-1.5 font-mono text-[9px] text-muted">
+        <h3 className="text-[12px] font-semibold text-muted">File fingerprint</h3>
+        <p className="mt-1.5 break-all rounded-md bg-paper-deep/50 px-2 py-1.5 font-mono text-[11.5px] text-muted">
           {document.sha256}
         </p>
       </section>
@@ -1001,19 +1000,19 @@ function HistoryList({ events }: { events: AuditEvent[] }) {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11.5px] font-medium text-ink-soft">{humanizeAction(event.action)}</p>
-                  <span className="text-[9px] text-muted">{relativeTime(event.created_at)}</span>
+                  <p className="text-[13px] font-medium text-ink-soft">{humanizeAction(event.action)}</p>
+                  <span className="text-[11.5px] text-muted"><LocalTime value={event.created_at} /></span>
                 </div>
-                <p className="mt-0.5 text-[9.5px] text-muted">
-                  {event.actor_name ?? "System"} · {formatDateTime(event.created_at)}
+                <p className="mt-0.5 text-[12px] text-muted">
+                  {event.actor_name ?? "System"} · <LocalTime value={event.created_at} exact />
                 </p>
                 {reason ? (
-                  <p className="mt-1.5 rounded border border-line bg-paper-deep/40 px-2 py-1.5 text-[9.5px] italic leading-relaxed text-ink-soft">
+                  <p className="mt-1.5 rounded border border-line bg-paper-deep/40 px-2 py-1.5 text-[12px] italic leading-relaxed text-ink-soft">
                     “{reason}”
                   </p>
                 ) : null}
                 {typeof event.metadata?.waived_count === "number" && event.metadata.waived_count > 0 ? (
-                  <p className="mt-1 text-[9px] text-warning">
+                  <p className="mt-1 text-[11.5px] text-warning">
                     {event.metadata.waived_count} critical issue
                     {event.metadata.waived_count === 1 ? "" : "s"} waived
                   </p>
@@ -1024,7 +1023,7 @@ function HistoryList({ events }: { events: AuditEvent[] }) {
         })}
       </ol>
       {events.length === 0 ? (
-        <p className="py-6 text-center text-[11px] text-muted">No audit events for this document.</p>
+        <p className="py-6 text-center text-[13px] text-muted">No audit events for this document.</p>
       ) : null}
     </div>
   );

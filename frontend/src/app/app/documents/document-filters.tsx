@@ -104,7 +104,7 @@ function DocumentFiltersPanel({ total }: { total: number }) {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search vendor, document number or filename…"
-              className="h-9 pl-9 text-[12.5px]"
+              className="h-9 pl-9 text-[14px]"
               aria-label="Search documents"
             />
             {search ? (
@@ -165,26 +165,26 @@ function DocumentFiltersPanel({ total }: { total: number }) {
       </div>
 
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5">
-        <p className="text-[10.5px] text-muted">
+        <p className="text-[12.5px] text-muted">
           <span className="font-medium text-ink-soft">{total}</span> document{total === 1 ? "" : "s"} match
           {hasFilters ? " the current filters" : " in this workspace"}
         </p>
         <div className="flex items-center gap-2">
-          <label className="flex cursor-pointer items-center gap-1.5 text-[10.5px] text-muted">
+          <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted">
             <input
               type="checkbox"
               checked={searchParams.get("approved_only") === "true"}
               onChange={(event) => update({ approved_only: event.target.checked ? "true" : null })}
-              className="size-3.5 rounded border-line-strong accent-pine"
+              className="size-3.5 rounded border-line-strong accent-accent"
             />
             Approved only
           </label>
-          <label className="flex cursor-pointer items-center gap-1.5 text-[10.5px] text-muted">
+          <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted">
             <input
               type="checkbox"
               checked={searchParams.get("has_duplicates") === "true"}
               onChange={(event) => update({ has_duplicates: event.target.checked ? "true" : null })}
-              className="size-3.5 rounded border-line-strong accent-pine"
+              className="size-3.5 rounded border-line-strong accent-accent"
             />
             Has duplicates
           </label>
@@ -192,7 +192,7 @@ function DocumentFiltersPanel({ total }: { total: number }) {
             <button
               type="button"
               onClick={() => startTransition(() => router.push(pathname))}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[10.5px] text-amber hover:bg-amber-soft"
+              className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[12.5px] text-warning hover:bg-warning-soft"
             >
               <SlidersHorizontal className="size-3" /> Clear filters
             </button>
@@ -218,7 +218,7 @@ function FilterSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={`h-9 w-auto min-w-[126px] text-[11.5px] ${className ?? ""}`} aria-label={label}>
+      <SelectTrigger className={`h-9 w-auto min-w-[126px] text-[13px] ${className ?? ""}`} aria-label={label}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>

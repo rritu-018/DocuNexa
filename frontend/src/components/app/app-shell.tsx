@@ -20,7 +20,6 @@ import {
   Plus,
   Settings,
   ShieldCheck,
-  Sparkles,
   Users,
   X,
 } from "lucide-react";
@@ -109,7 +108,7 @@ export function AppShell({
   return (
     <SessionProvider session={session}>
       <div className="min-h-screen bg-paper">
-        <aside className="fixed inset-y-0 left-0 z-40 hidden w-[244px] flex-col border-r border-white/10 bg-forest text-[#d9d3c4] lg:flex">
+        <aside className="fixed inset-y-0 left-0 z-40 hidden w-[244px] flex-col border-r border-white/10 bg-rail text-white/75 lg:flex">
           <SidebarContent counts={counts} />
         </aside>
 
@@ -117,11 +116,11 @@ export function AppShell({
           <div className="fixed inset-0 z-50 lg:hidden">
             <button
               type="button"
-              className="absolute inset-0 bg-[#000000]/50 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
             />
-            <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col bg-forest text-[#d9d3c4] shadow-lift">
+            <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col bg-rail text-white/75 shadow-lift">
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
@@ -169,7 +168,7 @@ function SidebarContent({
       </div>
 
       <nav className="scrollbar-thin mt-5 flex-1 overflow-y-auto px-3 pb-4" aria-label="Workspace">
-        <p className="px-2 pb-2 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-muted">
+        <p className="px-2 pb-2 text-[12px] font-semibold text-white/55">
           Workspace
         </p>
         <ul className="space-y-0.5">
@@ -183,16 +182,16 @@ function SidebarContent({
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "group side-link flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px]",
+                    "group side-link flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px]",
                     active
-                      ? "font-semibold text-[#f5f0e3]"
-                      : "font-medium text-[#93a096] hover:bg-white/[0.055] hover:text-[#eee8d9]",
+                      ? "font-semibold text-white"
+                      : "font-medium text-white/70 hover:bg-white/[0.08] hover:text-white",
                   )}
                 >
-                  <item.icon className={cn("size-4", active ? "text-gold" : "text-[#7f8d83]")} />
+                  <item.icon className={cn("size-4", active ? "text-marker" : "text-white/55")} />
                   <span className="flex-1">{item.label}</span>
                   {count > 0 ? (
-                    <span className="rounded-full bg-gold/20 px-1.5 py-0.5 text-[9px] font-semibold text-gold">
+                    <span className="min-w-5 rounded-full bg-white/20 px-1.5 py-0.5 text-center text-[12px] font-semibold text-white">
                       {count}
                     </span>
                   ) : null}
@@ -202,7 +201,7 @@ function SidebarContent({
           })}
         </ul>
 
-        <p className="mt-6 px-2 pb-2 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-muted">
+        <p className="mt-6 px-2 pb-2 text-[12px] font-semibold text-white/55">
           Manage
         </p>
         <ul className="space-y-0.5">
@@ -215,13 +214,13 @@ function SidebarContent({
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "side-link flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px]",
+                    "side-link flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px]",
                     active
-                      ? "font-semibold text-[#f5f0e3]"
-                      : "font-medium text-[#93a096] hover:bg-white/[0.055] hover:text-[#eee8d9]",
+                      ? "font-semibold text-white"
+                      : "font-medium text-white/70 hover:bg-white/[0.08] hover:text-white",
                   )}
                 >
-                  <item.icon className={cn("size-4", active ? "text-gold" : "text-[#7f8d83]")} />
+                  <item.icon className={cn("size-4", active ? "text-marker" : "text-white/55")} />
                   {item.label}
                 </Link>
               </li>
@@ -233,18 +232,18 @@ function SidebarContent({
       <div className="border-t border-white/10 p-3">
         <div className="rounded-lg bg-white/[0.035] p-3">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-3.5 text-gold" />
-            <p className="text-[10.5px] font-medium text-[#f5f0e3]">Review-first by design</p>
+            <ShieldCheck className="size-3.5 text-white/75" />
+            <p className="text-[12.5px] font-medium text-white">You have the last word</p>
           </div>
-          <p className="mt-1.5 text-[9.5px] leading-relaxed text-[#8b9a8d]">
-            Critical mismatches cannot be approved without a written override.
+          <p className="mt-1.5 text-[12px] leading-relaxed text-white/65">
+            If the numbers don&apos;t add up, a document can&apos;t be approved without a written reason.
           </p>
           <Link
             href="/privacy#security"
             onClick={onNavigate}
-            className="mt-2.5 inline-flex items-center gap-1 text-[9.5px] text-gold hover:text-gold"
+            className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] text-white/85 underline underline-offset-2 hover:text-white"
           >
-            Security model <ArrowUpRight className="size-2.5" />
+            How your files are protected <ArrowUpRight className="size-2.5" />
           </Link>
         </div>
       </div>
@@ -307,15 +306,15 @@ function WorkspaceSwitcher() {
             className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-white/10 bg-white/[0.045] px-2.5 py-2 text-left transition-colors hover:bg-white/[0.075]"
             disabled={switching}
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-gold/15 text-[10px] font-semibold text-gold">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-white/15 text-[12px] font-semibold text-white">
               {initials(active?.workspace_name ?? "Workspace")}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[11.5px] font-medium text-[#f5f0e3]">
+              <span className="block truncate text-[13px] font-medium text-white">
                 {active?.workspace_name ?? "No workspace"}
               </span>
-              <span className="block text-[9px] uppercase tracking-[0.1em] text-[#93a096]">
-                {active?.role ?? "member"} {active?.is_demo ? "· demo" : ""}
+              <span className="block text-[12px] capitalize text-white/70">
+                {active?.role ?? "member"}{active?.is_demo ? ", demo" : ""}
               </span>
             </span>
             <ChevronsUpDown className="size-3 shrink-0 text-muted" />
@@ -334,7 +333,7 @@ function WorkspaceSwitcher() {
                 <span className="truncate">{membership.workspace_name}</span>
               </span>
               {membership.workspace_id === active?.workspace_id ? (
-                <Check className="size-3.5 text-pine" />
+                <Check className="size-3.5 text-accent" />
               ) : null}
             </DropdownMenuItem>
           ))}
@@ -360,7 +359,7 @@ function WorkspaceSwitcher() {
                 id="workspace-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Harbor & Pine Studio"
+                placeholder="Harbour Row Studio"
                 maxLength={120}
                 autoFocus
               />
@@ -429,9 +428,9 @@ function Topbar({
           >
             <Menu className="size-4.5" />
           </button>
-          <div className="hidden items-center gap-2 text-[11.5px] text-muted sm:flex">
+          <div className="hidden items-center gap-2 text-[13px] text-muted sm:flex">
             <span className="font-medium text-ink-soft">{active?.workspace_name ?? "Workspace"}</span>
-            {active?.is_demo ? <Badge variant="accent" className="ml-1 py-0 text-[9.5px]">Demo data</Badge> : null}
+            {active?.is_demo ? <Badge variant="accent" className="ml-1 py-0 text-[12px]">Demo data</Badge> : null}
           </div>
           <span className="sm:hidden">
             <LogoMark className="size-7" />
@@ -441,7 +440,7 @@ function Topbar({
         <div className="flex items-center gap-1.5 sm:gap-2">
           <Link
             href="/privacy#security"
-            className="focus-ring hidden items-center gap-1.5 rounded-md px-2 py-1.5 text-[11.5px] text-muted transition-colors hover:bg-paper-deep hover:text-ink sm:flex"
+            className="focus-ring hidden items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] text-muted transition-colors hover:bg-paper-deep hover:text-ink sm:flex"
           >
             <CircleHelp className="size-3.5" /> Help
           </Link>
@@ -454,7 +453,7 @@ function Topbar({
                 aria-label="Account menu"
               >
                 <Avatar name={session.user.display_name} size="sm" />
-                <span className="hidden max-w-[120px] truncate text-[12px] font-medium text-ink-soft sm:block">
+                <span className="hidden max-w-[120px] truncate text-[13.5px] font-medium text-ink-soft sm:block">
                   {session.user.display_name}
                 </span>
                 <ChevronsUpDown className="hidden size-3 text-muted sm:block" />
@@ -462,8 +461,8 @@ function Topbar({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
               <div className="px-2.5 py-2">
-                <p className="truncate text-[12.5px] font-medium text-ink">{session.user.display_name}</p>
-                <p className="truncate text-[10.5px] text-muted">{session.user.email}</p>
+                <p className="truncate text-[14px] font-medium text-ink">{session.user.display_name}</p>
+                <p className="truncate text-[12.5px] text-muted">{session.user.email}</p>
               </div>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
@@ -504,14 +503,14 @@ function DemoBanner() {
     <div className="mb-5 flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-2.5">
         <Activity className="mt-0.5 size-3.5 shrink-0 text-warning" />
-        <p className="text-[11.5px] leading-relaxed text-warning">
+        <p className="text-[13px] leading-relaxed text-warning">
           <span className="font-semibold">Demo workspace.</span> Every document, vendor and amount
           here is fictional and generated for this visit.
         </p>
       </div>
       <Link
         href="/signup"
-        className="shrink-0 text-[11px] font-medium text-warning underline decoration-warning/60 underline-offset-2 transition-opacity hover:opacity-75"
+        className="shrink-0 text-[13px] font-medium text-warning underline decoration-warning/60 underline-offset-2 transition-opacity hover:opacity-75"
       >
         Create your own workspace
       </Link>

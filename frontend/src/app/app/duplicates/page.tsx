@@ -1,4 +1,4 @@
-import { CopyCheck, FileStack } from "lucide-react";
+import { FileStack } from "lucide-react";
 import Link from "next/link";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
@@ -23,13 +23,8 @@ export default async function DuplicatesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={
-          <>
-            <CopyCheck className="size-3" /> Duplicate desk
-          </>
-        }
         title="Duplicates"
-        description="Pairs the server thinks may describe the same payable. Compare the two records and record a decision — nothing is deleted or merged automatically."
+        description="Files that look like the same document. Compare each pair and decide; nothing is deleted or merged for you."
         actions={
           <Button asChild variant="secondary">
             <Link href="/app/documents">

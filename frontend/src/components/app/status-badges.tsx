@@ -56,7 +56,7 @@ export function FileTypeIcon({ filename, className }: { filename: string; classN
   return (
     <span
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-md border text-[9px] font-semibold uppercase tracking-wide",
+        "flex size-8 shrink-0 items-center justify-center rounded-md border text-[11.5px] font-semibold uppercase tracking-wide",
         isImage ? "border-info/20 bg-info-soft text-info" : "border-danger/15 bg-danger-soft/60 text-danger",
         className,
       )}

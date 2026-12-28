@@ -11,11 +11,11 @@ import { DEMO_ENABLED } from "@/lib/demo";
 export function DemoButton({
   size = "lg",
   variant = "secondary",
-  label = "Explore the demo workspace",
+  label = "Open a demo workspace",
   className,
 }: {
   size?: "sm" | "md" | "lg";
-  variant?: "primary" | "secondary" | "ghost" | "outline";
+  variant?: "secondary" | "on-field";
   label?: string;
   className?: string;
 }) {
