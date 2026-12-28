@@ -6,9 +6,11 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 pub mod audit;
+pub mod consent;
 pub mod documents;
 pub mod jobs;
 pub mod seed;
+pub mod training;
 pub mod worker;
 
 #[derive(Debug, Clone, FromRow)]

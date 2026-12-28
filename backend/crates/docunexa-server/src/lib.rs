@@ -101,10 +101,13 @@ async fn readiness(State(state): State<Arc<AppState>>) -> Response {
         .fetch_one(&state.pool)
         .await
         .is_ok();
-    let storage_ok = tokio::fs::metadata(state.config.storage_root.join("objects"))
-        .await
-        .map(|m| m.is_dir())
-        .unwrap_or(false);
+    let storage_ok = match state.storage.check().await {
+        Ok(()) => true,
+        Err(err) => {
+            tracing::warn!(error = ?err, "storage readiness check failed");
+            false
+        }
+    };
     let ready = db_ok && storage_ok;
     let body = Json(json!({
         "status": if ready { "ready" } else { "degraded" },
