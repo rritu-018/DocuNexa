@@ -90,6 +90,7 @@ impl TestApp {
             demo_enabled: false,
             dev_expose_reset_token: false,
             metrics_token: None,
+            proxy_secret: None,
             log_json: false,
         };
         adjust(&mut config);

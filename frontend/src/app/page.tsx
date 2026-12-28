@@ -4,6 +4,7 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DemoButton } from "@/components/marketing/demo-button";
+import { DEMO_ENABLED } from "@/lib/demo";
 import { ProductPreview } from "@/components/marketing/product-preview";
 
 const highlights = [
@@ -51,10 +52,12 @@ export default function HomePage() {
                   <ShieldCheck className="size-3.5 text-pine" />
                   No AI key required
                 </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Fingerprint className="size-3.5 text-pine" />
-                  Demo data is fictional
-                </span>
+                {DEMO_ENABLED ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Fingerprint className="size-3.5 text-pine" />
+                    Demo data is fictional
+                  </span>
+                ) : null}
                 <span className="inline-flex items-center gap-1.5">
                   <Workflow className="size-3.5 text-pine" />
                   Real worker, not a mockup

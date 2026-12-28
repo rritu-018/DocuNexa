@@ -19,6 +19,7 @@ import {
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
 import type { MeResponse } from "@/lib/api/types";
+import { DEMO_ENABLED } from "@/lib/demo";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/primitives";
@@ -191,54 +192,58 @@ export function LoginForm() {
         </Button>
       </form>
 
-      <div className="my-6 flex items-center gap-3">
-        <span className="h-px flex-1 bg-line" />
-        <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.14em] text-muted">
-          or explore first
-        </span>
-        <span className="h-px flex-1 bg-line" />
-      </div>
-
-      <Button
-        type="button"
-        variant="secondary"
-        className="w-full"
-        size="lg"
-        onClick={startDemo}
-        loading={demoLoading}
-      >
-        <span className="flex items-center justify-center gap-2">
-          {demoLoading ? null : <Sparkles className="size-4 text-amber" />}
-          Start a fresh demo workspace
-        </span>
-      </Button>
-
-      <div className="mt-4 rounded-xl border border-line bg-surface/80 px-4 py-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="mb-1 flex items-center gap-1.5">
-              <span className="inline-flex size-4 items-center justify-center rounded-full bg-pine/10 text-pine">
-                <ShieldCheck className="size-2.5" />
-              </span>
-              <p className="text-[11.5px] font-medium text-ink-soft">Seeded demo account</p>
-            </div>
-            <p className="font-mono text-[10.5px] leading-relaxed text-muted">
-              demo@docunexa.local
-              <br />
-              DocuNexa-demo-2026
-            </p>
+      {DEMO_ENABLED ? (
+        <>
+          <div className="my-6 flex items-center gap-3">
+            <span className="h-px flex-1 bg-line" />
+            <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.14em] text-muted">
+              or explore first
+            </span>
+            <span className="h-px flex-1 bg-line" />
           </div>
+
           <Button
             type="button"
-            size="sm"
-            variant="ghost"
-            onClick={fillDemo}
-            className="shrink-0 active:scale-95"
+            variant="secondary"
+            className="w-full"
+            size="lg"
+            onClick={startDemo}
+            loading={demoLoading}
           >
-            Use
+            <span className="flex items-center justify-center gap-2">
+              {demoLoading ? null : <Sparkles className="size-4 text-amber" />}
+              Start a fresh demo workspace
+            </span>
           </Button>
-        </div>
-      </div>
+
+          <div className="mt-4 rounded-xl border border-line bg-surface/80 px-4 py-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="mb-1 flex items-center gap-1.5">
+                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-pine/10 text-pine">
+                    <ShieldCheck className="size-2.5" />
+                  </span>
+                  <p className="text-[11.5px] font-medium text-ink-soft">Seeded demo account</p>
+                </div>
+                <p className="font-mono text-[10.5px] leading-relaxed text-muted">
+                  demo@docunexa.local
+                  <br />
+                  DocuNexa-demo-2026
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={fillDemo}
+                className="shrink-0 active:scale-95"
+              >
+                Use
+              </Button>
+            </div>
+          </div>
+        </>
+      ) : null}
 
       <div className="mt-6 grid grid-cols-3 gap-3">
         {[

@@ -118,7 +118,7 @@ Create the fictional demo account inside the compose database:
 docker compose --profile tools run --rm seed
 ```
 
-Then sign in with `demo@docunexa.local` / `DocuNexa-demo-2026`, or use **Explore the demo workspace** on the home page to create a fresh per-visitor demo.
+Then sign in with `demo@docunexa.local` / `DocuNexa-demo-2026`, or use **Explore the demo workspace** on the home page to create a fresh per-visitor demo. Production builds hide the demo buttons unless built with `NEXT_PUBLIC_DOCUNEXA_DEMO=1`.
 
 The compose file is a **local development/reference** setup: `DOCUNEXA_ENV=development`, HTTP cookies and the development demo password. For a real deployment, set `DOCUNEXA_ENV=production`, serve HTTPS, enable secure cookies, use a strong secret, and do not seed the demo account.
 
