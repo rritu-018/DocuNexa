@@ -2,13 +2,11 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export function PageHeader({
-  eyebrow,
   title,
   description,
   actions,
   className,
 }: {
-  eyebrow?: React.ReactNode;
   title: React.ReactNode;
   description?: React.ReactNode;
   actions?: React.ReactNode;
@@ -17,16 +15,11 @@ export function PageHeader({
   return (
     <div className={cn("flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
-        {eyebrow ? (
-          <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold tracking-[0.08em] text-muted">
-            {eyebrow}
-          </div>
-        ) : null}
         <h1 className="font-display text-[clamp(1.8rem,3vw,2.35rem)] font-semibold leading-[1.08] tracking-[-0.035em] text-ink">
           {title}
         </h1>
         {description ? (
-          <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-muted">{description}</p>
+          <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-muted">{description}</p>
         ) : null}
       </div>
       {actions ? <div className="flex w-full flex-wrap items-center gap-2 [&>*]:grow sm:w-auto sm:[&>*]:grow-0">{actions}</div> : null}
@@ -46,8 +39,8 @@ export function SectionHeading({
   return (
     <div className="flex items-start justify-between gap-4">
       <div>
-        <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
-        {description ? <p className="mt-1 text-[12px] leading-relaxed text-muted">{description}</p> : null}
+        <h2 className="text-[14.5px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
+        {description ? <p className="mt-1 text-[13.5px] leading-relaxed text-muted">{description}</p> : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}
     </div>
@@ -70,7 +63,7 @@ export function Stat({
   const tones = {
     default: {
       value: "text-ink",
-      icon: "border-line bg-paper text-pine",
+      icon: "border-line bg-paper text-accent",
     },
     good: {
       value: "text-success",
@@ -89,7 +82,7 @@ export function Stat({
   return (
     <div className="relative overflow-hidden rounded-lg border border-line bg-surface p-4">
       <div className="relative flex items-start justify-between gap-3">
-        <p className="pt-1 text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</p>
+        <p className="pt-1 text-[12.5px] font-semibold text-muted">{label}</p>
         {icon ? (
           <span
             className={cn(
@@ -104,7 +97,7 @@ export function Stat({
       <p className={cn("relative mt-3 font-display text-[1.9rem] font-semibold leading-none tracking-[-0.03em] numeric", t.value)}>
         {value}
       </p>
-      {hint ? <p className="relative mt-2 text-[11px] leading-snug text-muted">{hint}</p> : null}
+      {hint ? <p className="relative mt-2 text-[13px] leading-snug text-muted">{hint}</p> : null}
     </div>
   );
 }

@@ -9,17 +9,19 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-forest text-white hover:bg-forest-soft active:bg-pine",
+        primary: "bg-brand text-white hover:bg-brand-hover active:bg-brand-hover",
         secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-muted active:bg-paper-deep",
         subtle: "bg-paper-deep text-ink hover:bg-line",
         ghost: "text-ink-soft hover:bg-paper-deep hover:text-ink",
         outline: "border border-line-strong bg-transparent text-ink hover:bg-surface-muted",
-        danger: "bg-danger text-white hover:bg-[#a11b28] active:bg-[#8c1622]",
+        danger: "bg-[#bf1f3a] text-white hover:opacity-90",
         "danger-soft": "bg-danger-soft text-danger hover:bg-danger/15",
-        link: "text-pine underline-offset-4 hover:underline",
+        light: "bg-white text-[#1a31b0] hover:bg-[#dbe2ff]",
+        "on-field": "text-white hover:bg-white/15",
+        link: "text-accent underline-offset-4 hover:underline",
       },
       size: {
-        sm: "h-9 px-3 text-[13px] sm:h-8 [&_svg]:size-3.5",
+        sm: "h-9 px-3 text-[14px] sm:h-8 [&_svg]:size-3.5",
         md: "h-10 px-4 [&_svg]:size-4",
         lg: "h-11 px-5 text-[15px] [&_svg]:size-4",
         icon: "size-9 rounded-[10px] [&_svg]:size-4",

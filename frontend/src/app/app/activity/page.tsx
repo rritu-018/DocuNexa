@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -29,7 +30,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { ActivityResponse, AuditEvent } from "@/lib/api/types";
-import { formatDateTime, humanizeAction, relativeTime } from "@/lib/utils";
+import { humanizeAction } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -67,11 +68,6 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={
-          <>
-            <History className="size-3" /> Append-only history
-          </>
-        }
         title="Activity"
         description="Every sign-in, upload, correction, approval, export and membership change is recorded. Events cannot be edited or deleted."
       />
@@ -131,11 +127,11 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
                 {groups.map((group) => (
                   <div key={group.day} className="px-5 pt-5 first:pt-4">
                     <div className="sticky top-16 z-10 -mx-5 mb-3 flex items-center gap-2 bg-surface px-5 py-1.5">
-                      <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
+                      <span className="text-[12px] font-semibold text-muted">
                         {group.label}
                       </span>
                       <span className="h-px flex-1 bg-line" />
-                      <span className="text-[10px] text-muted">{group.events.length} event{group.events.length === 1 ? "" : "s"}</span>
+                      <span className="text-[12px] text-muted">{group.events.length} event{group.events.length === 1 ? "" : "s"}</span>
                     </div>
                     <ol className="relative space-y-0">
                       {group.events.map((event, index) => (
@@ -154,7 +150,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
 
           {events.length > 0 ? (
             <div className="flex items-center justify-between">
-              <p className="text-[10.5px] text-muted">
+              <p className="text-[12.5px] text-muted">
                 Showing events {offset + 1}–{offset + events.length}
               </p>
               <nav className="flex items-center gap-2" aria-label="Activity pagination">
@@ -207,30 +203,30 @@ function ActivityRow({ event, isLast }: { event: AuditEvent; isLast: boolean }) 
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[12.5px] font-medium text-ink-soft">{humanizeAction(event.action)}</p>
-          <span className="text-[10px] text-muted" title={formatDateTime(event.created_at)}>
-            {relativeTime(event.created_at)}
+          <p className="text-[14px] font-medium text-ink-soft">{humanizeAction(event.action)}</p>
+          <span className="text-[12px] text-muted">
+            <LocalTime value={event.created_at} />
           </span>
         </div>
-        <p className="mt-0.5 text-[10.5px] text-muted">
-          {event.actor_name ?? "System"} · <span className="font-mono text-[10px]">{event.action}</span>
+        <p className="mt-0.5 text-[12.5px] text-muted">
+          {event.actor_name ?? "System"} · <span className="font-mono text-[12px]">{event.action}</span>
           <span className="text-line-strong"> · </span>
           <span className="capitalize">{event.entity_type}</span>
         </p>
         {detail ? (
-          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-ink-soft">
+          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-soft">
             {detail}
           </p>
         ) : null}
         {reason ? (
-          <p className="mt-1.5 rounded border border-line bg-paper-deep/40 px-2 py-1.5 text-[10.5px] italic leading-relaxed text-ink-soft">
+          <p className="mt-1.5 rounded border border-line bg-paper-deep/40 px-2 py-1.5 text-[12.5px] italic leading-relaxed text-ink-soft">
             “{reason}”
           </p>
         ) : null}
         {href ? (
           <Link
             href={href}
-            className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-pine hover:underline"
+            className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
           >
             Open record <ArrowRight className="size-2.5" />
           </Link>
@@ -246,7 +242,7 @@ function detailLine(event: AuditEvent) {
 
   if (typeof metadata.waived_count === "number" && metadata.waived_count > 0) {
     pieces.push(
-      <Badge key="waived" variant="warning" className="py-0 text-[9px]">
+      <Badge key="waived" variant="warning" className="py-0 text-[11.5px]">
         {metadata.waived_count} critical waived
       </Badge>,
     );
@@ -262,21 +258,21 @@ function detailLine(event: AuditEvent) {
   }
   if (typeof metadata.status === "string") {
     pieces.push(
-      <Badge key="status" variant="outline" className="py-0 text-[9px] capitalize">
+      <Badge key="status" variant="outline" className="py-0 text-[11.5px] capitalize">
         {metadata.status.replace(/_/g, " ")}
       </Badge>,
     );
   }
   if (typeof metadata.format === "string") {
     pieces.push(
-      <Badge key="format" variant="outline" className="py-0 text-[9px] uppercase">
+      <Badge key="format" variant="outline" className="py-0 text-[11.5px] uppercase">
         {metadata.format}
       </Badge>,
     );
   }
   if (typeof metadata.role === "string" && typeof metadata.to !== "string") {
     pieces.push(
-      <Badge key="member-role" variant="outline" className="py-0 text-[9px] capitalize">
+      <Badge key="member-role" variant="outline" className="py-0 text-[11.5px] capitalize">
         {metadata.role}
       </Badge>,
     );
@@ -290,14 +286,14 @@ function detailLine(event: AuditEvent) {
   }
   if (typeof metadata.field_key === "string") {
     pieces.push(
-      <span key="field" className="font-mono text-[10px] text-muted">
+      <span key="field" className="font-mono text-[12px] text-muted">
         {metadata.field_key}
       </span>,
     );
   }
   if (typeof metadata.override === "boolean" && metadata.override === true) {
     pieces.push(
-      <Badge key="override" variant="danger" className="py-0 text-[9px]">
+      <Badge key="override" variant="danger" className="py-0 text-[11.5px]">
         override
       </Badge>,
     );

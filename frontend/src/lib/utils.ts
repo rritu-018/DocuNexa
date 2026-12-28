@@ -122,11 +122,11 @@ export const currencyOptions = ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "INR",
 
 export function initialsColor(seed: string) {
   const palette = [
-    "bg-[#1f2a3a] text-[#2f6148]",
-    "bg-[#2a243a] text-[#c99a4b]",
-    "bg-[#1f2a2a] text-[#3f647c]",
-    "bg-[#f8e3df] text-[#ae463a]",
-    "bg-[#2a2a1f] text-[#b96a2f]",
+    "bg-[#dbe2ff] text-[#1a31b0]",
+    "bg-[#dcf4e7] text-[#0c7448]",
+    "bg-[#ffefd2] text-[#865000]",
+    "bg-[#dcf0f8] text-[#0b6588]",
+    "bg-[#fde9ec] text-[#bf1f3a]",
   ];
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) % 997;

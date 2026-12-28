@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, UploadCloud } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { serverApi } from "@/lib/api/server";
@@ -21,13 +21,8 @@ export default async function UploadPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={
-          <>
-            <UploadCloud className="size-3" /> Intake
-          </>
-        }
         title="Upload documents"
-        description="Add any document, say what you want out of it, and review the answers next to the source. Files are verified and stored privately."
+        description="Add your files and say what you want to know. You check the answers next to the file."
         actions={
           <Button asChild variant="ghost">
             <Link href="/app/documents">

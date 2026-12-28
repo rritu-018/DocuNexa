@@ -11,9 +11,9 @@ export function Avatar({
   className?: string;
 }) {
   const sizes = {
-    xs: "size-6 text-[9px]",
-    sm: "size-7 text-[10px]",
-    md: "size-9 text-[11px]",
+    xs: "size-6 text-[11.5px]",
+    sm: "size-7 text-[12px]",
+    md: "size-9 text-[13px]",
     lg: "size-11 text-sm",
   };
   return (
@@ -33,7 +33,7 @@ export function Avatar({
 
 export function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-line-strong bg-surface px-1 font-mono text-[10px] font-medium text-muted shadow-[0_1px_0_rgba(27,42,36,0.08)]">
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-line-strong bg-surface px-1 font-mono text-[12px] font-medium text-muted ">
       {children}
     </kbd>
   );
@@ -64,13 +64,13 @@ export function EmptyState({
       )}
     >
       {icon ? (
-        <div className="mb-4 flex size-12 items-center justify-center rounded-full border border-line bg-surface text-pine shadow-sm [&_svg]:size-5">
+        <div className="mb-4 flex size-12 items-center justify-center rounded-full border border-line bg-surface text-accent shadow-sm [&_svg]:size-5">
           {icon}
         </div>
       ) : null}
       <h3 className="font-display text-lg font-semibold text-ink">{title}</h3>
       {description ? (
-        <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-muted">{description}</p>
+        <p className="mt-1.5 max-w-sm text-[14px] leading-relaxed text-muted">{description}</p>
       ) : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
@@ -101,7 +101,7 @@ export function Alert({
   };
   return (
     <div
-      className={cn("flex items-start gap-3 rounded-lg border px-4 py-3 text-[13px]", tones[tone], className)}
+      className={cn("flex items-start gap-3 rounded-lg border px-4 py-3 text-[14px]", tones[tone], className)}
       role={tone === "danger" ? "alert" : "status"}
     >
       {icon ? <div className="mt-0.5 shrink-0 [&_svg]:size-4">{icon}</div> : null}

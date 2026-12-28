@@ -1,5 +1,6 @@
 "use client";
 
+import { LocalTime } from "@/components/local-time";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Info, Mail, ShieldCheck, Trash2, UserCog } from "lucide-react";
@@ -25,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Alert } from "@/components/ui/primitives";
-import { formatDate, relativeTime } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 
 const assignableRoles: { value: WorkspaceRole; label: string }[] = [
   { value: "admin", label: "Admin" },
@@ -106,14 +107,11 @@ export function MembersManager({
         <Badge variant="info">{counts.admin ?? 0} admin{counts.admin === 1 ? "" : "s"}</Badge>
         <Badge variant="neutral">{counts.member ?? 0} member{counts.member === 1 ? "" : "s"}</Badge>
         <Badge variant="outline">{counts.reviewer ?? 0} reviewer{counts.reviewer === 1 ? "" : "s"}</Badge>
-        <span className="text-[11px] text-muted">Viewing as {viewerRole}</span>
+        <span className="text-[13px] text-muted">Viewing as {viewerRole}</span>
       </div>
 
-      <Alert tone="neutral" icon={<Mail />} title="Email invitations are not implemented in this build">
-        DocuNexa currently manages existing members only: people who already have an account and a
-        membership row. There is no invitation email, pending-invite state or self-service join link.
-        Adding a member requires an operator or a future invitations feature — the interface does not
-        pretend otherwise.
+      <Alert tone="neutral" icon={<Mail />} title="You can’t invite people by email yet">
+        To add someone, ask whoever runs this site. You can change roles and remove members here.
       </Alert>
 
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -127,18 +125,18 @@ export function MembersManager({
                 <div className="flex items-center gap-3">
                   <Avatar name={member.display_name} size="md" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-ink">
+                    <p className="truncate text-[14px] font-medium text-ink">
                       {member.display_name}
-                      {isSelf ? <span className="ml-1.5 rounded bg-paper-deep px-1 py-0.5 text-[9px] text-muted">you</span> : null}
+                      {isSelf ? <span className="ml-1.5 rounded bg-paper-deep px-1 py-0.5 text-[11.5px] text-muted">you</span> : null}
                     </p>
-                    <p className="truncate text-[11px] text-muted">{member.email}</p>
+                    <p className="truncate text-[13px] text-muted">{member.email}</p>
                   </div>
                 </div>
-                <p className="mt-2 text-[10.5px] leading-relaxed text-muted">{roleNotes[member.role]}</p>
+                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{roleNotes[member.role]}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   {member.role === "owner" || blocked ? (
-                    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium capitalize text-ink-soft">
-                      {member.role === "owner" ? <ShieldCheck className="size-3.5 text-amber" /> : null}
+                    <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium capitalize text-ink-soft">
+                      {member.role === "owner" ? <ShieldCheck className="size-3.5 text-warning" /> : null}
                       {member.role}
                     </span>
                   ) : (
@@ -147,7 +145,7 @@ export function MembersManager({
                       onValueChange={(value) => changeRole(member, value as WorkspaceRole)}
                       disabled={busy}
                     >
-                      <SelectTrigger className="h-10 w-[150px] text-[13px]" aria-label={`Role for ${member.display_name}`}>
+                      <SelectTrigger className="h-10 w-[150px] text-[14px]" aria-label={`Role for ${member.display_name}`}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -159,12 +157,12 @@ export function MembersManager({
                       </SelectContent>
                     </Select>
                   )}
-                  <span className="text-[10.5px] text-muted">
+                  <span className="text-[12.5px] text-muted">
                     {member.documents_uploaded} upload{member.documents_uploaded === 1 ? "" : "s"} · joined{" "}
                     {formatDate(member.joined_at)}
                   </span>
                 </div>
-                {blocked ? <p className="mt-2 text-[10px] leading-relaxed text-muted">{blocked}</p> : null}
+                {blocked ? <p className="mt-2 text-[12px] leading-relaxed text-muted">{blocked}</p> : null}
                 {!blocked ? (
                   <Button
                     variant="ghost"
@@ -183,7 +181,7 @@ export function MembersManager({
         <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[820px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-line bg-paper-deep/35 text-[9.5px] uppercase tracking-[0.12em] text-muted">
+              <tr className="border-b border-line bg-paper-deep/35 text-[12px] text-muted">
                 <th className="px-4 py-2.5 font-semibold">Member</th>
                 <th className="px-3 py-2.5 font-semibold">Role</th>
                 <th className="px-3 py-2.5 font-semibold">Can do</th>
@@ -203,21 +201,21 @@ export function MembersManager({
                       <div className="flex items-center gap-3">
                         <Avatar name={member.display_name} size="md" />
                         <div className="min-w-0">
-                          <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-ink">
+                          <p className="flex items-center gap-1.5 text-[14px] font-medium text-ink">
                             {member.display_name}
                             {isSelf ? (
-                              <span className="rounded bg-paper-deep px-1 py-0.5 text-[9px] text-muted">you</span>
+                              <span className="rounded bg-paper-deep px-1 py-0.5 text-[11.5px] text-muted">you</span>
                             ) : null}
                           </p>
-                          <p className="truncate text-[10.5px] text-muted">{member.email}</p>
+                          <p className="truncate text-[12.5px] text-muted">{member.email}</p>
                         </div>
                       </div>
                     </td>
                     <td className="px-3 py-3">
                       {member.role === "owner" || blocked ? (
                         <span className="inline-flex items-center gap-1.5">
-                          {member.role === "owner" ? <ShieldCheck className="size-3.5 text-amber" /> : null}
-                          <span className="text-[11.5px] font-medium capitalize text-ink-soft">
+                          {member.role === "owner" ? <ShieldCheck className="size-3.5 text-warning" /> : null}
+                          <span className="text-[13px] font-medium capitalize text-ink-soft">
                             {member.role}
                           </span>
                         </span>
@@ -227,7 +225,7 @@ export function MembersManager({
                           onValueChange={(value) => changeRole(member, value as WorkspaceRole)}
                           disabled={busy}
                         >
-                          <SelectTrigger className="h-8 w-[130px] text-[11.5px]" aria-label={`Role for ${member.display_name}`}>
+                          <SelectTrigger className="h-8 w-[130px] text-[13px]" aria-label={`Role for ${member.display_name}`}>
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -240,18 +238,18 @@ export function MembersManager({
                         </Select>
                       )}
                       {member.role === "owner" || blocked ? (
-                        <p className="mt-1 max-w-[180px] text-[9.5px] leading-relaxed text-muted">{blocked}</p>
+                        <p className="mt-1 max-w-[180px] text-[12px] leading-relaxed text-muted">{blocked}</p>
                       ) : null}
                     </td>
                     <td className="px-3 py-3 max-w-[220px]">
-                      <p className="text-[10.5px] leading-relaxed text-muted">{roleNotes[member.role]}</p>
+                      <p className="text-[12.5px] leading-relaxed text-muted">{roleNotes[member.role]}</p>
                     </td>
-                    <td className="px-3 py-3 text-right text-[11.5px] numeric text-ink-soft">
+                    <td className="px-3 py-3 text-right text-[13px] numeric text-ink-soft">
                       {member.documents_uploaded}
                     </td>
                     <td className="px-3 py-3">
-                      <p className="text-[11px] text-ink-soft">{formatDate(member.joined_at)}</p>
-                      <p className="text-[9.5px] text-muted">{relativeTime(member.joined_at)}</p>
+                      <p className="text-[13px] text-ink-soft">{formatDate(member.joined_at)}</p>
+                      <p className="text-[12px] text-muted"><LocalTime value={member.joined_at} /></p>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button
@@ -276,11 +274,9 @@ export function MembersManager({
       <div className="flex items-start gap-3 rounded-xl border border-line bg-surface-muted/60 p-4">
         <UserCog className="mt-0.5 size-4 shrink-0 text-muted" />
         <div>
-          <p className="text-[12px] font-medium text-ink">Role boundaries are enforced server-side</p>
-          <p className="mt-1 text-[10.5px] leading-relaxed text-muted">
-            Ownership transfer, self-role changes and removing the owner are rejected by the API. An
-            admin cannot change or remove another admin. Each change writes an audit event with the
-            before and after role.
+          <p className="text-[13.5px] font-medium text-ink">Who can change roles</p>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+            Nobody can change their own role or remove the owner, and an admin can’t change another admin. Every change is logged.
           </p>
         </div>
       </div>

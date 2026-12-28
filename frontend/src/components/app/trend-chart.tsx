@@ -23,12 +23,12 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
         <AreaChart data={data} margin={{ top: 8, right: 8, left: -22, bottom: 0 }}>
           <defs>
             <linearGradient id="uploadedFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--pine)" stopOpacity={0.26} />
-              <stop offset="100%" stopColor="var(--pine)" stopOpacity={0.01} />
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.26} />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.01} />
             </linearGradient>
             <linearGradient id="approvedFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--gold)" stopOpacity={0.2} />
-              <stop offset="100%" stopColor="var(--gold)" stopOpacity={0.01} />
+              <stop offset="0%" stopColor="var(--success)" stopOpacity={0.2} />
+              <stop offset="100%" stopColor="var(--success)" stopOpacity={0.01} />
             </linearGradient>
           </defs>
           <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 5" />
@@ -53,14 +53,14 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
               if (!active || !payload?.length) return null;
               return (
                 <div className="rounded-lg border border-line bg-surface px-3 py-2 shadow-lift">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-muted">
+                  <p className="text-[12px] font-medium text-muted">
                     {formatDay(String(label))}
                   </p>
                   {payload.map((entry) => (
-                    <p key={entry.dataKey as string} className="mt-1 flex items-center gap-2 text-[11.5px] text-ink">
+                    <p key={entry.dataKey as string} className="mt-1 flex items-center gap-2 text-[13px] text-ink">
                       <span
                         className="size-1.5 rounded-full"
-                        style={{ background: entry.dataKey === "approved" ? "var(--gold)" : "var(--pine)" }}
+                        style={{ background: entry.dataKey === "approved" ? "var(--success)" : "var(--accent)" }}
                       />
                       <span className="capitalize text-muted">{entry.dataKey as string}</span>
                       <span className="ml-auto font-medium numeric">{entry.value as number}</span>
@@ -73,7 +73,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
           <Area
             type="monotone"
             dataKey="uploaded"
-            stroke="var(--pine)"
+            stroke="var(--accent)"
             strokeWidth={2}
             fill="url(#uploadedFill)"
             dot={false}
@@ -82,7 +82,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
           <Area
             type="monotone"
             dataKey="approved"
-            stroke="var(--gold)"
+            stroke="var(--success)"
             strokeWidth={1.7}
             fill="url(#approvedFill)"
             dot={false}

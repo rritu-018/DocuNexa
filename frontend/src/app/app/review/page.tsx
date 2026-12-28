@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -19,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { ReviewQueue } from "@/lib/api/types";
-import { formatDate, formatMoney, relativeTime, shortId } from "@/lib/utils";
+import { formatDate, formatMoney, shortId } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -51,13 +52,8 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={
-          <>
-            <ShieldCheck className="size-3" /> Human review
-          </>
-        }
         title="Review queue"
-        description="Documents whose extracted values need a person. Open a case to read the evidence, correct fields, and approve or reject."
+        description="Documents with answers that need checking. Open one to compare it with the file, fix values, and approve or reject it."
         actions={
           <>
             <Button asChild variant="secondary">
@@ -81,7 +77,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
             name="search"
             defaultValue={search}
             placeholder="Filter this queue by vendor, number or filename…"
-            className="h-9 pl-9 text-[12.5px]"
+            className="h-9 pl-9 text-[14px]"
             aria-label="Search the review queue"
           />
         </div>
@@ -153,7 +149,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                   <h2 className="mt-3 max-w-2xl truncate font-display text-2xl font-semibold tracking-[-0.025em] text-ink">
                     {focus.vendor_name ?? focus.filename}
                   </h2>
-                  <p className="mt-1.5 text-[12px] text-muted">
+                  <p className="mt-1.5 text-[13.5px] text-muted">
                     {focus.document_type_label}
                     {focus.document_number ? ` · ${focus.document_number}` : ""}
                     {focus.document_date ? ` · ${formatDate(focus.document_date)}` : ""}
@@ -161,8 +157,8 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                   <p className="mt-3 text-[22px] font-medium numeric tracking-[-0.02em] text-ink">
                     {formatMoney(focus.total_amount, focus.currency)}
                   </p>
-                  <p className="mt-1 max-w-lg text-[10.5px] leading-relaxed text-muted">
-                    Received {relativeTime(focus.created_at)}
+                  <p className="mt-1 max-w-lg text-[12.5px] leading-relaxed text-muted">
+                    Received <LocalTime value={focus.created_at} />
                     {focus.uploaded_by_name ? ` from ${focus.uploaded_by_name}` : ""} · ref{" "}
                     <span className="font-mono">{shortId(focus.id)}</span>
                   </p>
@@ -174,7 +170,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                     </Link>
                   </Button>
                   {focus.duplicate_count > 0 ? (
-                    <span className="inline-flex items-center justify-center gap-1 text-[10.5px] text-amber">
+                    <span className="inline-flex items-center justify-center gap-1 text-[12.5px] text-warning">
                       <CopyCheck className="size-3" /> {focus.duplicate_count} duplicate candidate
                       {focus.duplicate_count === 1 ? "" : "s"}
                     </span>
@@ -195,12 +191,12 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                 <QueueFact
                   label="Duplicates"
                   value={focus.duplicate_count === 0 ? "None" : String(focus.duplicate_count)}
-                  hint="Resolve on the duplicates desk"
+                  hint="Decide under Duplicates"
                 />
                 <QueueFact
                   label="Processing"
                   value={focus.processing_status_label}
-                  hint={`Updated ${relativeTime(focus.created_at)}`}
+                  hint={<>Updated <LocalTime value={focus.created_at} /></>}
                 />
               </div>
             </Card>
@@ -249,12 +245,12 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                   <Link key={item.id} href={`/app/documents/${item.id}`} className="block min-w-0 px-4 py-3.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-[13px] font-medium text-ink">{item.vendor_name ?? item.filename}</p>
-                        <p className="mt-0.5 truncate text-[11px] text-muted">
+                        <p className="truncate text-[14px] font-medium text-ink">{item.vendor_name ?? item.filename}</p>
+                        <p className="mt-0.5 truncate text-[13px] text-muted">
                           {item.document_number ?? item.filename} · {item.document_type_label}
                         </p>
                       </div>
-                      <span className="shrink-0 text-right text-[12.5px] font-medium numeric text-ink">
+                      <span className="shrink-0 text-right text-[14px] font-medium numeric text-ink">
                         {formatMoney(item.total_amount, item.currency)}
                       </span>
                     </div>
@@ -262,16 +258,16 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                       <ReviewBadge status={item.review_status} label={item.review_status_label} />
                       {item.issue_count > 0 ? (
                         <span
-                          className={`inline-flex items-center gap-1 text-[10.5px] ${item.critical_count > 0 ? "text-danger" : "text-warning"}`}
+                          className={`inline-flex items-center gap-1 text-[12.5px] ${item.critical_count > 0 ? "text-danger" : "text-warning"}`}
                         >
                           {item.critical_count > 0 ? <AlertTriangle className="size-3" /> : null}
                           {item.issue_count} issue{item.issue_count === 1 ? "" : "s"}
                           {item.critical_count > 0 ? ` · ${item.critical_count} critical` : ""}
                         </span>
                       ) : (
-                        <span className="text-[10.5px] text-muted">No issues</span>
+                        <span className="text-[12.5px] text-muted">No issues</span>
                       )}
-                      <span className="text-[10.5px] text-muted">{relativeTime(item.created_at)}</span>
+                      <span className="text-[12.5px] text-muted"><LocalTime value={item.created_at} /></span>
                     </div>
                   </Link>
                 ))}
@@ -279,7 +275,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
               <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[760px] border-collapse text-left">
                   <thead>
-                    <tr className="border-y border-line bg-paper-deep/30 text-[9.5px] uppercase tracking-[0.12em] text-muted">
+                    <tr className="border-y border-line bg-paper-deep/30 text-[12px] text-muted">
                       <th className="px-4 py-2.5 font-semibold">Document</th>
                       <th className="px-3 py-2.5 font-semibold">Type</th>
                       <th className="px-3 py-2.5 text-right font-semibold">Total</th>
@@ -295,36 +291,36 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                         <td className="px-4 py-3">
                           <Link
                             href={`/app/documents/${item.id}`}
-                            className="block max-w-[260px] truncate text-[12px] font-medium text-ink group-hover:text-pine"
+                            className="block max-w-[260px] truncate text-[13.5px] font-medium text-ink group-hover:text-accent"
                           >
                             {item.vendor_name ?? item.filename}
                           </Link>
-                          <p className="mt-0.5 max-w-[260px] truncate text-[10px] text-muted">
+                          <p className="mt-0.5 max-w-[260px] truncate text-[12px] text-muted">
                             {item.document_number ?? item.filename}
                           </p>
                         </td>
-                        <td className="px-3 py-3 text-[11px] text-muted">{item.document_type_label}</td>
-                        <td className="px-3 py-3 text-right text-[11.5px] font-medium numeric text-ink-soft">
+                        <td className="px-3 py-3 text-[13px] text-muted">{item.document_type_label}</td>
+                        <td className="px-3 py-3 text-right text-[13px] font-medium numeric text-ink-soft">
                           {formatMoney(item.total_amount, item.currency)}
                         </td>
                         <td className="px-3 py-3">
                           {item.issue_count > 0 ? (
                             <span
-                              className={`inline-flex items-center gap-1 text-[10.5px] ${item.critical_count > 0 ? "text-danger" : "text-warning"}`}
+                              className={`inline-flex items-center gap-1 text-[12.5px] ${item.critical_count > 0 ? "text-danger" : "text-warning"}`}
                             >
                               {item.critical_count > 0 ? <AlertTriangle className="size-3" /> : null}
                               {item.issue_count}
                               {item.critical_count > 0 ? ` · ${item.critical_count} critical` : ""}
                             </span>
                           ) : (
-                            <span className="text-[10.5px] text-muted">None</span>
+                            <span className="text-[12.5px] text-muted">None</span>
                           )}
                         </td>
                         <td className="px-3 py-3">
                           <ReviewBadge status={item.review_status} label={item.review_status_label} />
                         </td>
-                        <td className="px-4 py-3 text-right text-[10.5px] text-muted">
-                          {relativeTime(item.created_at)}
+                        <td className="px-4 py-3 text-right text-[12.5px] text-muted">
+                          <LocalTime value={item.created_at} />
                         </td>
                         <td className="px-3 py-3">
                           <Link
@@ -356,9 +352,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                 </Button>
               }
             >
-              A failed extraction has no fields to review. It keeps its safe error message and can be
-              retried from the document view; retrying creates a new attempt and preserves the failed
-              run in history.
+              These files couldn’t be read, so there is nothing to review. Open one to try again.
             </Alert>
           ) : null}
         </>
@@ -375,16 +369,16 @@ function QueueFact({
 }: {
   label: string;
   value: string;
-  hint: string;
+  hint: React.ReactNode;
   danger?: boolean;
 }) {
   return (
     <div className="bg-surface px-5 py-3.5">
-      <p className="text-[9.5px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</p>
-      <p className={`mt-1.5 text-[13px] font-medium ${danger ? "text-danger" : "text-ink"}`}>
+      <p className="text-[12px] font-semibold text-muted">{label}</p>
+      <p className={`mt-1.5 text-[14px] font-medium ${danger ? "text-danger" : "text-ink"}`}>
         {value}
       </p>
-      <p className="mt-0.5 text-[10px] leading-relaxed text-muted">{hint}</p>
+      <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{hint}</p>
     </div>
   );
 }

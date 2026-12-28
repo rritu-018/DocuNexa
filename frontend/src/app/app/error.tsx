@@ -18,9 +18,8 @@ export default function AppError({
 
   return (
     <div className="mx-auto max-w-xl py-20 text-center">
-      <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-amber">Unexpected error</span>
-      <h1 className="mt-3 font-display text-3xl font-semibold text-ink">This view could not load.</h1>
-      <p className="mt-3 text-[13px] leading-relaxed text-muted">
+      <h1 className="font-display text-3xl font-semibold text-ink">This page could not load</h1>
+      <p className="mt-3 text-[14px] leading-relaxed text-muted">
         {error.message || "The request failed before the page could be rendered."}
       </p>
       <div className="mt-6 flex justify-center gap-2">

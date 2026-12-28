@@ -13,7 +13,7 @@ export function Switch({
   return (
     <SwitchPrimitive.Root
       className={cn(
-        "focus-ring peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors data-[state=checked]:bg-pine data-[state=unchecked]:bg-line-strong disabled:cursor-not-allowed disabled:opacity-50",
+        "focus-ring peer inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors data-[state=checked]:bg-brand data-[state=unchecked]:bg-line-strong disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}
@@ -30,7 +30,7 @@ export function Checkbox({
   return (
     <CheckboxPrimitive.Root
       className={cn(
-        "focus-ring peer size-4 shrink-0 rounded border border-line-strong bg-surface transition-colors data-[state=checked]:border-pine data-[state=checked]:bg-pine data-[state=checked]:text-white disabled:cursor-not-allowed disabled:opacity-50",
+        "focus-ring peer size-4 shrink-0 rounded border border-line-strong bg-surface transition-colors data-[state=checked]:border-brand data-[state=checked]:bg-brand data-[state=checked]:text-white disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}

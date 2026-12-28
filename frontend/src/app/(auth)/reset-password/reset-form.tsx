@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { ArrowRight, Check, Eye, EyeOff, KeyRound } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -83,14 +83,10 @@ function ResetFormInner() {
     return (
       <div className="space-y-5">
         <div className="mb-8">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
-            <KeyRound className="size-3 text-danger" />
-            Invalid link
-          </span>
-          <h1 className="mt-5 font-display text-[2rem] font-semibold leading-[1.08] tracking-[-0.02em] text-ink">
-            Reset link missing.
+          <h1 className="font-display text-[2rem] font-semibold leading-[1.08] tracking-[-0.02em] text-ink">
+            This reset link is incomplete
           </h1>
-          <p className="mt-3 text-[13.5px] leading-relaxed text-muted">
+          <p className="mt-3 text-[14.5px] leading-relaxed text-muted">
             This page needs a valid one-time token. Request a new link to continue.
           </p>
         </div>
@@ -106,14 +102,10 @@ function ResetFormInner() {
   return (
     <div className="space-y-5">
       <div className="mb-8">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
-          <KeyRound className="size-3 text-pine" />
-          Secure reset
-        </span>
-        <h1 className="mt-5 font-display text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] text-ink">
-          Choose a new password.
+        <h1 className="font-display text-[2.1rem] font-semibold leading-[1.08] tracking-[-0.02em] text-ink">
+          Choose a new password
         </h1>
-        <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
+        <p className="mt-2.5 text-[14.5px] leading-relaxed text-muted">
           This link can be used once. Resetting your password signs out every existing session, so
           you will need to sign in again on each device.
         </p>
@@ -156,7 +148,7 @@ function ResetFormInner() {
                 <span
                   key={requirement.label}
                   className={cn(
-                    "inline-flex items-center gap-1 text-[10.5px] transition-colors duration-200",
+                    "inline-flex items-center gap-1 text-[12.5px] transition-colors duration-200",
                     met ? "text-success" : "text-muted",
                   )}
                 >

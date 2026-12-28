@@ -33,7 +33,7 @@ export function DropdownMenuItem({
   return (
     <DropdownPrimitive.Item
       className={cn(
-        "flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-2 text-[13px] outline-none transition-colors data-[highlighted]:bg-paper-deep disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:text-muted",
+        "flex cursor-default select-none items-center gap-2 rounded-md px-2.5 py-2 text-[14px] outline-none transition-colors data-[highlighted]:bg-paper-deep disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-3.5 [&_svg]:text-muted",
         className,
       )}
       {...props}
@@ -59,7 +59,7 @@ export function DropdownMenuLabel({
 }: React.ComponentPropsWithoutRef<typeof DropdownPrimitive.Label>) {
   return (
     <DropdownPrimitive.Label
-      className={cn("px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted", className)}
+      className={cn("px-2.5 py-1.5 text-[13px] font-semibold text-muted", className)}
       {...props}
     />
   );
@@ -77,7 +77,7 @@ export function DropdownMenuRadioItem({
   return (
     <DropdownPrimitive.RadioItem
       className={cn(
-        "flex cursor-default select-none items-center rounded-md px-2.5 py-2 text-[13px] outline-none data-[highlighted]:bg-paper-deep data-[state=checked]:font-medium",
+        "flex cursor-default select-none items-center rounded-md px-2.5 py-2 text-[14px] outline-none data-[highlighted]:bg-paper-deep data-[state=checked]:font-medium",
         className,
       )}
       {...props}

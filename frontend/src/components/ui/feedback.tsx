@@ -29,10 +29,10 @@ export function Tooltip({
         <TooltipPrimitive.Content
           side={side}
           sideOffset={6}
-          className="z-50 max-w-64 rounded-md border border-line bg-forest px-2.5 py-1.5 text-[11.5px] leading-snug text-[#f3eee1] shadow-lift"
+          className="z-50 max-w-64 rounded-md border border-line bg-rail px-2.5 py-1.5 text-[13px] leading-snug text-white shadow-lift"
         >
           {content}
-          <TooltipPrimitive.Arrow className="fill-forest" />
+          <TooltipPrimitive.Arrow className="fill-rail" />
         </TooltipPrimitive.Content>
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>
@@ -54,7 +54,7 @@ export function Progress({
       className={cn("relative h-1.5 w-full overflow-hidden rounded-full bg-paper-deep", className)}
     >
       <ProgressPrimitive.Indicator
-        className={cn("h-full rounded-full bg-pine transition-transform duration-500", indicatorClassName)}
+        className={cn("h-full rounded-full bg-accent transition-transform duration-500", indicatorClassName)}
         style={{ transform: `translateX(-${100 - Math.min(100, Math.max(0, value))}%)` }}
       />
     </ProgressPrimitive.Root>

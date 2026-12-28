@@ -8,10 +8,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Mail,
   ShieldCheck,
   Sparkles,
@@ -57,7 +55,7 @@ export function LoginForm() {
         password: values.password,
       });
       toast.success("Signed in", {
-        description: "Welcome back to the review desk.",
+        description: "Welcome back.",
       });
       router.push("/app");
       router.refresh();
@@ -98,16 +96,11 @@ export function LoginForm() {
   return (
     <div className="space-y-5">
       <div className="mb-8">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted">
-          <KeyRound className="size-3 text-pine" />
-          Welcome back
-        </span>
-        <h1 className="mt-5 font-display text-[2.15rem] font-semibold leading-[1.08] tracking-[-0.02em] text-ink">
-          Sign in to the desk.
+        <h1 className="font-display text-[2.15rem] font-semibold leading-[1.08] tracking-[-0.02em] text-ink">
+          Sign in to DocuNexa
         </h1>
-        <p className="mt-2.5 max-w-[360px] text-[13.5px] leading-relaxed text-muted">
-          Pick up the review queue where you left it. Sessions are server-side and expire after 30
-          days.
+        <p className="mt-2.5 max-w-[360px] text-[14.5px] leading-relaxed text-muted">
+          Pick up where you left off.
         </p>
       </div>
 
@@ -146,7 +139,7 @@ export function LoginForm() {
             <Label htmlFor="password">Password</Label>
             <Link
               href="/forgot-password"
-              className="mb-1.5 text-[11.5px] text-pine underline-offset-2 transition-colors hover:text-pine-bright hover:underline"
+              className="mb-1.5 text-[13px] text-accent underline-offset-2 transition-colors hover:text-accent hover:underline"
             >
               Forgot password?
             </Link>
@@ -196,7 +189,7 @@ export function LoginForm() {
         <>
           <div className="my-6 flex items-center gap-3">
             <span className="h-px flex-1 bg-line" />
-            <span className="whitespace-nowrap text-[10px] uppercase tracking-[0.14em] text-muted">
+            <span className="whitespace-nowrap text-[12px] text-muted">
               or explore first
             </span>
             <span className="h-px flex-1 bg-line" />
@@ -211,7 +204,7 @@ export function LoginForm() {
             loading={demoLoading}
           >
             <span className="flex items-center justify-center gap-2">
-              {demoLoading ? null : <Sparkles className="size-4 text-amber" />}
+              {demoLoading ? null : <Sparkles className="size-4 text-accent" />}
               Start a fresh demo workspace
             </span>
           </Button>
@@ -220,12 +213,12 @@ export function LoginForm() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="mb-1 flex items-center gap-1.5">
-                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-pine/10 text-pine">
+                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-accent/10 text-accent">
                     <ShieldCheck className="size-2.5" />
                   </span>
-                  <p className="text-[11.5px] font-medium text-ink-soft">Seeded demo account</p>
+                  <p className="text-[13px] font-medium text-ink-soft">Seeded demo account</p>
                 </div>
-                <p className="font-mono text-[10.5px] leading-relaxed text-muted">
+                <p className="font-mono text-[12.5px] leading-relaxed text-muted">
                   demo@docunexa.local
                   <br />
                   DocuNexa-demo-2026
@@ -245,38 +238,13 @@ export function LoginForm() {
         </>
       ) : null}
 
-      <div className="mt-6 grid grid-cols-3 gap-3">
-        {[
-          { icon: ShieldCheck, label: "Private storage", tone: "text-pine bg-pine/10" },
-          { icon: KeyRound, label: "Audit trail", tone: "text-amber bg-amber/10" },
-          { icon: CheckCircle2, label: "Human review", tone: "text-success bg-success/10" },
-        ].map((item) => (
-          <div
-            key={item.label}
-            className="rounded-xl border border-line bg-surface/60 px-3 py-2.5 text-center"
-          >
-            <div
-              className={cn(
-                "mb-1.5 inline-flex size-6 items-center justify-center rounded-full",
-                item.tone,
-              )}
-            >
-              <item.icon className="size-3" />
-            </div>
-            <p className="text-[9.5px] font-medium uppercase tracking-[0.08em] text-ink-soft">
-              {item.label}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <p className="mt-7 text-center text-[12.5px] text-muted">
+      <p className="mt-7 text-center text-[14px] text-muted">
         New to DocuNexa?{" "}
         <Link
           href="/signup"
-          className="font-medium text-pine underline-offset-2 transition-colors hover:text-pine-bright hover:underline"
+          className="font-medium text-accent underline-offset-2 transition-colors hover:text-accent hover:underline"
         >
-          Create a workspace
+          Create an account
         </Link>
       </p>
     </div>

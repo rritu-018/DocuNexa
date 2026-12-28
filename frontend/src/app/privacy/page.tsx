@@ -4,7 +4,7 @@ import { LegalPage, type LegalSection } from "@/components/marketing/legal-page"
 export const metadata: Metadata = {
   title: "Privacy notice",
   description:
-    "How the DocuNexa document desk handles account data, uploaded documents, extracted fields, review decisions and audit history.",
+    "How DocuNexa handles account data, uploaded documents, extracted fields, review decisions and audit history.",
 };
 
 const sections: LegalSection[] = [
@@ -14,7 +14,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          DocuNexa is a self-hostable document desk. You upload invoices, receipts and credit notes,
+          DocuNexa reads documents and answers what you ask about them. You upload invoices, receipts and credit notes,
           the service extracts structured fields, a person reviews the uncertain ones, and reviewed data
           can be exported as CSV (approved-only by default, with an explicit opt-in to include
           unapproved records). This notice describes what the software does with data by default.
@@ -97,8 +97,9 @@ const sections: LegalSection[] = [
         <ul>
           <li>
             <strong>Optional AI provider.</strong> If the operator configures an OpenAI-compatible
-            endpoint, document text may be sent to that provider for extraction. When it is not
-            configured, extraction is deterministic and stays within the deployment.
+            endpoint, document text is sent to that provider only for workspaces where an owner or admin
+            has allowed it under Settings, AI permissions. Otherwise extraction uses built-in rules and
+            stays within the deployment.
           </li>
           <li>
             <strong>Hosting and storage.</strong> Any cloud infrastructure, database or object storage
@@ -128,7 +129,7 @@ const sections: LegalSection[] = [
           <li>Passwords are hashed with Argon2id, salting and per-password parameters.</li>
           <li>
             Sessions are opaque random tokens stored only as SHA-256 hashes. The browser cookie
-            <code className="mx-1 rounded bg-paper-deep px-1 py-0.5 font-mono text-[11px]">dn_session</code>
+            <code className="mx-1 rounded bg-paper-deep px-1 py-0.5 font-mono text-[13px]">dn_session</code>
             is HttpOnly and SameSite=Lax, and is marked Secure when the deployment enables it.
           </li>
           <li>
@@ -215,11 +216,11 @@ const sections: LegalSection[] = [
         <p>The application sets only functional cookies; there are no advertising or tracking cookies.</p>
         <ul>
           <li>
-            <code className="rounded bg-paper-deep px-1 py-0.5 font-mono text-[11px]">dn_session</code> —
+            <code className="rounded bg-paper-deep px-1 py-0.5 font-mono text-[13px]">dn_session</code> —
             your authenticated session, HttpOnly and SameSite=Lax.
           </li>
           <li>
-            <code className="rounded bg-paper-deep px-1 py-0.5 font-mono text-[11px]">dn_workspace</code> —
+            <code className="rounded bg-paper-deep px-1 py-0.5 font-mono text-[13px]">dn_workspace</code> —
             remembers the workspace you last selected, HttpOnly and SameSite=Lax.
           </li>
         </ul>
@@ -261,9 +262,8 @@ const sections: LegalSection[] = [
 export default function PrivacyPage() {
   return (
     <LegalPage
-      eyebrow="Trust & data handling"
       title="Privacy notice"
-      summary="What the DocuNexa document desk stores, why it stores it, and the controls available to the people using it. Written to describe the actual system rather than an aspiration."
+      summary="What DocuNexa stores, why it stores it, and the controls available to the people using it. Written to describe the actual system rather than an aspiration."
       updated="October 2026"
       notice={
         <>

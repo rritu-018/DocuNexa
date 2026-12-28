@@ -1,27 +1,34 @@
 <p align="center">
-  <img src="docs/screenshots/overview.png" alt="DocuNexa overview showing the review dashboard, processing states and a clearly labelled fictional demo workspace" width="100%" />
+  <a href="https://docunexa.io"><img src="docs/screenshots/home.png" alt="DocuNexa home page: a question about a lease, linked to the highlighted line that answers it" width="100%" /></a>
 </p>
 
 <h1 align="center">DocuNexa</h1>
 
 <p align="center">
-  <strong>Upload any document, type what you want out of it, review the answers next to the source.</strong><br />
-  Extract, validate, correct and approve — with every decision traceable.
+  <strong>Ask any document. See where the answer came from.</strong><br />
+  <a href="https://docunexa.io">docunexa.io</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/rritu-018/DocuNexa/actions/workflows/ci.yml"><img src="https://github.com/rritu-018/DocuNexa/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1f3d33" alt="MIT license" /></a>
-  <img src="https://img.shields.io/badge/Rust-stable-c98a3c?logo=rust&logoColor=white" alt="Rust stable" />
-  <img src="https://img.shields.io/badge/Next.js-16-1f3d33?logo=nextdotjs&logoColor=white" alt="Next.js 16" />
-  <img src="https://img.shields.io/badge/PostgreSQL-16-1f3d33?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2340d9" alt="MIT license" /></a>
+  <img src="https://img.shields.io/badge/Rust-stable-2340d9?logo=rust&logoColor=white" alt="Rust stable" />
+  <img src="https://img.shields.io/badge/Next.js-16-2340d9?logo=nextdotjs&logoColor=white" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-2340d9?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
 </p>
 
-DocuNexa is a review-first document desk. Upload a file, describe in your own words what to extract ("tenant, monthly rent, and a table of all payments"), and check the answers beside the original. Invoices, receipts, credit notes and purchase orders additionally get standard fields and arithmetic checks. Anything uncertain goes to a human, and approved data is exported by default. An explicit export toggle can include unapproved records for review or reconciliation; the UI warns when that option is used.
+Upload a PDF, photo, scan or Office file and type what you want to know, such as "tenant, monthly rent, and a table of all payments". DocuNexa reads the file and shows each answer next to it, quoting the line it came from when there is one. You check the answers, fix what is wrong, approve the document and export a CSV.
 
-This repository is a complete, self-hostable reference implementation: a Next.js App Router frontend, a Rust/Axum/PostgreSQL API, a durable database-backed worker, private filesystem storage, human review, duplicate handling, CSV exports, audit history, tests, Docker packaging and CI.
+- **It says when it isn't sure.** Missing answers stay missing, and uncertain ones go to a person.
+- **Your corrections stay.** Reading the file again never overwrites a value you fixed.
+- **Invoices get extra checks.** Totals, tax, dates and possible duplicates are checked on invoices, receipts, credit notes and purchase orders.
+- **AI is optional.** A workspace owner or admin has to allow it. Without AI, built-in rules find labels written exactly as you typed them.
 
-It is **not** a production-certified service. No SOC 2, ISO 27001 or GDPR certification is claimed, no customers or benchmarks are invented, and no payment processor is connected. The demo workspace is fictional and labelled as such.
+![A made-up lease open in DocuNexa: the file on the left, each answer and its source line on the right](docs/screenshots/document.png)
+
+This repository holds the whole product: a Next.js website, a Rust API, a background worker, tests and Docker files. You can host it yourself.
+
+It has **no** SOC 2, ISO 27001 or GDPR certification, and no payment processor is connected. The demo workspace is fictional and labelled as such.
 
 ---
 
@@ -50,17 +57,22 @@ Required pages are implemented:
 /forgot-password          /app/documents/[id]       /app/activity
 /reset-password           /app/settings             /app/settings/members
 /privacy                  /app/settings/billing     /terms
+/product                  /workflow                 /about
 ```
 
 ---
 
 ## Screens
 
-The screenshots use the seeded fictional demo workspace; no customer data is shown.
+These use the fictional demo workspace. No customer data is shown.
 
-| Document library | Human review |
-| --- | --- |
-| [![DocuNexa document library](docs/screenshots/document-library.png)](docs/screenshots/document-library.png) | [![DocuNexa review queue](docs/screenshots/review-queue.png)](docs/screenshots/review-queue.png) |
+| Overview | Documents | Review |
+| --- | --- | --- |
+| [![Overview](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![Documents](docs/screenshots/document-library.png)](docs/screenshots/document-library.png) | [![Review](docs/screenshots/review-queue.png)](docs/screenshots/review-queue.png) |
+
+### Look and wording
+
+Blue (`#2340d9`) is for actions. Yellow (`#ffe94a`) marks where an answer came from, plus the current page in the menu. The typeface is [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), chosen because 0 and O, or 1 and l, are easy to tell apart. Colours for light and dark mode are set in `frontend/src/app/globals.css`.
 
 ---
 
@@ -118,7 +130,7 @@ Create the fictional demo account inside the compose database:
 docker compose --profile tools run --rm seed
 ```
 
-Then sign in with `demo@docunexa.local` / `DocuNexa-demo-2026`, or use **Explore the demo workspace** on the home page to create a fresh per-visitor demo. Production builds hide the demo buttons unless built with `NEXT_PUBLIC_DOCUNEXA_DEMO=1`.
+Then sign in with `demo@docunexa.local` / `DocuNexa-demo-2026`, or use **Open a demo workspace** on the home page to create a fresh per-visitor demo. Production builds hide the demo buttons unless built with `NEXT_PUBLIC_DOCUNEXA_DEMO=1`.
 
 The compose file is a **local development/reference** setup: `DOCUNEXA_ENV=development`, HTTP cookies and the development demo password. For a real deployment, set `DOCUNEXA_ENV=production`, serve HTTPS, enable secure cookies, use a strong secret, and do not seed the demo account.
 

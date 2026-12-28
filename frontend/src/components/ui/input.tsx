@@ -38,7 +38,7 @@ export function Label({
 }: React.LabelHTMLAttributes<HTMLLabelElement>) {
   return (
     <label
-      className={cn("mb-1.5 block text-[13px] font-medium leading-none text-ink-soft", className)}
+      className={cn("mb-1.5 block text-[14px] font-medium leading-none text-ink-soft", className)}
       {...props}
     >
       {children}

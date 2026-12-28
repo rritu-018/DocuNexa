@@ -59,14 +59,14 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative flex cursor-default select-none items-center rounded-md py-2 pl-8 pr-2 text-[13px] outline-none data-[highlighted]:bg-paper-deep data-[state=checked]:font-medium data-[disabled]:opacity-50",
+        "relative flex cursor-default select-none items-center rounded-md py-2 pl-8 pr-2 text-[14px] outline-none data-[highlighted]:bg-paper-deep data-[state=checked]:font-medium data-[disabled]:opacity-50",
         className,
       )}
       {...props}
     >
       <span className="absolute left-2 flex size-4 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <Check className="size-3.5 text-pine" />
+          <Check className="size-3.5 text-accent" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
@@ -80,7 +80,7 @@ export function SelectLabel({
 }: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Label>) {
   return (
     <SelectPrimitive.Label
-      className={cn("px-2 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted", className)}
+      className={cn("px-2 py-1.5 text-[13px] font-semibold text-muted", className)}
       {...props}
     />
   );

@@ -1,18 +1,17 @@
 import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
-import "@fontsource-variable/inter";
-import "@fontsource-variable/fraunces";
+import "@fontsource-variable/atkinson-hyperlegible-next";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/feedback";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
   title: {
-    default: "DocuNexa — document intake with a human in the loop",
-    template: "%s · DocuNexa",
+    default: "DocuNexa: ask any document, see where the answer came from",
+    template: "%s | DocuNexa",
   },
   description:
-    "Upload invoices, receipts and credit notes, extract the fields that matter, fix what's wrong, and export filtered data — approved-only by default. Every correction and approval is auditable.",
+    "Upload any file and say what you want to know. DocuNexa reads it, answers with the line each answer came from, and lets you check and export the result.",
   applicationName: "DocuNexa",
   robots: { index: false, follow: false },
   icons: {
@@ -25,8 +24,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8f9fa" },
-    { media: "(prefers-color-scheme: dark)", color: "#1e2124" },
+    { media: "(prefers-color-scheme: light)", color: "#f3f6fd" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d1330" },
   ],
 };
 
@@ -44,11 +43,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <TooltipProvider>
           <a
             href="#main-content"
-            className="sr-only z-[60] rounded-md bg-forest px-3 py-2 text-[13px] font-medium text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+            className="sr-only z-[60] rounded-md bg-brand px-3 py-2 text-[14px] font-medium text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
           >
             Skip to content
           </a>
-          <ThemeToggle className="focus-ring fixed right-[max(1rem,env(safe-area-inset-right))] top-[max(1rem,env(safe-area-inset-top))] z-50 inline-flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink sm:size-auto sm:px-3 sm:py-2" />
+          <ThemeToggle className="focus-ring fixed right-[max(1rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-50 inline-flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink sm:top-4 sm:size-auto sm:px-3 sm:py-2" />
           {children}
           <Toaster
             position="bottom-right"

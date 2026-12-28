@@ -26,7 +26,7 @@ export function ExtractionRequestInput({
         placeholder="e.g. Employee name, joining date, monthly salary, and a list of all allowances"
       />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted">
+        <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">
           Examples:
           {requestExamples.map((example) => (
             <button
@@ -40,7 +40,7 @@ export function ExtractionRequestInput({
             </button>
           ))}
         </div>
-        <span className="numeric text-[10.5px] text-muted">
+        <span className="numeric text-[12.5px] text-muted">
           {value.length}/{MAX_INSTRUCTIONS}
         </span>
       </div>

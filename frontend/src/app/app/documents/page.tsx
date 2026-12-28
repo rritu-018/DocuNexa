@@ -1,3 +1,4 @@
+import { LocalTime } from "@/components/local-time";
 import { Suspense } from "react";
 import Link from "next/link";
 import {
@@ -18,7 +19,7 @@ import { EmptyState, Alert } from "@/components/ui/primitives";
 import { DocumentFilters } from "./document-filters";
 import { serverApi } from "@/lib/api/server";
 import type { PaginatedDocuments } from "@/lib/api/types";
-import { formatDate, formatMoney, relativeTime, shortId } from "@/lib/utils";
+import { formatDate, formatMoney, shortId } from "@/lib/utils";
 
 export const metadata = { title: "Documents" };
 
@@ -68,13 +69,8 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={
-          <>
-            <FileStack className="size-3" /> Document library
-          </>
-        }
         title="Documents"
-        description="Everything uploaded to this workspace, with processing, validation and review state attached."
+        description="Every file in this workspace and where it is in the process."
         actions={
           <Button asChild>
             <Link href="/app/documents/upload">
@@ -99,7 +95,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
           <EmptyState
             icon={<FileStack />}
             title="No documents match these filters"
-            description="Try a different status, type or search term. Filters are applied by the API, not in the browser."
+            description="Try a different status, type or search term."
             action={
               <Button asChild variant="secondary">
                 <Link href="/app/documents">Clear all filters</Link>
@@ -110,7 +106,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
           <EmptyState
             icon={<Upload />}
             title="The library is empty"
-            description="Upload a PDF, JPEG, PNG or WebP. The server verifies the file signature, stores it privately and queues processing."
+            description="Upload a PDF, photo, scan or Office file and say what you want from it."
             action={
               <Button asChild>
                 <Link href="/app/documents/upload">
@@ -131,17 +127,17 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                   <div className="flex items-start gap-2.5">
                     <FileTypeIcon filename={document.filename} />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-medium text-ink">{document.filename}</p>
-                      <p className="mt-0.5 truncate text-[11px] text-muted">
+                      <p className="truncate text-[14px] font-medium text-ink">{document.filename}</p>
+                      <p className="mt-0.5 truncate text-[13px] text-muted">
                         {document.vendor_name ?? "—"} · {document.document_number ?? "No number"} ·{" "}
                         {formatDate(document.document_date)}
                       </p>
                     </div>
                     <span className="shrink-0 text-right">
-                      <span className="block text-[12.5px] font-medium numeric text-ink">
+                      <span className="block text-[14px] font-medium numeric text-ink">
                         {formatMoney(document.total_amount, document.currency)}
                       </span>
-                      <span className="block text-[10px] text-muted">{document.document_type_label}</span>
+                      <span className="block text-[12px] text-muted">{document.document_type_label}</span>
                     </span>
                   </div>
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -150,7 +146,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                     <ValidationBadge status={document.validation_status} label={document.validation_status_label} />
                     {document.issue_count > 0 ? (
                       <span
-                        className={`inline-flex items-center gap-1 text-[10px] ${document.critical_count > 0 ? "text-danger" : "text-warning"}`}
+                        className={`inline-flex items-center gap-1 text-[12px] ${document.critical_count > 0 ? "text-danger" : "text-warning"}`}
                       >
                         {document.critical_count > 0 ? <AlertTriangle className="size-2.5" /> : null}
                         {document.issue_count} issue{document.issue_count === 1 ? "" : "s"}
@@ -158,14 +154,14 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                       </span>
                     ) : null}
                     {document.duplicate_count > 0 ? (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] text-amber">
+                      <span className="inline-flex items-center gap-0.5 text-[12px] text-warning">
                         <CopyCheck className="size-2.5" /> {document.duplicate_count} duplicate
                         {document.duplicate_count === 1 ? "" : "s"}
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-2 text-[10.5px] text-muted">
-                    Received {relativeTime(document.created_at)} · <span className="font-mono">{shortId(document.id, 6)}</span>
+                  <p className="mt-2 text-[12.5px] text-muted">
+                    Received <LocalTime value={document.created_at} /> · <span className="font-mono">{shortId(document.id, 6)}</span>
                   </p>
                 </Link>
               ))}
@@ -173,7 +169,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
             <div className="hidden overflow-x-auto sm:block">
               <table className="w-full min-w-[1040px] border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-line bg-paper-deep/35 text-[9.5px] uppercase tracking-[0.12em] text-muted">
+                  <tr className="border-b border-line bg-paper-deep/35 text-[12px] text-muted">
                     <th className="px-4 py-2.5 font-semibold">Document</th>
                     <th className="px-3 py-2.5 font-semibold">Vendor / number</th>
                     <th className="px-3 py-2.5 font-semibold">Document date</th>
@@ -194,16 +190,16 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                           <div className="min-w-0">
                             <Link
                               href={`/app/documents/${document.id}`}
-                              className="block max-w-[210px] truncate text-[12px] font-medium text-ink group-hover:text-pine"
+                              className="block max-w-[210px] truncate text-[13.5px] font-medium text-ink group-hover:text-accent"
                             >
                               {document.filename}
                             </Link>
-                            <span className="mt-0.5 flex items-center gap-1.5 text-[10px] text-muted">
-                              <span className="rounded bg-paper-deep px-1 py-0.5 font-mono text-[9px]">
+                            <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
+                              <span className="rounded bg-paper-deep px-1 py-0.5 font-mono text-[11.5px]">
                                 {shortId(document.id, 6)}
                               </span>
                               {document.duplicate_count > 0 ? (
-                                <span className="inline-flex items-center gap-0.5 text-amber">
+                                <span className="inline-flex items-center gap-0.5 text-warning">
                                   <CopyCheck className="size-2.5" /> {document.duplicate_count}
                                 </span>
                               ) : null}
@@ -212,19 +208,19 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                         </div>
                       </td>
                       <td className="px-3 py-3">
-                        <p className="max-w-[180px] truncate text-[11.5px] text-ink-soft">
+                        <p className="max-w-[180px] truncate text-[13px] text-ink-soft">
                           {document.vendor_name ?? "—"}
                         </p>
-                        <p className="mt-0.5 max-w-[180px] truncate font-mono text-[9.5px] text-muted">
+                        <p className="mt-0.5 max-w-[180px] truncate font-mono text-[12px] text-muted">
                           {document.document_number ?? "No number"}
                         </p>
                       </td>
-                      <td className="px-3 py-3 text-[11px] text-muted">{formatDate(document.document_date)}</td>
+                      <td className="px-3 py-3 text-[13px] text-muted">{formatDate(document.document_date)}</td>
                       <td className="px-3 py-3 text-right">
-                        <p className="text-[11.5px] font-medium numeric text-ink">
+                        <p className="text-[13px] font-medium numeric text-ink">
                           {formatMoney(document.total_amount, document.currency)}
                         </p>
-                        <p className="text-[9.5px] text-muted">{document.document_type_label}</p>
+                        <p className="text-[12px] text-muted">{document.document_type_label}</p>
                       </td>
                       <td className="px-3 py-3">
                         <ProcessingBadge
@@ -243,7 +239,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                           />
                           {document.issue_count > 0 ? (
                             <span
-                              className={`inline-flex items-center gap-1 text-[9.5px] ${document.critical_count > 0 ? "text-danger" : "text-warning"}`}
+                              className={`inline-flex items-center gap-1 text-[12px] ${document.critical_count > 0 ? "text-danger" : "text-warning"}`}
                             >
                               {document.critical_count > 0 ? (
                                 <AlertTriangle className="size-2.5" />
@@ -254,8 +250,8 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-3 py-3 text-right text-[10.5px] text-muted">
-                        {relativeTime(document.created_at)}
+                      <td className="px-3 py-3 text-right text-[12.5px] text-muted">
+                        <LocalTime value={document.created_at} />
                       </td>
                       <td className="px-3 py-3">
                         <Link
@@ -272,7 +268,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
               </table>
             </div>
             <div className="flex flex-col gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[10.5px] text-muted">
+              <p className="text-[12.5px] text-muted">
                 Showing{" "}
                 <span className="font-medium text-ink-soft">
                   {(data.page - 1) * data.page_size + 1}–{Math.min(data.page * data.page_size, data.total)}
@@ -296,8 +292,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                 </Button>
               }
             >
-              Failed documents keep their error message and can be retried from the document view. No
-              data is invented to fill the gap.
+              Open a failed document to see why, and try again from there.
             </Alert>
           ) : null}
         </>
@@ -351,7 +346,7 @@ function Pagination({
         <Link
           key={target}
           href={href(target)}
-          className={`focus-ring inline-flex size-7 items-center justify-center rounded-md text-[11px] ${
+          className={`focus-ring inline-flex size-7 items-center justify-center rounded-md text-[13px] ${
             target === page ? "bg-paper-deep font-medium text-ink-soft" : "text-muted hover:bg-surface"
           }`}
           aria-current={target === page ? "page" : undefined}

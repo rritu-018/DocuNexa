@@ -1,77 +1,76 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { features, MarketingPage, PageIntro, PrinciplesGrid } from "@/components/marketing/content";
-import { ProductPreview } from "@/components/marketing/product-preview";
-import { Button } from "@/components/ui/button";
-import { DemoButton } from "@/components/marketing/demo-button";
+import Image from "next/image";
+import { MarketingPage, PageIntro, Points } from "@/components/marketing/content";
 
 export const metadata: Metadata = {
   title: "Product",
   description:
-    "What DocuNexa does: private uploads, OCR with evidence per field, deterministic validation, human review, duplicate handling and audited CSV exports.",
+    "What DocuNexa does: reads almost any file, answers what you ask, quotes its source, flags what looks wrong and exports the result.",
 };
+
+const reading = [
+  {
+    title: "Ask in your own words",
+    body: "Name the values you need, or ask for a list or a table. You can change the request later and have the file read again.",
+  },
+  {
+    title: "Answers you can check",
+    body: "When an answer is copied from the file, the line is quoted under it. If a quote isn't really in the file, DocuNexa drops it and flags the answer.",
+  },
+  {
+    title: "Invoices get extra checks",
+    body: "For invoices, receipts, credit notes and purchase orders it also fills in the usual fields and checks that dates and totals make sense.",
+  },
+  {
+    title: "Spots repeats",
+    body: "It points out files that look like the same document, side by side, and leaves the decision to you.",
+  },
+] as const;
+
+const control = [
+  {
+    title: "AI only if you allow it",
+    body: "Your text goes to an outside AI service only after an owner or admin turns that on. Until then, built-in rules look for the labels you type.",
+  },
+  {
+    title: "Your corrections stay",
+    body: "A value you fix is never overwritten, and the old value and your reason are kept.",
+  },
+  {
+    title: "Private files",
+    body: "Files are never on a public address. Links to them expire and only work for the person they were made for.",
+  },
+  {
+    title: "A record of every decision",
+    body: "Uploads, corrections, approvals and exports are logged with who and when. The log can't be edited.",
+  },
+] as const;
 
 export default function ProductPage() {
   return (
     <MarketingPage>
       <PageIntro
-        eyebrow="Product"
-        title="Extract, validate, correct, approve — with every decision traceable."
-        intro="DocuNexa is a review-first document desk for supplier invoices, receipts, credit notes and purchase orders. It extracts the fields, checks the arithmetic, sends anything uncertain to a person, and exports approved data by default."
+        title="The answer and its source, side by side"
+        intro="DocuNexa reads your files, pulls out what you asked for, and puts each answer next to the document so a person can confirm it."
       />
-
-      <section className="border-b border-line">
-        <div className="mx-auto w-full max-w-[1180px] px-4 py-10 sm:px-8 sm:py-20">
-          <div className="max-w-3xl">
-            <ProductPreview />
-          </div>
-          <p className="mt-4 text-[12px] text-muted">
-            The review queue from the fictional demo workspace — document on the left, extracted
-            fields and their evidence on the right.
-          </p>
-        </div>
+      <section className="border-b border-line bg-surface">
+        <figure className="mx-auto w-full max-w-[1180px] px-4 py-12 sm:px-8 sm:py-16">
+          <Image
+            src="/product-document.webp"
+            alt="A lease open in DocuNexa: the file on the left, and on the right each answer with the line it came from"
+            width={1440}
+            height={900}
+            className="h-auto w-full rounded-xl border border-line shadow-lift"
+            priority
+          />
+          <figcaption className="mt-4 text-[15px] text-muted">
+            A made-up lease, read with the built-in rules and no AI.
+          </figcaption>
+        </figure>
       </section>
-
-      <section className="border-b border-line bg-surface-muted">
-        <div className="mx-auto w-full max-w-[1180px] px-4 py-10 sm:px-8 sm:py-20">
-          <h2 className="font-display text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">
-            How the desk is put together
-          </h2>
-          <div className="mt-6">
-            <PrinciplesGrid />
-          </div>
-        </div>
-      </section>
-
-      <section className="border-b border-line">
-        <div className="mx-auto w-full max-w-[1180px] px-4 py-10 sm:px-8 sm:py-20">
-          <h2 className="font-display text-[clamp(1.6rem,3vw,2.2rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">
-            The details that decide whether you can trust it
-          </h2>
-          <div className="mt-8 grid gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
-            {features.map((feature) => {
-              const Icon = feature.icon;
-              return (
-                <div key={feature.title} className="bg-surface p-6">
-                  <Icon className="size-4 text-pine" />
-                  <h3 className="mt-5 text-[13.5px] font-semibold text-ink">{feature.title}</h3>
-                  <p className="mt-2 text-[12.5px] leading-[1.7] text-muted">{feature.body}</p>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-12 flex flex-wrap items-center gap-3">
-            <Button asChild>
-              <Link href="/workflow">
-                See how a document moves through it <ArrowRight />
-              </Link>
-            </Button>
-            <DemoButton variant="secondary" />
-          </div>
-        </div>
-      </section>
+      <Points title="What it reads for you" points={reading} />
+      <div className="border-t border-line" />
+      <Points title="What stays in your hands" points={control} />
     </MarketingPage>
   );
 }

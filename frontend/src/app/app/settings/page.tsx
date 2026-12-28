@@ -1,4 +1,3 @@
-import { Settings } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { Alert } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
@@ -21,13 +20,8 @@ export default async function SettingsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow={
-          <>
-            <Settings className="size-3" /> Workspace configuration
-          </>
-        }
         title="Settings"
-        description="Tune validation, review thresholds and duplicate detection for this workspace. Changes are audited with your user ID."
+        description="How this workspace checks documents, finds duplicates and uses AI. Every change is logged with your name."
       />
 
       {error ? (

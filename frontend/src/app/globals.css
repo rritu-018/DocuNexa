@@ -1,70 +1,69 @@
 @import "tailwindcss";
 
-/* DocuNexa palette */
+/*
+ * DocuNexa palette: the things people use on paper.
+ * Ballpoint blue is for actions and links. Highlighter yellow (--marker) only
+ * ever marks where an answer came from, or what is selected; never decoration.
+ */
 :root {
-  --paper: #f8f9fa;
-  --paper-deep: #e9ecef;
+  --paper: #f3f6fd;
+  --paper-deep: #e3e9f8;
   --surface: #ffffff;
-  --surface-muted: #f4f6f8;
-  --ink: #212529;
-  --ink-soft: #495057;
-  --muted: #6c757d;
-  --line: #dee2e6;
-  --line-strong: #adb5bd;
-  --forest: #2d5a3c;
-  --forest-soft: #4a7c59;
-  --pine: #276749;
-  --pine-bright: #38a169;
-  --amber: #d4a853;
-  --amber-soft: #f8e7c6;
-  --gold: #c4a655;
-  --danger: #c82333;
-  --danger-soft: #fdeaea;
-  --warning: #d79a32;
-  --warning-soft: #fff4e5;
-  --success: #276749;
-  --success-soft: #e8f5f0;
-  --info: #2a6e9c;
-  --info-soft: #e4f1fa;
-  --shadow-soft: 0 1px 2px rgba(16, 24, 20, 0.05);
-  --shadow-lift: 0 1px 2px rgba(16, 24, 20, 0.06), 0 12px 32px -16px rgba(16, 24, 20, 0.18);
+  --surface-muted: #f9fbff;
+  --ink: #10183b;
+  --ink-soft: #3b4570;
+  --muted: #59638a;
+  --line: #d5ddf0;
+  --line-strong: #a5b1d3;
+  --brand: #2340d9;
+  --brand-hover: #1a31b0;
+  --accent: #2340d9;
+  --rail: #17215c;
+  --field: #2340d9;
+  --marker: #ffe94a;
+  --marker-ink: #10183b;
+  --danger: #bf1f3a;
+  --danger-soft: #fde9ec;
+  --warning: #865000;
+  --warning-soft: #ffefd2;
+  --warning-fill: #f0a020;
+  --success: #0c7448;
+  --success-soft: #dcf4e7;
+  --info: #0b6588;
+  --info-soft: #dcf0f8;
+  --shadow-soft: 0 1px 2px rgba(16, 24, 59, 0.06);
+  --shadow-lift: 0 2px 4px rgba(16, 24, 59, 0.06), 0 18px 40px -18px rgba(16, 24, 59, 0.28);
 }
 
 .dark {
-  --paper: #1e2124;
-  --paper-deep: #17191c;
-  --surface: #272b36;
-  --surface-muted: #323644;
-  --ink: #f8f9fa;
-  --ink-soft: #c3c7d1;
-  --muted: #9aa1b1;
-  --line: #484d5a;
-  --line-strong: #5d6372;
-  --forest: #2d5a3c;
-  --forest-soft: #4a7c59;
-  --pine: #38a169;
-  --pine-bright: #48bb78;
-  --amber: #d4a853;
-  --amber-soft: #38301f;
-  --gold: #c4a655;
-  --danger: #f87171;
-  --danger-soft: #3d2326;
-  --warning: #fbbf24;
-  --warning-soft: #38301f;
-  --success: #4ade80;
-  --success-soft: #1f3329;
-  --info: #60a5fa;
-  --info-soft: #1e2e3d;
+  --paper: #0d1330;
+  --paper-deep: #1a2350;
+  --surface: #141c42;
+  --surface-muted: #19224d;
+  --ink: #eef2ff;
+  --ink-soft: #c5cdec;
+  --muted: #98a3cd;
+  --line: #2a3567;
+  --line-strong: #4a5794;
+  --brand: #3f5cf2;
+  --brand-hover: #5570ff;
+  --accent: #9aacff;
+  --rail: #0a0f2a;
+  --field: #1b2a92;
+  --danger: #ff8a9b;
+  --danger-soft: #40192c;
+  --warning: #ffc766;
+  --warning-soft: #3a2b18;
+  --warning-fill: #f0a020;
+  --success: #6be0a4;
+  --success-soft: #12382f;
+  --info: #7cd0f0;
+  --info-soft: #12304a;
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px -16px rgba(0, 0, 0, 0.5);
+  --shadow-lift: 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 40px -18px rgba(0, 0, 0, 0.6);
 }
 
-.dark ::selection {
-  background: rgba(56, 161, 105, 0.35);
-  color: var(--ink);
-}
-
-/* Map palette onto Tailwind utilities (bg-forest, text-ink, shadow-lift, ...) */
+/* Map palette onto Tailwind utilities (bg-brand, text-ink, shadow-lift, ...) */
 @theme inline {
   --color-paper: var(--paper);
   --color-paper-deep: var(--paper-deep);
@@ -75,30 +74,31 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
-  --color-forest: var(--forest);
-  --color-forest-soft: var(--forest-soft);
-  --color-pine: var(--pine);
-  --color-pine-bright: var(--pine-bright);
-  --color-amber: var(--amber);
-  --color-amber-soft: var(--amber-soft);
-  --color-gold: var(--gold);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-accent: var(--accent);
+  --color-rail: var(--rail);
+  --color-field: var(--field);
+  --color-marker: var(--marker);
+  --color-marker-ink: var(--marker-ink);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-warning-fill: var(--warning-fill);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "SFMono-Regular", ui-monospace, "Cascadia Code", monospace;
-  --radius-xs: 0.375rem;
-  --radius-sm: 0.5rem;
-  --radius-md: 0.75rem;
-  --radius-lg: 1rem;
-  --radius-xl: 1.25rem;
-  --radius-2xl: 1.75rem;
+  --radius-xs: 0.1875rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.875rem;
   --shadow-soft: var(--shadow-soft);
   --shadow-lift: var(--shadow-lift);
 }
@@ -118,15 +118,14 @@
     overflow-x: clip;
     background: var(--paper);
     color: var(--ink);
-    font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
-    font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+    font-family: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background: #2d5a3c40;
-    color: var(--ink);
+    background: var(--marker);
+    color: var(--marker-ink);
   }
 
   h1,
@@ -147,7 +146,7 @@
 
   /* Plain links (not .focus-ring) still get a visible keyboard focus. */
   a:focus-visible {
-    outline: 2px solid var(--pine);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
     border-radius: 2px;
   }
@@ -176,11 +175,50 @@
   }
 }
 
-/* Font definitions */
+/* Headings share the text face; tight and heavy is what sets them apart. */
 .font-display {
-  font-family: "Fraunces Variable", ui-serif, Georgia, serif;
-  font-variation-settings: "SOFT" 20, "WONK" 0;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A highlighter stroke behind text quoted from a document. */
+.marker {
+  padding: 0.05em 0.25em;
+  border-radius: 0.15em;
+  background: var(--marker);
+  color: var(--marker-ink);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* On the example document the stroke is drawn when its question is picked. */
+.marker-draw {
+  margin: 0 -0.2em;
+  padding: 0 0.2em;
+  border-radius: 0.15em;
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 0% 100%;
+}
+
+.marker-draw[data-on="true"] {
+  background-size: 100% 100%;
+  transition: background-size 450ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+.skeleton {
+  background: var(--paper-deep);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .marker-draw[data-on="true"] {
+    transition: none;
+  }
 }
 
 /* Focus ring */
@@ -190,7 +228,7 @@
 }
 
 .focus-ring:focus-visible {
-  outline-color: var(--pine);
+  outline-color: var(--accent);
 }
 
 /* Scrollbar */
@@ -211,8 +249,8 @@
 
 /* Sidebar nav: active item is marked by background only, no movement */
 .side-link[aria-current="page"] {
-  background: rgba(255, 255, 255, 0.1);
-  color: #f8f9fa;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
 }
 
 @media print {
