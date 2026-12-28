@@ -4,7 +4,14 @@ import { type FormEvent, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
 import type { DocumentDetail, FieldRecord } from "@/lib/api/types";
-import { fieldLabel, dateFields, amountFields, documentTypeOptions } from "@/lib/document-fields";
+import {
+  fieldLabel,
+  dateFields,
+  amountFields,
+  documentTypeOptions,
+  isRequestedField,
+} from "@/lib/document-fields";
+import { ExtractionRequestInput } from "@/components/app/extraction-request-input";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -73,7 +80,7 @@ export function FieldEditorDialog({
         note: note.trim(),
       });
       toast.success("Correction saved", {
-        description: `${fieldLabel(field.field_key)} was updated and validation was re-run.`,
+        description: `${fieldLabel(field.field_key, field.label)} was updated and validation was re-run.`,
       });
       onOpenChange(false);
       onSaved();
@@ -91,7 +98,7 @@ export function FieldEditorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Correct {field ? fieldLabel(field.field_key) : "field"}</DialogTitle>
+          <DialogTitle>Correct {field ? fieldLabel(field.field_key, field.label) : "field"}</DialogTitle>
           <DialogDescription>
             The extracted value is preserved as the original. Your correction becomes the current
             value and a later extraction run will not overwrite it.
@@ -127,6 +134,17 @@ export function FieldEditorDialog({
                   ))}
                 </SelectContent>
               </Select>
+            ) : field && isRequestedField(field.field_key) ? (
+              <Textarea
+                id="correction-value"
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                placeholder="Leave blank to clear"
+                autoFocus
+                maxLength={20000}
+                rows={value.length > 120 || value.includes("\n") ? 8 : 2}
+                aria-invalid={Boolean(fieldError)}
+              />
             ) : (
               <Input
                 id="correction-value"
@@ -143,7 +161,7 @@ export function FieldEditorDialog({
             {fieldError ? <FieldError>{fieldError}</FieldError> : null}
             <p className="mt-1.5 text-[10.5px] text-muted">
               Original value:{" "}
-              <span className="font-mono text-ink-soft">{field?.original_value || "not extracted"}</span>
+              <span className="line-clamp-3 break-words font-mono text-ink-soft">{field?.original_value || "not extracted"}</span>
               {isAmount ? " · amounts accept currency symbols and grouped separators" : ""}
             </p>
           </div>
@@ -169,6 +187,80 @@ export function FieldEditorDialog({
             </Button>
             <Button type="submit" loading={saving}>
               Save correction
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ExtractionRequestDialog({
+  documentId,
+  current,
+  open,
+  onOpenChange,
+  onRequested,
+}: {
+  documentId: string;
+  current: string | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onRequested: () => void;
+}) {
+  const [value, setValue] = useState(current ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setSaving(true);
+    try {
+      await api.post(`/api/v1/documents/${documentId}/extract`, { instructions: value.trim() });
+      toast.success("Extraction queued");
+      onOpenChange(false);
+      onRequested();
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError && caught.fieldErrors.instructions
+          ? caught.fieldErrors.instructions
+          : errorMessage(caught, "Could not start the extraction."),
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>What do you want to extract?</DialogTitle>
+          <DialogDescription>
+            The stored file is read again with this request. Earlier answers are replaced; values a
+            person corrected are kept. Leave it empty for the standard fields only.
+          </DialogDescription>
+        </DialogHeader>
+        {error ? (
+          <Alert tone="danger" title="Extraction not started">
+            {error}
+          </Alert>
+        ) : null}
+        <form onSubmit={submit} className="space-y-4">
+          <Label htmlFor="document-request">Request</Label>
+          <ExtractionRequestInput
+            id="document-request"
+            value={value}
+            onChange={setValue}
+            disabled={saving}
+          />
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={saving}>
+              Extract
             </Button>
           </DialogFooter>
         </form>

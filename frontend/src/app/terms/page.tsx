@@ -4,7 +4,7 @@ import { LegalPage, type LegalSection } from "@/components/marketing/legal-page"
 export const metadata: Metadata = {
   title: "Terms of service",
   description:
-    "Terms for using the PaperTrail document desk reference implementation, covering accounts, uploaded content, acceptable use and warranties.",
+    "Terms for using the DocuNexa document desk reference implementation, covering accounts, uploaded content, acceptable use and warranties.",
 };
 
 const sections: LegalSection[] = [
@@ -14,7 +14,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          These terms govern use of the PaperTrail document desk. By creating an account, signing in, or
+          These terms govern use of the DocuNexa document desk. By creating an account, signing in, or
           uploading a document, you agree to them on behalf of yourself and, where applicable, the
           organisation operating this instance.
         </p>
@@ -31,7 +31,7 @@ const sections: LegalSection[] = [
     content: (
       <>
         <p>
-          PaperTrail accepts documents, extracts structured values, runs validation and duplicate checks,
+          DocuNexa accepts documents, extracts structured values, runs validation and duplicate checks,
           supports human review, and generates CSV exports. It is provided as a self-hostable reference
           implementation.
         </p>
@@ -195,7 +195,7 @@ const sections: LegalSection[] = [
     title: "Contact",
     content: (
       <p>
-        This is a self-hosted deployment, so there is no central PaperTrail support desk. Questions about
+        This is a self-hosted deployment, so there is no central DocuNexa support desk. Questions about
         these terms, data handling or account access should go to the operator of this instance through
         the channel they provided. No contact address is fabricated on this page.
       </p>
@@ -208,7 +208,7 @@ export default function TermsPage() {
     <LegalPage
       eyebrow="Using the desk"
       title="Terms of service"
-      summary="The rules for using this PaperTrail deployment, written to match what the software actually does — including the limits it does not hide."
+      summary="The rules for using this DocuNexa deployment, written to match what the software actually does — including the limits it does not hide."
       updated="October 2026"
       notice={
         <>

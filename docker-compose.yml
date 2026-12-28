@@ -1,17 +1,17 @@
-name: papertrail
+name: docunexa
 
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: papertrail
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-papertrail}
-      POSTGRES_DB: papertrail
+      POSTGRES_USER: docunexa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-docunexa}
+      POSTGRES_DB: docunexa
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U papertrail -d papertrail"]
+      test: ["CMD-SHELL", "pg_isready -U docunexa -d docunexa"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -23,19 +23,19 @@ services:
       context: ./backend
     restart: unless-stopped
     environment:
-      PAPERTRAIL_ENV: ${PAPERTRAIL_ENV:-development}
-      PAPERTRAIL_BIND: 0.0.0.0:8080
-      PAPERTRAIL_PUBLIC_ORIGIN: ${PAPERTRAIL_PUBLIC_ORIGIN:-http://localhost:3000}
-      PAPERTRAIL_SIGNING_SECRET: ${PAPERTRAIL_SIGNING_SECRET:?set PAPERTRAIL_SIGNING_SECRET in .env}
-      PAPERTRAIL_COOKIE_SECURE: ${PAPERTRAIL_COOKIE_SECURE:-false}
-      PAPERTRAIL_STORAGE_ROOT: /data/documents
-      DATABASE_URL: postgres://papertrail:${POSTGRES_PASSWORD:-papertrail}@db:5432/papertrail
-      PAPERTRAIL_PROVIDER: ${PAPERTRAIL_PROVIDER:-deterministic}
-      PAPERTRAIL_DEMO_ENABLED: ${PAPERTRAIL_DEMO_ENABLED:-true}
+      DOCUNEXA_ENV: ${DOCUNEXA_ENV:-development}
+      DOCUNEXA_BIND: 0.0.0.0:8080
+      DOCUNEXA_PUBLIC_ORIGIN: ${DOCUNEXA_PUBLIC_ORIGIN:-http://localhost:3000}
+      DOCUNEXA_SIGNING_SECRET: ${DOCUNEXA_SIGNING_SECRET:?set DOCUNEXA_SIGNING_SECRET in .env}
+      DOCUNEXA_COOKIE_SECURE: ${DOCUNEXA_COOKIE_SECURE:-false}
+      DOCUNEXA_STORAGE_ROOT: /data/documents
+      DATABASE_URL: postgres://docunexa:${POSTGRES_PASSWORD:-docunexa}@db:5432/docunexa
+      DOCUNEXA_PROVIDER: ${DOCUNEXA_PROVIDER:-deterministic}
+      DOCUNEXA_DEMO_ENABLED: ${DOCUNEXA_DEMO_ENABLED:-true}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
-      PAPERTRAIL_DB_MAX_CONNECTIONS: ${PAPERTRAIL_DB_MAX_CONNECTIONS:-10}
+      DOCUNEXA_DB_MAX_CONNECTIONS: ${DOCUNEXA_DB_MAX_CONNECTIONS:-10}
     volumes:
       - files:/data/documents
     depends_on:
@@ -50,12 +50,15 @@ services:
     restart: unless-stopped
     command: ["/usr/local/bin/worker"]
     environment:
-      PAPERTRAIL_ENV: ${PAPERTRAIL_ENV:-development}
-      PAPERTRAIL_SIGNING_SECRET: ${PAPERTRAIL_SIGNING_SECRET:?set PAPERTRAIL_SIGNING_SECRET in .env}
-      PAPERTRAIL_STORAGE_ROOT: /data/documents
-      DATABASE_URL: postgres://papertrail:${POSTGRES_PASSWORD:-papertrail}@db:5432/papertrail
-      PAPERTRAIL_PROVIDER: ${PAPERTRAIL_PROVIDER:-deterministic}
-      PAPERTRAIL_WORKER_CONCURRENCY: ${PAPERTRAIL_WORKER_CONCURRENCY:-2}
+      DOCUNEXA_ENV: ${DOCUNEXA_ENV:-development}
+      DOCUNEXA_SIGNING_SECRET: ${DOCUNEXA_SIGNING_SECRET:?set DOCUNEXA_SIGNING_SECRET in .env}
+      DOCUNEXA_STORAGE_ROOT: /data/documents
+      DATABASE_URL: postgres://docunexa:${POSTGRES_PASSWORD:-docunexa}@db:5432/docunexa
+      DOCUNEXA_PROVIDER: ${DOCUNEXA_PROVIDER:-deterministic}
+      DOCUNEXA_WORKER_CONCURRENCY: ${DOCUNEXA_WORKER_CONCURRENCY:-2}
+      DOCUNEXA_OCR_LANGUAGES: ${DOCUNEXA_OCR_LANGUAGES:-eng}
+      DOCUNEXA_OCR_MAX_PAGES: ${DOCUNEXA_OCR_MAX_PAGES:-50}
+      DOCUNEXA_AI_MAX_CHARS: ${DOCUNEXA_AI_MAX_CHARS:-200000}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
@@ -71,10 +74,10 @@ services:
     build:
       context: ./frontend
       args:
-        PAPERTRAIL_API_PROXY_URL: http://api:8080
+        DOCUNEXA_API_PROXY_URL: http://api:8080
     restart: unless-stopped
     environment:
-      PAPERTRAIL_API_URL: http://api:8080
+      DOCUNEXA_API_URL: http://api:8080
     depends_on:
       api:
         condition: service_healthy
@@ -94,12 +97,12 @@ services:
     profiles: ["tools"]
     command: ["/usr/local/bin/seed"]
     environment:
-      PAPERTRAIL_ENV: development
-      PAPERTRAIL_SIGNING_SECRET: ${PAPERTRAIL_SIGNING_SECRET:?set PAPERTRAIL_SIGNING_SECRET in .env}
-      PAPERTRAIL_STORAGE_ROOT: /data/documents
-      DATABASE_URL: postgres://papertrail:${POSTGRES_PASSWORD:-papertrail}@db:5432/papertrail
-      SEED_EMAIL: ${SEED_EMAIL:-demo@papertrail.local}
-      SEED_PASSWORD: ${SEED_PASSWORD:-PaperTrail-demo-2026}
+      DOCUNEXA_ENV: development
+      DOCUNEXA_SIGNING_SECRET: ${DOCUNEXA_SIGNING_SECRET:?set DOCUNEXA_SIGNING_SECRET in .env}
+      DOCUNEXA_STORAGE_ROOT: /data/documents
+      DATABASE_URL: postgres://docunexa:${POSTGRES_PASSWORD:-docunexa}@db:5432/docunexa
+      SEED_EMAIL: ${SEED_EMAIL:-demo@docunexa.local}
+      SEED_PASSWORD: ${SEED_PASSWORD:-DocuNexa-demo-2026}
     volumes:
       - files:/data/documents
 

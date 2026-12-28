@@ -8,18 +8,18 @@ import { DemoButton } from "@/components/marketing/demo-button";
 export const metadata: Metadata = {
   title: "About",
   description:
-    "PaperTrail is built around the exceptions: the mismatched total, the duplicate upload, the receipt OCR mangled. Honest about what it does not claim.",
+    "DocuNexa is built around the exceptions: the mismatched total, the duplicate upload, the receipt OCR mangled. Honest about what it does not claim.",
 };
 
 export default function AboutPage() {
   return (
     <MarketingPage>
       <PageIntro
-        eyebrow="About PaperTrail"
+        eyebrow="About DocuNexa"
         title="Built for the awkward parts of document management."
         intro={
           <>
-            Most document tools stop at a green checkmark. PaperTrail is built around the
+            Most document tools stop at a green checkmark. DocuNexa is built around the
             exceptions: the mismatched total, the duplicate upload, the receipt that OCR mangled,
             the correction somebody made at 4:55pm. It keeps the evidence next to the value, makes
             the decision explicit, and writes down who did what.

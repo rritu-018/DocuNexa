@@ -84,6 +84,8 @@ export function humanizeAction(action: string) {
     "processing.completed": "Processing completed",
     "processing.failed": "Processing failed",
     "processing.retry_requested": "Processing retry requested",
+    "processing.extraction_requested": "Extraction request changed",
+    "processing.ai_fallback": "AI unavailable, rules used",
     "review.approved": "Document approved",
     "review.rejected": "Document rejected",
     "review.in_review": "Review started",

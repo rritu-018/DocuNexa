@@ -41,7 +41,7 @@ export const workflowSteps = [
   {
     step: "01",
     title: "Upload the awkward pile",
-    body: "PDF, JPEG, PNG or WebP. The server checks the file's magic bytes and a real PDF trailer instead of trusting the browser's content type.",
+    body: "PDFs, scans, photos, Word, Excel, PowerPoint or plain text. Type what you want out of them. The server checks what each file really is instead of trusting the browser.",
     note: "10 files per batch · 15 MB each",
     icon: Layers,
   },
@@ -78,7 +78,7 @@ export const workflowSteps = [
 export const features = [
   {
     icon: ScanText,
-    title: "OCR with a paper trail",
+    title: "OCR with evidence attached",
     body: "Text and page renders are produced with timeouts. Extraction runs store provider, attempt, duration and a safe error message.",
   },
   {

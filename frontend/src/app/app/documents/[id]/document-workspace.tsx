@@ -31,7 +31,8 @@ import {
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import type { AuditEvent, DocumentDetail, FieldRecord } from "@/lib/api/types";
-import { fieldLabel, editableFields } from "@/lib/document-fields";
+import { fieldLabel, isEditableField, isRequestedField } from "@/lib/document-fields";
+import { parseRequestedValue } from "@/lib/extraction-request";
 import {
   formatDate,
   formatDateTime,
@@ -69,7 +70,12 @@ import {
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { ApproveDialog, FieldEditorDialog, RejectDialog } from "./document-dialogs";
+import {
+  ApproveDialog,
+  ExtractionRequestDialog,
+  FieldEditorDialog,
+  RejectDialog,
+} from "./document-dialogs";
 
 export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
   const router = useRouter();
@@ -78,6 +84,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
   const [editField, setEditField] = useState<FieldRecord | null>(null);
   const [approveOpen, setApproveOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [action, setAction] = useState<string | null>(null);
@@ -91,8 +98,15 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
     activeMembership?.role === "admin" ||
     activeMembership?.role === "member";
 
+  const requested = useMemo(
+    () => detail.fields.filter((field) => isRequestedField(field.field_key)),
+    [detail.fields],
+  );
   const fields = useMemo(
-    () => detail.fields.filter((field) => field.field_key !== "line_items"),
+    () =>
+      detail.fields.filter(
+        (field) => field.field_key !== "line_items" && !isRequestedField(field.field_key),
+      ),
     [detail.fields],
   );
   const failedValidations = detail.validations.filter((validation) => validation.status === "failed");
@@ -137,7 +151,10 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
     }
   }
 
-  const isImage = document.mime_type.startsWith("image/");
+  // Browsers cannot render TIFF or Office files.
+  const isImage = document.mime_type.startsWith("image/") && document.mime_type !== "image/tiff";
+  const canPreview = isImage || ["application/pdf", "text/plain"].includes(document.mime_type);
+  const canRequest = canManage && !isProcessing && !isApproved;
 
   return (
     <div className="space-y-5">
@@ -156,13 +173,16 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
               <span className="text-[10px] text-muted">Received {relativeTime(document.created_at)}</span>
             </div>
             <div className="mt-2.5 flex items-start gap-3">
-              <FileTypeIcon mime={document.mime_type} className="mt-1 size-9" />
+              <FileTypeIcon filename={document.filename} className="mt-1 size-9" />
               <div className="min-w-0">
                 <h1 className="max-w-[720px] truncate font-display text-[clamp(1.5rem,2.6vw,2rem)] font-semibold leading-tight tracking-[-0.03em] text-ink">
                   {document.filename}
                 </h1>
                 <p className="mt-1 text-[12px] text-muted">
-                  {document.vendor_name ?? "Vendor not extracted"}
+                  {document.vendor_name ??
+                    (document.extraction_instructions
+                      ? document.document_type_label
+                      : "Vendor not extracted")}
                   {document.document_number ? ` · ${document.document_number}` : ""}
                   {document.total_amount
                     ? ` · ${formatMoney(document.total_amount, document.currency)}`
@@ -264,6 +284,9 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 >
                   <RotateCcw /> Retry processing
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setRequestOpen(true)} disabled={!canRequest}>
+                  <Wand2 /> Change what is extracted
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={() => setDeleteOpen(true)}
@@ -291,6 +314,14 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
             The stored file is intact. Retrying creates a new attempt and keeps the failed run in the
             history.
           </p>
+        </Alert>
+      ) : null}
+
+      {document.processing_warnings.length > 0 ? (
+        <Alert tone="warning" icon={<AlertTriangle />} title="The extraction may be incomplete">
+          {document.processing_warnings.map((warning) => (
+            <p key={warning}>{warning}</p>
+          ))}
         </Alert>
       ) : null}
 
@@ -349,6 +380,13 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                   alt={`Scanned document ${document.filename}`}
                   className="mx-auto h-full max-w-full rounded-sm bg-white object-contain shadow-sm"
                 />
+              ) : !canPreview ? (
+                <EmptyState
+                  icon={<FileText />}
+                  title="No preview for this file type"
+                  description="Download the original to compare it with the extracted values."
+                  className="h-full border-0 bg-transparent"
+                />
               ) : (
                 <iframe
                   src={detail.file_url}
@@ -391,9 +429,39 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
 
           <Tabs value={tab} onValueChange={setTab}>
             <TabsContent value="fields" className="mt-0">
+              <div className="flex items-start justify-between gap-3 border-b border-line bg-paper-deep/25 px-4 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-[0.12em] text-muted">Your request</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-[11.5px] leading-relaxed text-ink-soft">
+                    {document.extraction_instructions ??
+                      "None. Only the standard fields were extracted."}
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setRequestOpen(true)}
+                  disabled={!canRequest}
+                >
+                  <Wand2 /> {document.extraction_instructions ? "Change" : "Ask for data"}
+                </Button>
+              </div>
+              {requested.length > 0 ? (
+                <div className="divide-y divide-line/70 border-b border-line">
+                  {requested.map((field) => (
+                    <FieldRow
+                      key={field.id}
+                      field={field}
+                      onEdit={() => setEditField(field)}
+                      editable
+                      currency={null}
+                    />
+                  ))}
+                </div>
+              ) : null}
               <div className="flex items-center justify-between border-b border-line bg-paper-deep/25 px-4 py-2">
                 <p className="text-[10px] uppercase tracking-[0.12em] text-muted">
-                  {fields.length} canonical fields
+                  {fields.length} standard field{fields.length === 1 ? "" : "s"}
                 </p>
                 <span className="inline-flex items-center gap-1 text-[9.5px] text-muted">
                   <Pencil className="size-2.5" /> click to correct
@@ -405,12 +473,12 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                     key={field.id}
                     field={field}
                     onEdit={() => setEditField(field)}
-                    editable={editableFields.has(field.field_key)}
+                    editable={isEditableField(field.field_key)}
                     currency={document.currency}
                   />
                 ))}
               </div>
-              {fields.length === 0 ? (
+              {fields.length === 0 && requested.length === 0 ? (
                 <EmptyState
                   icon={<Wand2 />}
                   title="No extracted fields"
@@ -523,12 +591,12 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    if (field && editableFields.has(field.field_key)) setEditField(field);
+                                    if (field && isEditableField(field.field_key)) setEditField(field);
                                     else setTab("fields");
                                   }}
                                   className="mt-1.5 inline-flex items-center gap-1 text-[10px] text-pine hover:underline"
                                 >
-                                  {fieldLabel(validation.field_key)} <ArrowRight className="size-2.5" />
+                                  {fieldLabel(validation.field_key, field?.label)} <ArrowRight className="size-2.5" />
                                 </button>
                               ) : null}
                             </div>
@@ -561,6 +629,15 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
         }}
         onSaved={() => router.refresh()}
       />
+      {requestOpen ? (
+        <ExtractionRequestDialog
+          documentId={document.id}
+          current={document.extraction_instructions}
+          open
+          onOpenChange={setRequestOpen}
+          onRequested={() => router.refresh()}
+        />
+      ) : null}
       <ApproveDialog
         detail={detail}
         open={approveOpen}
@@ -630,6 +707,10 @@ function FieldRow({
 }) {
   const confidence = field.confidence;
   const lowConfidence = confidence !== null && confidence < 0.65;
+  const requestedValue =
+    isRequestedField(field.field_key) && field.current_value
+      ? parseRequestedValue(field.current_value)
+      : null;
   const isAmount = ["subtotal", "tax_amount", "total_amount"].includes(field.field_key);
   const displayValue = isAmount && field.current_value
     ? formatMoney(field.current_value, currency)
@@ -640,7 +721,7 @@ function FieldRow({
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <p className="text-[9.5px] font-medium uppercase tracking-[0.09em] text-muted">
-            {fieldLabel(field.field_key)}
+            {fieldLabel(field.field_key, field.label)}
           </p>
           {field.human_modified ? (
             <span className="rounded-full bg-warning-soft px-1.5 py-px text-[8.5px] font-medium text-amber">
@@ -651,14 +732,41 @@ function FieldRow({
             <span className="text-[8.5px] text-danger">invalid</span>
           ) : null}
         </div>
-        <p
-          className={cn(
-            "mt-1 break-words text-[12.5px] leading-snug",
-            field.current_value ? "font-medium text-ink" : "italic text-muted/70",
-          )}
-        >
-          {displayValue || "Not extracted"}
-        </p>
+        {requestedValue?.kind === "table" ? (
+          <div className="mt-1.5 max-h-80 overflow-auto rounded-lg border border-line">
+            <table className="w-full text-left text-[10.5px]">
+              <thead className="sticky top-0 bg-paper-deep text-[9px] uppercase tracking-[0.08em] text-muted">
+                <tr>
+                  {requestedValue.columns.map((column) => (
+                    <th key={column} className="px-2.5 py-1.5 font-semibold">
+                      {column.replace(/_/g, " ")}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line/70">
+                {requestedValue.rows.map((row, index) => (
+                  <tr key={index}>
+                    {requestedValue.columns.map((column) => (
+                      <td key={column} className="px-2.5 py-1.5 align-top text-ink-soft">
+                        {row[column] || "—"}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p
+            className={cn(
+              "mt-1 whitespace-pre-line break-words text-[12.5px] leading-snug",
+              field.current_value ? "font-medium text-ink" : "italic text-muted/70",
+            )}
+          >
+            {displayValue || (field.label ? "Not found in the document" : "Not extracted")}
+          </p>
+        )}
         {field.evidence ? (
           <p className="mt-1 line-clamp-2 text-[9.5px] leading-relaxed text-muted/80">
             Source: {field.evidence}
@@ -686,7 +794,7 @@ function FieldRow({
             type="button"
             onClick={onEdit}
             className="rounded p-1 text-muted opacity-0 transition-opacity hover:bg-paper-deep hover:text-ink group-hover:opacity-100 focus:opacity-100"
-            aria-label={`Correct ${fieldLabel(field.field_key)}`}
+            aria-label={`Correct ${fieldLabel(field.field_key, field.label)}`}
           >
             <Pencil className="size-3" />
           </button>

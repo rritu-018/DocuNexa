@@ -40,7 +40,7 @@ export function Logo({
           tone === "light" ? "text-[#f4eddc]" : "text-ink",
         )}
       >
-        PaperTrail
+        DocuNexa
       </span>
       {showTag ? (
         <span

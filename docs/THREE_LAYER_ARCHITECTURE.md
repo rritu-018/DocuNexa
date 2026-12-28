@@ -1,12 +1,12 @@
 # Three-Layer Architecture: Frontend, Middleware, Backend
 
-This document splits PaperTrail into three layers:
+This document splits DocuNexa into three layers:
 
 1. **Frontend** — the Next.js web application users interact with.
 2. **Middleware** — third-party APIs and ML/model integrations: the Java pre-processing file-segregation API, the LLM API (OpenAI, Anthropic, or self-hosted), and the LoRA post-processing adaptation / self-hosted model platform.
-3. **Backend** — PaperTrail's own system of record and orchestration (Rust API, Rust worker, PostgreSQL, private storage), including the Docker containers from the production plan.
+3. **Backend** — DocuNexa's own system of record and orchestration (Rust API, Rust worker, PostgreSQL, private storage), including the Docker containers from the production plan.
 
-> **Status:** this is a target architecture proposal. In the repository today, there is no separate middleware service, no Java API, no Anthropic adapter, no LoRA adapter and no self-hosted model training pipeline. The current codebase has a Rust API/worker with a deterministic extractor and an optional OpenAI-compatible provider call in `backend/crates/papertrail-server/src/providers.rs`. Sections below mark clearly what exists versus what is proposed.
+> **Status:** this is a target architecture proposal. In the repository today, there is no separate middleware service, no Java API, no Anthropic adapter, no LoRA adapter and no self-hosted model training pipeline. The current codebase has a Rust API/worker with a deterministic extractor and an optional OpenAI-compatible provider call in `backend/crates/docunexa-server/src/providers.rs`. Sections below mark clearly what exists versus what is proposed.
 
 Related documents:
 - [`BACKEND_DOCKERIZATION.md`](BACKEND_DOCKERIZATION.md) — container implementation details.
@@ -22,7 +22,7 @@ Related documents:
 | **Middleware** | Third-party APIs and model integrations: Java pre-processing segregation, LLM extraction providers, LoRA post-processing segregation, self-hosted model serving/training | No | Backend (service calls); external providers or self-hosted GPU inference | Separate middleware deployment (see Section 4.5); not in the backend Compose stack |
 | **Backend** | Auth, workspace isolation, document records, upload validation, job queue, OCR, validation rules, human review, duplicates, exports, audit, file storage | **Yes** | PostgreSQL, private storage, middleware, frontend | `db`, `api`, `worker` |
 
-Core rule: **data and decisions live in the backend; external intelligence and third-party calls live in middleware.** The frontend never talks directly to middleware or to an LLM provider, and middleware never writes directly to PaperTrail's database.
+Core rule: **data and decisions live in the backend; external intelligence and third-party calls live in middleware.** The frontend never talks directly to middleware or to an LLM provider, and middleware never writes directly to DocuNexa's database.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -31,7 +31,7 @@ Core rule: **data and decisions live in the backend; external intelligence and t
 │  marketing/auth/app pages · server components · client actions      │
 │  calls only /api/v1/* on the backend (proxied same-origin)          │
 └───────────────────────────────┬─────────────────────────────────────┘
-                                │ HTTPS, pt_session cookie
+                                │ HTTPS, dn_session cookie
                                 ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │ BACKEND                                                             │
@@ -62,7 +62,7 @@ Core rule: **data and decisions live in the backend; external intelligence and t
 | Piece | Files | Role |
 | --- | --- | --- |
 | Routes | `src/app/` | Marketing/legal, auth pages (`login`, `signup`, `forgot-password`, `reset-password`), and workspace pages (`/app`, documents, review, duplicates, exports, activity, settings) |
-| Server API client | `src/lib/api/server.ts` | Calls the backend from server components, forwards `pt_session` / `pt_workspace` cookies, redirects unauthenticated users |
+| Server API client | `src/lib/api/server.ts` | Calls the backend from server components, forwards `dn_session` / `dn_workspace` cookies, redirects unauthenticated users |
 | Browser API client | `src/lib/api/client.ts` | Same-origin fetch for interactive mutations and validation error mapping |
 | Types | `src/lib/api/types.ts` | Shared request/response DTO shapes mirroring the backend |
 | Field metadata | `src/lib/document-fields.ts` | Field labels/grouping used in review forms |
@@ -114,7 +114,7 @@ Design notes:
 - **Not authoritative:** the backend keeps its existing magic-byte/PDF-trailer upload validation and remains the final gate for accepted document types. Java output is stored as preprocessing evidence/classification and drives worker routing.
 - **Where it runs:** ideally as a step at the start of the `process_document` job (after upload validation, before OCR/extraction), so retries are durable and the upload request stays fast. A synchronous call from the upload endpoint is possible but increases upload latency and failure coupling.
 - **Failure handling:** retryable errors mark the job for backoff/retry; after max attempts the document fails with a clear processing state. Never accept a file solely because Java returned success, and never drop a valid upload silently.
-- **Deployment:** container `middleware-java-preprocess` (or an independently deployed Java service) on the private network. It is stateless and needs no PaperTrail database access.
+- **Deployment:** container `middleware-java-preprocess` (or an independently deployed Java service) on the private network. It is stateless and needs no DocuNexa database access.
 
 ### 3.2 LLM API — extraction provider
 
@@ -132,8 +132,8 @@ Target gateway behavior (single `middleware-gateway` service or provider adapter
 - Return the provider/model/version alongside the result so the backend can store it in extraction-run/audit metadata and the UI can label which provider produced a result.
 
 Current vs target:
-- **Current:** `papertrail-server/src/providers.rs` directly performs OCR/text handling and calls an OpenAI-compatible endpoint when configured (`PAPERTRAIL_PROVIDER=openai|auto`), with deterministic rules as the default. No Anthropic support exists yet.
-- **Target:** the call moves behind the middleware gateway. The deterministic rules extractor remains in the backend (`papertrail-core`) as a safe default/fallback, because it is internal logic, not a third-party API.
+- **Current:** `docunexa-server/src/providers.rs` directly performs OCR/text handling and calls an OpenAI-compatible endpoint when configured (`DOCUNEXA_PROVIDER=openai|auto`), with deterministic rules as the default. No Anthropic support exists yet.
+- **Target:** the call moves behind the middleware gateway. The deterministic rules extractor remains in the backend (`docunexa-core`) as a safe default/fallback, because it is internal logic, not a third-party API.
 
 ### 3.3 LoRA adaptation — post-processing segregation
 
@@ -150,7 +150,7 @@ Proposed responsibilities:
   "labels": [
     { "key": "routing_lane", "value": "ap_invoices", "confidence": 0.88 }
   ],
-  "adapter": "papertrail-postprocess-v3",
+  "adapter": "docunexa-postprocess-v3",
   "base_model": "…"
 }
 ```
@@ -186,14 +186,14 @@ The backend only depends on one stable middleware contract. Switching from A to 
 
 ## 4. Backend layer
 
-**Directories:** `backend/` (Rust Cargo workspace: `crates/papertrail-core`, `crates/papertrail-server`, `migrations/`).
+**Directories:** `backend/` (Rust Cargo workspace: `crates/docunexa-core`, `crates/docunexa-server`, `migrations/`).
 
 ### 4.1 Responsibilities and module mapping
 
 | Responsibility | Where it lives |
 | --- | --- |
-| Domain models, amount parsing, validation rules, duplicate scoring, CSV rules | `crates/papertrail-core/src/` (`models`, `extraction`, `validation`, `duplicates`, `csv`) |
-| HTTP API routes and DTOs | `crates/papertrail-server/src/routes/` (`auth`, `workspaces`, `settings`, `documents`, `review`) |
+| Domain models, amount parsing, validation rules, duplicate scoring, CSV rules | `crates/docunexa-core/src/` (`models`, `extraction`, `validation`, `duplicates`, `csv`) |
+| HTTP API routes and DTOs | `crates/docunexa-server/src/routes/` (`auth`, `workspaces`, `settings`, `documents`, `review`) |
 | Auth, password hashing, sessions, cookies, CSRF/origin guard | `auth.rs`, `middleware.rs`, `routes/auth.rs` |
 | Document services, job queue, worker loop, audit, seed | `services/` (`documents`, `jobs`, `worker`, `audit`, `seed`) |
 | OCR + extraction providers | `providers.rs`; OCR uses local Poppler/Tesseract in the worker image. Target: external/LLM calls move to middleware; deterministic extraction stays here |
@@ -240,10 +240,10 @@ Backend runtime topology:
 | Job queue producer (`enqueue_process`, `enqueue_export`) | `api` | Writes `processing_jobs` rows in the same transaction as document/export creation |
 | Job claiming, leases, retries, stale recovery, processing loop | `worker` | Uses `FOR UPDATE SKIP LOCKED`, 30-minute lease, 3 attempts, 60-second recovery sweep |
 | OCR local tooling (`pdftotext`/Poppler, Tesseract) | `worker` | Installed in the backend image; not a third-party API |
-| Deterministic extraction rules, validation, duplicate scoring, CSV generation | `papertrail-core`, used by `worker` (and validation endpoints in `api`) | Internal logic; stays in backend even after middleware split |
+| Deterministic extraction rules, validation, duplicate scoring, CSV generation | `docunexa-core`, used by `worker` (and validation endpoints in `api`) | Internal logic; stays in backend even after middleware split |
 | Middleware client adapter (target) | `worker` (and possibly `api` for synchronous actions) | Calls Java pre-process, LLM gateway, LoRA service; holds only middleware service token/URL, not provider API keys |
 | File storage adapter | `api` and `worker` | Shared private storage; local volume or Vercel Blob |
-| `PAPERTRAIL_*` config, secrets, structured logs, metrics | `api` and `worker` | Config loaded from environment; no secrets baked into images |
+| `DOCUNEXA_*` config, secrets, structured logs, metrics | `api` and `worker` | Config loaded from environment; no secrets baked into images |
 | Seed/demo fixtures | Not in production | `seed` binary exists in the same image for local/demo use |
 
 ### 4.4 Target processing flow with middleware
@@ -273,7 +273,7 @@ Not yet implemented in `config.rs`; these would be added when the middleware cli
 - `MIDDLEWARE_SERVICE_TOKEN` (or mTLS certs) — service-to-service auth; never exposed to the frontend.
 - Per-call timeouts/retry budgets aligned with job retries (pre-processing before OCR, LLM extraction, LoRA post-processing after validation).
 - Provider/route selection flags owned by middleware; the backend records the returned provider/model/adapter version in extraction runs/audit metadata.
-- In the target split, provider keys such as `OPENAI_API_KEY` move out of backend deployment secrets into middleware; the backend keeps `PAPERTRAIL_SIGNING_SECRET` for its own signed file URLs and DB credentials.
+- In the target split, provider keys such as `OPENAI_API_KEY` move out of backend deployment secrets into middleware; the backend keeps `DOCUNEXA_SIGNING_SECRET` for its own signed file URLs and DB credentials.
 
 ---
 

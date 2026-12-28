@@ -48,8 +48,11 @@ export function SeverityBadge({ severity }: { severity: string }) {
   );
 }
 
-export function FileTypeIcon({ mime, className }: { mime?: string | null; className?: string }) {
-  const isImage = mime?.startsWith("image/");
+const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp", "gif"];
+
+export function FileTypeIcon({ filename, className }: { filename: string; className?: string }) {
+  const extension = filename.includes(".") ? (filename.split(".").pop() ?? "").toLowerCase() : "";
+  const isImage = IMAGE_EXTENSIONS.includes(extension);
   return (
     <span
       className={cn(
@@ -58,7 +61,7 @@ export function FileTypeIcon({ mime, className }: { mime?: string | null; classN
         className,
       )}
     >
-      {isImage ? "IMG" : "PDF"}
+      {isImage ? "IMG" : extension.slice(0, 4) || "FILE"}
     </span>
   );
 }

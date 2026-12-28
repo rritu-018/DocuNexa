@@ -1,4 +1,4 @@
-# Production stack for PaperTrail (PostgreSQL + Rust API + Rust worker + Next.js web).
+# Production stack for DocuNexa (PostgreSQL + Rust API + Rust worker + Next.js web).
 #
 # Standalone VPS:
 #   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
@@ -10,33 +10,36 @@
 # The API and worker are not published on the host. Browser traffic only
 # reaches `web`; the Next.js server proxies /api/* to `api` over the compose
 # network. Put HTTPS (Coolify's Traefik/Caddy on the host) in front of `web`.
-name: papertrail
+name: docunexa
 
 x-backend-env: &backend-env
-  PAPERTRAIL_ENV: production
-  PAPERTRAIL_BIND: 0.0.0.0:8080
-  PAPERTRAIL_PUBLIC_ORIGIN: "${PAPERTRAIL_PUBLIC_ORIGIN:?set PAPERTRAIL_PUBLIC_ORIGIN for example https://app.example.com}"
-  PAPERTRAIL_SIGNING_SECRET: "${PAPERTRAIL_SIGNING_SECRET:?set PAPERTRAIL_SIGNING_SECRET with 32 or more random characters}"
-  PAPERTRAIL_COOKIE_SECURE: "true"
-  DATABASE_URL: postgres://${POSTGRES_USER:-papertrail}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-papertrail}
-  PAPERTRAIL_DB_MAX_CONNECTIONS: ${PAPERTRAIL_DB_MAX_CONNECTIONS:-10}
-  PAPERTRAIL_STORAGE_ROOT: /data/documents
-  PAPERTRAIL_STORAGE_BACKEND: ${PAPERTRAIL_STORAGE_BACKEND:-local}
+  DOCUNEXA_ENV: production
+  DOCUNEXA_BIND: 0.0.0.0:8080
+  DOCUNEXA_PUBLIC_ORIGIN: "${DOCUNEXA_PUBLIC_ORIGIN:?set DOCUNEXA_PUBLIC_ORIGIN for example https://app.example.com}"
+  DOCUNEXA_SIGNING_SECRET: "${DOCUNEXA_SIGNING_SECRET:?set DOCUNEXA_SIGNING_SECRET with 32 or more random characters}"
+  DOCUNEXA_COOKIE_SECURE: "true"
+  DATABASE_URL: postgres://${POSTGRES_USER:-docunexa}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-docunexa}
+  DOCUNEXA_DB_MAX_CONNECTIONS: ${DOCUNEXA_DB_MAX_CONNECTIONS:-10}
+  DOCUNEXA_STORAGE_ROOT: /data/documents
+  DOCUNEXA_STORAGE_BACKEND: ${DOCUNEXA_STORAGE_BACKEND:-local}
   BLOB_READ_WRITE_TOKEN: ${BLOB_READ_WRITE_TOKEN:-}
-  PAPERTRAIL_PROVIDER: ${PAPERTRAIL_PROVIDER:-deterministic}
+  DOCUNEXA_PROVIDER: ${DOCUNEXA_PROVIDER:-deterministic}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
   OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
   OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
-  PAPERTRAIL_MAX_UPLOAD_MB: ${PAPERTRAIL_MAX_UPLOAD_MB:-15}
-  PAPERTRAIL_MAX_FILES_PER_UPLOAD: ${PAPERTRAIL_MAX_FILES_PER_UPLOAD:-10}
-  PAPERTRAIL_OCR_TIMEOUT_SECONDS: ${PAPERTRAIL_OCR_TIMEOUT_SECONDS:-90}
-  PAPERTRAIL_AI_TIMEOUT_SECONDS: ${PAPERTRAIL_AI_TIMEOUT_SECONDS:-60}
-  PAPERTRAIL_SESSION_TTL_HOURS: ${PAPERTRAIL_SESSION_TTL_HOURS:-720}
-  PAPERTRAIL_DEMO_ENABLED: ${PAPERTRAIL_DEMO_ENABLED:-false}
-  PAPERTRAIL_EXTRA_ORIGINS: ${PAPERTRAIL_EXTRA_ORIGINS:-}
-  PAPERTRAIL_METRICS_TOKEN: ${PAPERTRAIL_METRICS_TOKEN:-}
-  PAPERTRAIL_LOG_FORMAT: json
-  RUST_LOG: ${RUST_LOG:-info,papertrail_server=info,sqlx=warn}
+  DOCUNEXA_MAX_UPLOAD_MB: ${DOCUNEXA_MAX_UPLOAD_MB:-15}
+  DOCUNEXA_MAX_FILES_PER_UPLOAD: ${DOCUNEXA_MAX_FILES_PER_UPLOAD:-10}
+  DOCUNEXA_OCR_TIMEOUT_SECONDS: ${DOCUNEXA_OCR_TIMEOUT_SECONDS:-90}
+  DOCUNEXA_AI_TIMEOUT_SECONDS: ${DOCUNEXA_AI_TIMEOUT_SECONDS:-60}
+  DOCUNEXA_OCR_LANGUAGES: ${DOCUNEXA_OCR_LANGUAGES:-eng}
+  DOCUNEXA_OCR_MAX_PAGES: ${DOCUNEXA_OCR_MAX_PAGES:-50}
+  DOCUNEXA_AI_MAX_CHARS: ${DOCUNEXA_AI_MAX_CHARS:-200000}
+  DOCUNEXA_SESSION_TTL_HOURS: ${DOCUNEXA_SESSION_TTL_HOURS:-720}
+  DOCUNEXA_DEMO_ENABLED: ${DOCUNEXA_DEMO_ENABLED:-false}
+  DOCUNEXA_EXTRA_ORIGINS: ${DOCUNEXA_EXTRA_ORIGINS:-}
+  DOCUNEXA_METRICS_TOKEN: ${DOCUNEXA_METRICS_TOKEN:-}
+  DOCUNEXA_LOG_FORMAT: json
+  RUST_LOG: ${RUST_LOG:-info,docunexa_server=info,sqlx=warn}
 
 x-backend-build: &backend-build
   context: ./backend
@@ -47,9 +50,9 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-papertrail}
+      POSTGRES_USER: ${POSTGRES_USER:-docunexa}
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set a strong POSTGRES_PASSWORD and URL-encode it for DATABASE_URL}"
-      POSTGRES_DB: ${POSTGRES_DB:-papertrail}
+      POSTGRES_DB: ${POSTGRES_DB:-docunexa}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -69,7 +72,7 @@ services:
 
   api:
     build: *backend-build
-    image: ${PAPERTRAIL_BACKEND_IMAGE:-papertrail-backend:local}
+    image: ${DOCUNEXA_BACKEND_IMAGE:-docunexa-backend:local}
     restart: unless-stopped
     command: ["/usr/local/bin/api"]
     environment: *backend-env
@@ -95,12 +98,12 @@ services:
 
   worker:
     build: *backend-build
-    image: ${PAPERTRAIL_BACKEND_IMAGE:-papertrail-backend:local}
+    image: ${DOCUNEXA_BACKEND_IMAGE:-docunexa-backend:local}
     restart: unless-stopped
     command: ["/usr/local/bin/worker"]
     environment:
       <<: *backend-env
-      PAPERTRAIL_WORKER_CONCURRENCY: ${PAPERTRAIL_WORKER_CONCURRENCY:-2}
+      DOCUNEXA_WORKER_CONCURRENCY: ${DOCUNEXA_WORKER_CONCURRENCY:-2}
     # Wait for the API so migrations have already run before the worker boots.
     depends_on:
       db:
@@ -126,11 +129,11 @@ services:
       dockerfile: Dockerfile
       args:
         # Baked into the Next.js standalone rewrite at build time.
-        PAPERTRAIL_API_PROXY_URL: http://api:8080
-    image: ${PAPERTRAIL_WEB_IMAGE:-papertrail-web:local}
+        DOCUNEXA_API_PROXY_URL: http://api:8080
+    image: ${DOCUNEXA_WEB_IMAGE:-docunexa-web:local}
     restart: unless-stopped
     environment:
-      PAPERTRAIL_API_URL: http://api:8080
+      DOCUNEXA_API_URL: http://api:8080
       NODE_ENV: production
     depends_on:
       api:
@@ -138,7 +141,7 @@ services:
     # Loopback-only by default so a host reverse proxy (or Coolify's proxy
     # network) can reach it without exposing Next.js directly to the internet.
     ports:
-      - "127.0.0.1:${PAPERTRAIL_WEB_PORT:-3000}:3000"
+      - "127.0.0.1:${DOCUNEXA_WEB_PORT:-3000}:3000"
     expose:
       - "3000"
     healthcheck:

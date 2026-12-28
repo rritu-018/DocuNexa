@@ -1,6 +1,6 @@
 # Backend Dockerization — Implementation Guide
 
-This document explains how the PaperTrail backend is containerised, which containers make up the production stack, and how to build and run them. For the step-by-step server rollout, see [`DEPLOYMENT_PLAN.md`](DEPLOYMENT_PLAN.md).
+This document explains how the DocuNexa backend is containerised, which containers make up the production stack, and how to build and run them. For the step-by-step server rollout, see [`DEPLOYMENT_PLAN.md`](DEPLOYMENT_PLAN.md).
 
 > Status: `docker-compose.prod.yml` in the repository root has been validated with `docker compose config`. No live Hostinger deployment was performed as part of writing this guide.
 
@@ -19,8 +19,8 @@ This document explains how the PaperTrail backend is containerised, which contai
 
 The backend is a Cargo workspace with two crates:
 
-- `papertrail-core` — models, parsing, validation, duplicate scoring, CSV rules.
-- `papertrail-server` — Axum API, SQLx persistence, auth, storage, providers, worker, seed tool; builds the `api`, `worker` and `seed` binaries.
+- `docunexa-core` — models, parsing, validation, duplicate scoring, CSV rules.
+- `docunexa-server` — Axum API, SQLx persistence, auth, storage, providers, worker, seed tool; builds the `api`, `worker` and `seed` binaries.
 
 ---
 
@@ -60,7 +60,7 @@ The backend is a Cargo workspace with two crates:
 Notes:
 
 - **One backend image, three binaries.** `api`, `worker` and `seed` live in the same image because they share config parsing, DB, storage and domain code, and the worker needs Poppler + Tesseract. Build once, run as different commands.
-- **The API is not exposed publicly.** The browser talks to `web` only; Next.js server components call `PAPERTRAIL_API_URL=http://api:8080` internally, and browser `/api/*` requests are rewritten to `http://api:8080` by the build-time Next.js rewrite. Keeping everything on one origin means session cookies (`HttpOnly`, `SameSite=Lax`, `Secure`) work without cross-site CORS.
+- **The API is not exposed publicly.** The browser talks to `web` only; Next.js server components call `DOCUNEXA_API_URL=http://api:8080` internally, and browser `/api/*` requests are rewritten to `http://api:8080` by the build-time Next.js rewrite. Keeping everything on one origin means session cookies (`HttpOnly`, `SameSite=Lax`, `Secure`) work without cross-site CORS.
 - **Worker healthcheck is disabled in production Compose.** The runtime image's baked-in healthcheck calls the API's `/health/ready` on `:8080`, but the worker starts no HTTP server. Leaving it enabled makes the worker show as permanently `unhealthy`. Liveness for the worker currently comes from the container restart policy, logs and queue metrics; there is no heartbeat (documented limitation).
 - **`seed` is intentionally not in production Compose.** It is a local/demo utility. Production user creation uses the normal signup flow; demo seeding against production requires a non-demo `SEED_PASSWORD` and is not part of this stack.
 
@@ -70,17 +70,17 @@ Notes:
 
 `backend/Dockerfile`:
 
-1. **Builder stage (`rust:1-bookworm`)** — copies `Cargo.toml`, `Cargo.lock`, `crates/` and `migrations/`; runs `cargo build --release --locked -p papertrail-server --bins`.
-2. **Runtime stage (`debian:bookworm-slim`)** — installs `ca-certificates`, `curl`, `poppler-utils`, `tesseract-ocr` (used by OCR at runtime), creates non-root user `papertrail` (UID/GID `1001`), creates `/data/documents` owned by that user, copies the three binaries.
-3. Sets defaults `PAPERTRAIL_BIND=0.0.0.0:8080`, `PAPERTRAIL_STORAGE_ROOT=/data/documents`, `PAPERTRAIL_ENV=development` (overridden to `production` by Compose), exposes `8080`, runs as `papertrail`, default command `/usr/local/bin/api`.
+1. **Builder stage (`rust:1-bookworm`)** — copies `Cargo.toml`, `Cargo.lock`, `crates/` and `migrations/`; runs `cargo build --release --locked -p docunexa-server --bins`.
+2. **Runtime stage (`debian:bookworm-slim`)** — installs `ca-certificates`, `curl`, `poppler-utils`, `tesseract-ocr` (used by OCR at runtime), creates non-root user `docunexa` (UID/GID `1001`), creates `/data/documents` owned by that user, copies the three binaries.
+3. Sets defaults `DOCUNEXA_BIND=0.0.0.0:8080`, `DOCUNEXA_STORAGE_ROOT=/data/documents`, `DOCUNEXA_ENV=development` (overridden to `production` by Compose), exposes `8080`, runs as `docunexa`, default command `/usr/local/bin/api`.
 
 Build the backend image directly (same command CI/deploy uses):
 
 ```bash
-docker build -t papertrail-backend:local ./backend
+docker build -t docunexa-backend:local ./backend
 ```
 
-Production config is **only** supplied through environment variables/secrets at runtime. No secrets are baked into the image. The frontend image is different: `PAPERTRAIL_API_PROXY_URL` is a build argument because Next.js bakes rewrites into the standalone build. In the Compose stack it must be `http://api:8080` (already the default in the Dockerfile and set explicitly in `docker-compose.prod.yml`).
+Production config is **only** supplied through environment variables/secrets at runtime. No secrets are baked into the image. The frontend image is different: `DOCUNEXA_API_PROXY_URL` is a build argument because Next.js bakes rewrites into the standalone build. In the Compose stack it must be `http://api:8080` (already the default in the Dockerfile and set explicitly in `docker-compose.prod.yml`).
 
 Optional image-size/security improvements (not required for first deployment):
 
@@ -97,46 +97,46 @@ Copy the values below into `.env.production` for a standalone VPS, or into Cooli
 
 ```dotenv
 # Database credentials (use hex to avoid URL-encoding issues in DATABASE_URL)
-POSTGRES_USER=papertrail
+POSTGRES_USER=docunexa
 POSTGRES_PASSWORD=<output of: openssl rand -hex 24>
-POSTGRES_DB=papertrail
+POSTGRES_DB=docunexa
 
 # Public URL of the web origin, no trailing slash
-PAPERTRAIL_PUBLIC_ORIGIN=https://app.example.com
+DOCUNEXA_PUBLIC_ORIGIN=https://app.example.com
 
 # 32+ random characters; signs private file URLs
-PAPERTRAIL_SIGNING_SECRET=<output of: openssl rand -base64 48>
+DOCUNEXA_SIGNING_SECRET=<output of: openssl rand -base64 48>
 
 # Extraction provider: deterministic (default), auto, or openai
-PAPERTRAIL_PROVIDER=deterministic
+DOCUNEXA_PROVIDER=deterministic
 # OPENAI_API_KEY=...
 # OPENAI_BASE_URL=https://api.openai.com/v1
 # OPENAI_MODEL=gpt-4o-mini
 
 # Demo endpoint (leave false in production unless you want public demo workspaces)
-PAPERTRAIL_DEMO_ENABLED=false
+DOCUNEXA_DEMO_ENABLED=false
 
 # Optional bearer token for /metrics
-# PAPERTRAIL_METRICS_TOKEN=<random token>
+# DOCUNEXA_METRICS_TOKEN=<random token>
 
 # Optional private storage via Vercel Blob instead of local volume
-# PAPERTRAIL_STORAGE_BACKEND=vercel-blob
+# DOCUNEXA_STORAGE_BACKEND=vercel-blob
 # BLOB_READ_WRITE_TOKEN=...
 ```
 
-Important production invariants enforced in `backend/crates/papertrail-server/src/config.rs`:
+Important production invariants enforced in `backend/crates/docunexa-server/src/config.rs`:
 
 | Variable | Production behaviour |
 | --- | --- |
-| `PAPERTRAIL_ENV=production` | Enables production checks and JSON log defaults. Set by Compose. |
-| `PAPERTRAIL_SIGNING_SECRET` | Required, at least 32 characters. |
-| `PAPERTRAIL_COOKIE_SECURE` | Must be `true`; Compose sets this. |
+| `DOCUNEXA_ENV=production` | Enables production checks and JSON log defaults. Set by Compose. |
+| `DOCUNEXA_SIGNING_SECRET` | Required, at least 32 characters. |
+| `DOCUNEXA_COOKIE_SECURE` | Must be `true`; Compose sets this. |
 | `DATABASE_URL` | Built by Compose from `POSTGRES_*`; if your password contains characters such as `@ : / # ? %`, URL-encode it or use a hex password. |
-| `PAPERTRAIL_PUBLIC_ORIGIN` | Used for origin/CSRF checks; must be the exact HTTPS origin users visit. |
-| `PAPERTRAIL_DEV_EXPOSE_RESET_TOKEN` | Forced off in production. There is no outbound email integration, so the forgot-password flow cannot deliver tokens in production yet. |
-| `PAPERTRAIL_EXTRA_ORIGINS` | Optional comma-separated extra origins allowed for credentialed requests. |
+| `DOCUNEXA_PUBLIC_ORIGIN` | Used for origin/CSRF checks; must be the exact HTTPS origin users visit. |
+| `DOCUNEXA_DEV_EXPOSE_RESET_TOKEN` | Forced off in production. There is no outbound email integration, so the forgot-password flow cannot deliver tokens in production yet. |
+| `DOCUNEXA_EXTRA_ORIGINS` | Optional comma-separated extra origins allowed for credentialed requests. |
 
-Other supported variables (`PAPERTRAIL_MAX_UPLOAD_MB`, `PAPERTRAIL_MAX_FILES_PER_UPLOAD`, `PAPERTRAIL_WORKER_CONCURRENCY`, `PAPERTRAIL_LOG_FORMAT`, `RUST_LOG`, etc.) are wired in `docker-compose.prod.yml` with sensible defaults.
+Other supported variables (`DOCUNEXA_MAX_UPLOAD_MB`, `DOCUNEXA_MAX_FILES_PER_UPLOAD`, `DOCUNEXA_WORKER_CONCURRENCY`, `DOCUNEXA_LOG_FORMAT`, `RUST_LOG`, etc.) are wired in `docker-compose.prod.yml` with sensible defaults.
 
 ---
 
@@ -148,13 +148,13 @@ From the repository root on the server (or locally for verification):
 # 1. Create secrets file (never commit it)
 cp /dev/null .env.production
 cat > .env.production <<'EOF'
-POSTGRES_USER=papertrail
+POSTGRES_USER=docunexa
 POSTGRES_PASSWORD=replace-with-openssl-rand-hex-24
-POSTGRES_DB=papertrail
-PAPERTRAIL_PUBLIC_ORIGIN=https://app.example.com
-PAPERTRAIL_SIGNING_SECRET=replace-with-openssl-rand-base64-48
-PAPERTRAIL_PROVIDER=deterministic
-PAPERTRAIL_DEMO_ENABLED=false
+POSTGRES_DB=docunexa
+DOCUNEXA_PUBLIC_ORIGIN=https://app.example.com
+DOCUNEXA_SIGNING_SECRET=replace-with-openssl-rand-base64-48
+DOCUNEXA_PROVIDER=deterministic
+DOCUNEXA_DEMO_ENABLED=false
 EOF
 chmod 600 .env.production
 
@@ -195,8 +195,8 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 ### Storage and permissions
 
 - The named volume `files` is mounted at `/data/documents` in both `api` and `worker` and is shared by both.
-- On first creation, Docker copies ownership from the image (`papertrail:papertrail`, UID/GID `1001`) into the named volume. If you replace it with a host bind mount, run `chown -R 1001:1001 /path/on/host` first or the non-root process cannot write uploads/exports.
-- Local storage is not encrypted at rest by the application. Use an encrypted VPS disk and back up the volume; alternatively set `PAPERTRAIL_STORAGE_BACKEND=vercel-blob` with `BLOB_READ_WRITE_TOKEN` to store private objects in Vercel Blob.
+- On first creation, Docker copies ownership from the image (`docunexa:docunexa`, UID/GID `1001`) into the named volume. If you replace it with a host bind mount, run `chown -R 1001:1001 /path/on/host` first or the non-root process cannot write uploads/exports.
+- Local storage is not encrypted at rest by the application. Use an encrypted VPS disk and back up the volume; alternatively set `DOCUNEXA_STORAGE_BACKEND=vercel-blob` with `BLOB_READ_WRITE_TOKEN` to store private objects in Vercel Blob.
 - Uploads and generated CSV exports both live on this volume, so back up PostgreSQL and the files volume as a pair.
 
 ---
@@ -206,20 +206,20 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 - Only `web` should be reachable from the internet, through a TLS-terminating reverse proxy on ports 80/443.
 - `api` (`8080`) and `db` (`5432`) are `expose`-only in Compose — no host port mapping. Do not publish them.
 - Because the frontend proxies `/api/*` internally, users need only one hostname (`https://app.example.com`). TLS terminates at the proxy; the proxy talks HTTP to `web:3000`.
-- Set `PAPERTRAIL_PUBLIC_ORIGIN` to that exact HTTPS origin (no trailing slash, no `www` mismatch). Origin/CSRF checks compare against it.
+- Set `DOCUNEXA_PUBLIC_ORIGIN` to that exact HTTPS origin (no trailing slash, no `www` mismatch). Origin/CSRF checks compare against it.
 - If you later split the API onto its own hostname, you must configure CORS/origins and cookie domain accordingly; the default single-origin setup avoids that complexity.
 
 ---
 
 ## 7. Security hardening checklist
 
-- [ ] `PAPERTRAIL_ENV=production`, secure cookies enabled (enforced), strong `PAPERTRAIL_SIGNING_SECRET`, strong database password.
+- [ ] `DOCUNEXA_ENV=production`, secure cookies enabled (enforced), strong `DOCUNEXA_SIGNING_SECRET`, strong database password.
 - [ ] No `POSTGRES_PORT` or API `8080` published to the host.
 - [ ] `.env.production` is `chmod 600`, owned by the deploy user, and not committed.
 - [ ] Firewall allows only SSH (key-only), 80 and 443; restrict the Coolify dashboard port (`8000`) to your IP or tunnel it over SSH.
 - [ ] HTTPS with a valid certificate; HTTP redirects to HTTPS at the proxy.
-- [ ] `PAPERTRAIL_DEMO_ENABLED=false` unless you deliberately want public demo workspaces.
-- [ ] Protect `/metrics` with `PAPERTRAIL_METRICS_TOKEN` if you expose or scrape it outside the host.
+- [ ] `DOCUNEXA_DEMO_ENABLED=false` unless you deliberately want public demo workspaces.
+- [ ] Protect `/metrics` with `DOCUNEXA_METRICS_TOKEN` if you expose or scrape it outside the host.
 - [ ] OS updates and container image updates are applied regularly.
 - [ ] Database and files backups run on a schedule and have been restore-tested.
 - [ ] SSH password login disabled; root login restricted to keys or disabled.
@@ -230,8 +230,8 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 
 - `GET /health` — process liveness (JSON, version, uptime).
 - `GET /health/ready` — checks PostgreSQL and the storage objects directory; returns `503` when degraded. Used by the Compose API healthcheck.
-- `GET /metrics` — optional bearer token via `PAPERTRAIL_METRICS_TOKEN`; includes queue depth/running jobs and processing counters. Since the API is internal-only, scrape it from the compose network (or publish it behind the proxy only if protected).
-- Logs use JSON (`PAPERTRAIL_LOG_FORMAT=json`) in production; Docker rotates them with `max-size: 10m`, `max-file: 3`.
+- `GET /metrics` — optional bearer token via `DOCUNEXA_METRICS_TOKEN`; includes queue depth/running jobs and processing counters. Since the API is internal-only, scrape it from the compose network (or publish it behind the proxy only if protected).
+- Logs use JSON (`DOCUNEXA_LOG_FORMAT=json`) in production; Docker rotates them with `max-size: 10m`, `max-file: 3`.
 - Worker liveness: watch container status/logs and the `/metrics` queue gauges. A crashed worker container is restarted by `restart: unless-stopped`; jobs left in `running` after a crash are reclaimed by the stale-lease recovery after the 30-minute lease, so expect a delay rather than instant failover.
 
 ---
@@ -241,9 +241,9 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | `api` is `unhealthy`, `/health/ready` returns 503 | DB not reachable or storage directory missing/unwritable | Check `db` health and `docker compose logs db api`; verify the `files` volume and UID 1001 ownership. |
-| `api` won't start, config error about signing secret / secure cookies | `PAPERTRAIL_ENV=production` with weak/missing secret, or `PAPERTRAIL_COOKIE_SECURE=false` | Provide a 32+ character `PAPERTRAIL_SIGNING_SECRET`; keep secure cookies enabled and use HTTPS. |
-| Login succeeds but cookie is not stored | Visiting via `http://` or wrong hostname | Use the exact HTTPS `PAPERTRAIL_PUBLIC_ORIGIN`. |
-| Upload rejected with `413` | Batch exceeds body limit | Increase `PAPERTRAIL_MAX_UPLOAD_MB` / lower batch size; restart. |
+| `api` won't start, config error about signing secret / secure cookies | `DOCUNEXA_ENV=production` with weak/missing secret, or `DOCUNEXA_COOKIE_SECURE=false` | Provide a 32+ character `DOCUNEXA_SIGNING_SECRET`; keep secure cookies enabled and use HTTPS. |
+| Login succeeds but cookie is not stored | Visiting via `http://` or wrong hostname | Use the exact HTTPS `DOCUNEXA_PUBLIC_ORIGIN`. |
+| Upload rejected with `413` | Batch exceeds body limit | Increase `DOCUNEXA_MAX_UPLOAD_MB` / lower batch size; restart. |
 | `worker` shows `unhealthy` in a custom compose file | Container uses the API image healthcheck on `:8080` | Disable the healthcheck for the worker service (already done in `docker-compose.prod.yml`). |
 | Worker never processes jobs | Worker not running or cannot see DB/files | Check worker logs; confirm both `api` and `worker` mount the same `files` volume and `DATABASE_URL`. |
 | OCR failures / missing `tesseract` or `pdftotext` | Custom image missing runtime packages | Build from the repository `backend/Dockerfile` rather than a slim base. |
@@ -265,8 +265,8 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 
 ```bash
 # Validate
-POSTGRES_PASSWORD=x PAPERTRAIL_SIGNING_SECRET=$(printf 'x%.0s' {1..40}) \
-  PAPERTRAIL_PUBLIC_ORIGIN=https://app.example.com \
+POSTGRES_PASSWORD=x DOCUNEXA_SIGNING_SECRET=$(printf 'x%.0s' {1..40}) \
+  DOCUNEXA_PUBLIC_ORIGIN=https://app.example.com \
   docker compose -f docker-compose.prod.yml config
 
 # Build only
@@ -284,9 +284,9 @@ docker compose --env-file .env.production -f docker-compose.prod.yml down
 
 # Database backup
 docker compose --env-file .env.production -f docker-compose.prod.yml \
-  exec -T db pg_dump -U "${POSTGRES_USER:-papertrail}" -d "${POSTGRES_DB:-papertrail}" | gzip > papertrail-db-$(date +%F).sql.gz
+  exec -T db pg_dump -U "${POSTGRES_USER:-docunexa}" -d "${POSTGRES_DB:-docunexa}" | gzip > docunexa-db-$(date +%F).sql.gz
 
 # Files backup (adjust volume/project name if you changed `name:`)
-docker run --rm -v papertrail_files:/data:ro -v "$PWD":/backup alpine \
-  tar czf /backup/papertrail-files-$(date +%F).tar.gz -C /data .
+docker run --rm -v docunexa_files:/data:ro -v "$PWD":/backup alpine \
+  tar czf /backup/docunexa-files-$(date +%F).tar.gz -C /data .
 ```

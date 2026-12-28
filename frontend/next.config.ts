@@ -15,9 +15,12 @@ const nextConfig: NextConfig = {
   // locally means `next start` keeps working.
   output: process.env.NEXT_OUTPUT_STANDALONE === "1" ? "standalone" : undefined,
   async rewrites() {
-    if (process.env.VERCEL === "1") return [];
+    // On Vercel the backend lives on another host, e.g. https://api.example.com.
+    // Proxying keeps the session cookies on the site's own domain.
+    const configured = process.env.DOCUNEXA_API_PROXY_URL ?? process.env.DOCUNEXA_API_URL;
+    if (!configured && process.env.VERCEL === "1") return [];
 
-    const target = process.env.PAPERTRAIL_API_PROXY_URL ?? "http://127.0.0.1:8080";
+    const target = (configured ?? "http://127.0.0.1:8080").replace(/\/+$/, "");
     return [
       {
         source: "/api/:path*",

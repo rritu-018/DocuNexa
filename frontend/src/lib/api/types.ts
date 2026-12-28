@@ -77,11 +77,16 @@ export interface DocumentRecord {
   created_at: string;
   updated_at: string;
   processed_at: string | null;
+  /** What the person typed; null means the standard fields only. */
+  extraction_instructions: string | null;
+  processing_warnings: string[];
 }
 
 export interface FieldRecord {
   id: string;
   field_key: string;
+  /** Set only on fields the person asked for. */
+  label: string | null;
   original_value: string | null;
   current_value: string | null;
   confidence: number | null;

@@ -21,7 +21,7 @@ export function ProductPreview({ className }: { className?: string }) {
           </div>
           <div className="flex min-w-0 items-center gap-1.5 truncate rounded-md border border-line bg-surface px-2.5 py-1 text-[9.5px] text-muted sm:text-[10.5px]">
             <ShieldCheck className="size-2.5 shrink-0 text-pine" />
-            <span className="truncate">app.papertrail.local / review</span>
+            <span className="truncate">app.docunexa.local / review</span>
           </div>
           <div className="hidden w-10 shrink-0 sm:block" />
         </div>

@@ -71,8 +71,8 @@ export function LoginForm() {
   }
 
   function fillDemo() {
-    setValue("email", "demo@papertrail.local", { shouldValidate: true });
-    setValue("password", "PaperTrail-demo-2026", { shouldValidate: true });
+    setValue("email", "demo@docunexa.local", { shouldValidate: true });
+    setValue("password", "DocuNexa-demo-2026", { shouldValidate: true });
     setFormError(null);
     toast.info("Demo credentials loaded", {
       description: "Click 'Sign in' to proceed into the demo workspace.",
@@ -223,9 +223,9 @@ export function LoginForm() {
               <p className="text-[11.5px] font-medium text-ink-soft">Seeded demo account</p>
             </div>
             <p className="font-mono text-[10.5px] leading-relaxed text-muted">
-              demo@papertrail.local
+              demo@docunexa.local
               <br />
-              PaperTrail-demo-2026
+              DocuNexa-demo-2026
             </p>
           </div>
           <Button
@@ -266,7 +266,7 @@ export function LoginForm() {
       </div>
 
       <p className="mt-7 text-center text-[12.5px] text-muted">
-        New to PaperTrail?{" "}
+        New to DocuNexa?{" "}
         <Link
           href="/signup"
           className="font-medium text-pine underline-offset-2 transition-colors hover:text-pine-bright hover:underline"

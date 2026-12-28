@@ -1,6 +1,6 @@
-# Contributing to PaperTrail
+# Contributing to DocuNexa
 
-Thanks for taking the time to improve PaperTrail. This project is a reference
+Thanks for taking the time to improve DocuNexa. This project is a reference
 implementation, so correctness, clear documentation and honest limitations
 matter more than shipping surface area.
 
@@ -33,7 +33,7 @@ npm run build
 ```
 
 The PostgreSQL integration suite truncates its test database, so point
-`PAPERTRAIL_TEST_DATABASE_URL` at a disposable database only. See the
+`DOCUNEXA_TEST_DATABASE_URL` at a disposable database only. See the
 README for details.
 
 ## Guidelines
