@@ -529,7 +529,7 @@ async fn dashboard(
     let avg_processing: Option<f64> = sqlx::query_scalar(
         "SELECT avg(er.processing_duration_ms)::float8
          FROM extraction_runs er JOIN documents d ON d.id = er.document_id
-         WHERE d.workspace_id = $1 AND er.status = 'succeeded' AND er.started_at > now() - interval '30 days'",
+         WHERE d.workspace_id = $1 AND er.status = 'succeeded' AND NOT er.is_shadow AND er.started_at > now() - interval '30 days'",
     )
     .bind(workspace.workspace_id)
     .fetch_one(&state.pool)

@@ -101,6 +101,7 @@ export function humanizeAction(action: string) {
     "export.completed": "Export completed",
     "export.downloaded": "Export downloaded",
     "settings.updated": "Settings updated",
+    "ai_consent.updated": "AI permissions updated",
     "member.role_changed": "Member role changed",
     "member.removed": "Member removed",
     "workspace.created": "Workspace created",

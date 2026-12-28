@@ -1,8 +1,9 @@
 use std::collections::HashMap;
 
 use chrono::NaiveDate;
+use docunexa_core::models::DuplicateFingerprint;
 use rust_decimal::Decimal;
-use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
+use sqlx::{FromRow, PgConnection, PgPool, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -10,6 +11,91 @@ use crate::services::{
     AuditRow, DocumentListRow, DocumentRow, DuplicateCandidateRow, ExtractionRunRow, FieldRow,
     LineItemRow, SettingsRow, ValidationRow,
 };
+
+#[derive(FromRow)]
+struct FingerprintRow {
+    id: Uuid,
+    sha256: String,
+    vendor_name: Option<String>,
+    document_number: Option<String>,
+    document_date: Option<NaiveDate>,
+    currency: Option<String>,
+    total_amount: Option<Decimal>,
+}
+
+/// Processed documents in the workspace that share a checksum, document number
+/// or vendor with the incoming one. The matcher needs one of these, so anything
+/// left out could not match. The limit only bites for a vendor with a very long
+/// history, and the ordering then drops the weakest candidates.
+pub async fn possible_duplicates(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    incoming: &DuplicateFingerprint,
+) -> Result<Vec<DuplicateFingerprint>, sqlx::Error> {
+    let rows = sqlx::query_as::<_, FingerprintRow>(
+        "SELECT id, sha256, vendor_name, document_number, document_date, currency, total_amount
+         FROM documents
+         WHERE workspace_id = $1 AND id <> $2
+           AND processing_status IN ('completed', 'review_required')
+           AND (sha256 = $3
+                OR duplicate_lookup_key(document_number) = duplicate_lookup_key($4)
+                OR duplicate_lookup_key(vendor_name) = duplicate_lookup_key($5))
+         ORDER BY (sha256 = $3) DESC,
+                  (duplicate_lookup_key(document_number) = duplicate_lookup_key($4)) IS TRUE DESC,
+                  (total_amount = $6) IS TRUE DESC,
+                  (document_date = $7) IS TRUE DESC,
+                  created_at DESC, id DESC
+         LIMIT 500",
+    )
+    .bind(workspace_id)
+    .bind(incoming.document_id)
+    .bind(&incoming.sha256)
+    .bind(&incoming.document_number)
+    .bind(&incoming.vendor_name)
+    .bind(incoming.total_amount)
+    .bind(incoming.document_date)
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| DuplicateFingerprint {
+            document_id: r.id,
+            sha256: r.sha256,
+            vendor_name: r.vendor_name,
+            document_number: r.document_number,
+            document_date: r.document_date,
+            currency: r.currency,
+            total_amount: r.total_amount,
+        })
+        .collect())
+}
+
+/// Stores the text the extractor was given. Reprocessing replaces it.
+pub async fn save_document_text(
+    conn: &mut PgConnection,
+    document_id: Uuid,
+    ocr_engine: &str,
+    page_count: u32,
+    text: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO document_texts
+         (document_id, ocr_engine, page_count, text_content, text_sha256)
+         VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (document_id) DO UPDATE SET
+            ocr_engine = EXCLUDED.ocr_engine, page_count = EXCLUDED.page_count,
+            text_content = EXCLUDED.text_content, text_sha256 = EXCLUDED.text_sha256,
+            created_at = now()",
+    )
+    .bind(document_id)
+    .bind(ocr_engine)
+    .bind(page_count.max(1) as i32)
+    .bind(text)
+    .bind(crate::storage::sha256_hex(text.as_bytes()))
+    .execute(conn)
+    .await?;
+    Ok(())
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct DocumentFilters {
@@ -236,7 +322,7 @@ pub async fn extraction_runs(
     Ok(sqlx::query_as::<_, ExtractionRunRow>(
         "SELECT id, provider, model_name, status, attempt_number, started_at, completed_at,
                 processing_duration_ms, safe_error_message
-         FROM extraction_runs WHERE document_id = $1 ORDER BY started_at DESC LIMIT 20",
+         FROM extraction_runs WHERE document_id = $1 AND NOT is_shadow ORDER BY started_at DESC LIMIT 20",
     )
     .bind(document_id)
     .fetch_all(pool)

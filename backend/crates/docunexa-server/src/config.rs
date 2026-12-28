@@ -21,6 +21,22 @@ pub enum ProviderMode {
     OpenAi,
 }
 
+/// Supabase Storage connection. No Debug impl, because it holds a secret.
+#[derive(Clone)]
+pub struct SupabaseStorageConfig {
+    pub url: String,
+    pub secret_key: String,
+    pub bucket: String,
+}
+
+/// Your own model, run in the background to compare it with the live extractor.
+#[derive(Clone)]
+pub struct ShadowModelConfig {
+    pub base_url: String,
+    pub model: String,
+    pub api_key: String,
+}
+
 #[derive(Clone)]
 pub struct Config {
     pub env: AppEnv,
@@ -32,6 +48,7 @@ pub struct Config {
     pub storage_root: PathBuf,
     pub storage_backend: String,
     pub vercel_blob_token: Option<String>,
+    pub supabase_storage: Option<SupabaseStorageConfig>,
     pub signing_secret: Vec<u8>,
     pub session_ttl_hours: i64,
     pub cookie_secure: bool,
@@ -41,6 +58,7 @@ pub struct Config {
     pub openai_api_key: Option<String>,
     pub openai_base_url: String,
     pub openai_model: String,
+    pub shadow_model: Option<ShadowModelConfig>,
     pub ocr_timeout_seconds: u64,
     /// Tesseract language codes joined with "+", e.g. "eng+hin".
     pub ocr_languages: String,
@@ -153,8 +171,8 @@ impl Config {
         );
         let storage_backend =
             env::var("DOCUNEXA_STORAGE_BACKEND").unwrap_or_else(|_| "local".into());
-        if storage_backend != "local" && storage_backend != "vercel-blob" {
-            bail!("DOCUNEXA_STORAGE_BACKEND must be local or vercel-blob");
+        if !["local", "vercel-blob", "supabase"].contains(&storage_backend.as_str()) {
+            bail!("DOCUNEXA_STORAGE_BACKEND must be local, vercel-blob or supabase");
         }
         let vercel_blob_token = env::var("BLOB_READ_WRITE_TOKEN")
             .ok()
@@ -162,6 +180,16 @@ impl Config {
         if storage_backend == "vercel-blob" && vercel_blob_token.is_none() {
             bail!("BLOB_READ_WRITE_TOKEN is required when DOCUNEXA_STORAGE_BACKEND=vercel-blob");
         }
+        let supabase_storage = if storage_backend == "supabase" {
+            Some(supabase_storage_config(
+                env::var("SUPABASE_URL").ok(),
+                env::var("SUPABASE_SECRET_KEY").ok(),
+                env::var("SUPABASE_STORAGE_BUCKET").ok(),
+                env == AppEnv::Production,
+            )?)
+        } else {
+            None
+        };
 
         let ocr_languages = env::var("DOCUNEXA_OCR_LANGUAGES").unwrap_or_else(|_| "eng".into());
         if ocr_languages.is_empty()
@@ -186,6 +214,7 @@ impl Config {
             storage_root,
             storage_backend,
             vercel_blob_token,
+            supabase_storage,
             signing_secret,
             session_ttl_hours: env::var("DOCUNEXA_SESSION_TTL_HOURS")
                 .ok()
@@ -204,6 +233,11 @@ impl Config {
             openai_base_url: env::var("OPENAI_BASE_URL")
                 .unwrap_or_else(|_| "https://api.openai.com/v1".into()),
             openai_model: env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-4o-mini".into()),
+            shadow_model: shadow_model_config(
+                env::var("SHADOW_MODEL_BASE_URL").ok(),
+                env::var("SHADOW_MODEL_NAME").ok(),
+                env::var("SHADOW_MODEL_API_KEY").ok(),
+            )?,
             ocr_timeout_seconds: env::var("DOCUNEXA_OCR_TIMEOUT_SECONDS")
                 .ok()
                 .and_then(|v| v.parse().ok())
@@ -273,6 +307,72 @@ impl Config {
     }
 }
 
+fn shadow_model_config(
+    base_url: Option<String>,
+    model: Option<String>,
+    api_key: Option<String>,
+) -> Result<Option<ShadowModelConfig>> {
+    let present = |value: Option<String>| {
+        value
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+    match (present(base_url), present(model)) {
+        (None, None) => Ok(None),
+        (Some(base_url), Some(model)) => {
+            if !base_url.starts_with("http://") && !base_url.starts_with("https://") {
+                bail!("SHADOW_MODEL_BASE_URL must be an absolute http(s) URL");
+            }
+            Ok(Some(ShadowModelConfig {
+                base_url,
+                model,
+                // vLLM accepts any key unless it was started with one.
+                api_key: present(api_key).unwrap_or_else(|| "unused".into()),
+            }))
+        }
+        _ => bail!("set both SHADOW_MODEL_BASE_URL and SHADOW_MODEL_NAME, or neither"),
+    }
+}
+
+fn supabase_storage_config(
+    url: Option<String>,
+    secret_key: Option<String>,
+    bucket: Option<String>,
+    production: bool,
+) -> Result<SupabaseStorageConfig> {
+    let present = |value: Option<String>| {
+        value
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+    };
+    let url = present(url)
+        .context("SUPABASE_URL is required when DOCUNEXA_STORAGE_BACKEND=supabase")?
+        .trim_end_matches('/')
+        .to_string();
+    let parsed = reqwest::Url::parse(&url).context("SUPABASE_URL must be an absolute URL")?;
+    // Plain http is only for a local Supabase stack.
+    if parsed.scheme() != "https" && (production || parsed.scheme() != "http") {
+        bail!("SUPABASE_URL must use https");
+    }
+    let secret_key = present(secret_key)
+        .context("SUPABASE_SECRET_KEY is required when DOCUNEXA_STORAGE_BACKEND=supabase")?;
+    if secret_key.starts_with("sb_publishable_") {
+        bail!("SUPABASE_SECRET_KEY must be a secret key, not a publishable key");
+    }
+    let bucket = present(bucket).unwrap_or_else(|| "documents".into());
+    if !bucket
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        bail!("SUPABASE_STORAGE_BUCKET may only contain letters, digits, '-' and '_'");
+    }
+    Ok(SupabaseStorageConfig {
+        url,
+        secret_key,
+        bucket,
+    })
+}
+
 fn dev_secret() -> Vec<u8> {
     b"docunexa-development-only-signing-secret-change-me".to_vec()
 }
@@ -280,6 +380,44 @@ fn dev_secret() -> Vec<u8> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
+
+    #[test]
+    fn supabase_storage_settings_are_validated() {
+        let build = |url: &str, key: &str, bucket: Option<&str>, production| {
+            supabase_storage_config(
+                Some(url.into()),
+                Some(key.into()),
+                bucket.map(Into::into),
+                production,
+            )
+        };
+        let ok = build("https://ref.supabase.co/", "sb_secret_x", None, true).unwrap();
+        assert_eq!(ok.url, "https://ref.supabase.co");
+        assert_eq!(ok.bucket, "documents");
+        assert!(build("http://127.0.0.1:54321", "sb_secret_x", None, false).is_ok());
+        assert!(build("http://ref.supabase.co", "sb_secret_x", None, true).is_err());
+        assert!(build("ref.supabase.co", "sb_secret_x", None, true).is_err());
+        assert!(build("https://ref.supabase.co", " ", None, true).is_err());
+        assert!(build("https://ref.supabase.co", "sb_publishable_x", None, true).is_err());
+        assert!(build("https://ref.supabase.co", "sb_secret_x", Some("a/b"), true).is_err());
+    }
+
+    #[test]
+    fn shadow_model_needs_both_url_and_name() {
+        let build = |url: Option<&str>, name: Option<&str>| {
+            shadow_model_config(url.map(Into::into), name.map(Into::into), None)
+        };
+        assert!(build(None, None).unwrap().is_none());
+        assert!(build(Some(""), Some(" ")).unwrap().is_none());
+        assert!(
+            build(Some("http://gpu:8000/v1"), Some("m"))
+                .unwrap()
+                .is_some()
+        );
+        assert!(build(Some("http://gpu:8000/v1"), None).is_err());
+        assert!(build(None, Some("m")).is_err());
+        assert!(build(Some("gpu:8000"), Some("m")).is_err());
+    }
 
     #[test]
     fn csrf_origin_matching() {
@@ -301,6 +439,7 @@ pub mod tests {
             storage_root: std::env::temp_dir().join("docunexa-test"),
             storage_backend: "local".into(),
             vercel_blob_token: None,
+            supabase_storage: None,
             signing_secret: b"test-secret-with-at-least-32-characters".to_vec(),
             session_ttl_hours: 1,
             cookie_secure: false,
@@ -310,6 +449,7 @@ pub mod tests {
             openai_api_key: None,
             openai_base_url: "https://api.openai.com/v1".into(),
             openai_model: "test".into(),
+            shadow_model: None,
             ocr_timeout_seconds: 10,
             ocr_languages: "eng".into(),
             ocr_max_pages: 50,

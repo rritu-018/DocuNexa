@@ -287,6 +287,8 @@ export interface ProviderStatus {
   note: string;
 }
 
+export type TrainingScope = "none" | "own_model_only" | "shared_model";
+
 export interface WorkspaceSettings {
   workspace_id: string;
   workspace_name: string;
@@ -300,6 +302,8 @@ export interface WorkspaceSettings {
   enabled_document_types: string[];
   duplicate_detection_enabled: boolean;
   duplicate_min_score: number;
+  external_api_allowed: boolean;
+  training_scope: TrainingScope;
   provider: ProviderStatus;
   storage_backend: string;
   document_types: { value: string; label: string }[];

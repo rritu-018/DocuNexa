@@ -25,6 +25,7 @@ WORKDIR /app
 COPY --from=builder /src/target/release/api /usr/local/bin/api
 COPY --from=builder /src/target/release/worker /usr/local/bin/worker
 COPY --from=builder /src/target/release/seed /usr/local/bin/seed
+COPY --from=builder /src/target/release/training /usr/local/bin/training
 
 ENV DOCUNEXA_BIND=0.0.0.0:8080 \
     DOCUNEXA_STORAGE_ROOT=/data/documents \

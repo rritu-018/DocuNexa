@@ -122,6 +122,14 @@ DOCUNEXA_DEMO_ENABLED=false
 # Optional private storage via Vercel Blob instead of local volume
 # DOCUNEXA_STORAGE_BACKEND=vercel-blob
 # BLOB_READ_WRITE_TOKEN=...
+
+# Or a private Supabase Storage bucket
+# DOCUNEXA_STORAGE_BACKEND=supabase
+# SUPABASE_URL=https://your-project-ref.supabase.co
+# SUPABASE_SECRET_KEY=...
+
+# Use Supabase or another managed PostgreSQL instead of the bundled db
+# DOCUNEXA_DATABASE_URL=postgres://...?sslmode=require
 ```
 
 Important production invariants enforced in `backend/crates/docunexa-server/src/config.rs`:
