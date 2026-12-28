@@ -11,12 +11,13 @@ import {
   Info,
   RotateCcw,
   Save,
+  ShieldCheck,
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
-import type { WorkspaceSettings } from "@/lib/api/types";
+import type { TrainingScope, WorkspaceSettings } from "@/lib/api/types";
 import { currencyOptions } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,12 @@ const locales = [
   { value: "nl-NL", label: "Dutch (Netherlands)" },
 ];
 
+const trainingScopes: { value: TrainingScope; label: string }[] = [
+  { value: "none", label: "Do not use for training" },
+  { value: "own_model_only", label: "Only for a model this workspace uses" },
+  { value: "shared_model", label: "For the model all workspaces share" },
+];
+
 export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
   const router = useRouter();
   const canManage = settings.role === "owner" || settings.role === "admin";
@@ -55,10 +62,15 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
   const [duplicatesEnabled, setDuplicatesEnabled] = useState(settings.duplicate_detection_enabled);
   const [minScore, setMinScore] = useState(settings.duplicate_min_score);
 
+  const [externalApi, setExternalApi] = useState(settings.external_api_allowed);
+  const [trainingScope, setTrainingScope] = useState(settings.training_scope);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
+  const consentDirty =
+    externalApi !== settings.external_api_allowed || trainingScope !== settings.training_scope;
   const dirty =
     name !== settings.workspace_name ||
     currency !== settings.default_currency ||
@@ -68,6 +80,7 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
     futureDays !== String(settings.suspicious_future_days) ||
     duplicatesEnabled !== settings.duplicate_detection_enabled ||
     minScore !== settings.duplicate_min_score ||
+    consentDirty ||
     types.join(",") !== settings.enabled_document_types.join(",");
 
   function reset() {
@@ -80,6 +93,8 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
     setTypes(settings.enabled_document_types);
     setDuplicatesEnabled(settings.duplicate_detection_enabled);
     setMinScore(settings.duplicate_min_score);
+    setExternalApi(settings.external_api_allowed);
+    setTrainingScope(settings.training_scope);
     setError(null);
     setFieldErrors({});
   }
@@ -108,6 +123,10 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
         enabled_document_types: types,
         duplicate_detection_enabled: duplicatesEnabled,
         duplicate_min_score: minScore,
+        // Sent only when changed, because each save is recorded as a decision.
+        ...(consentDirty
+          ? { external_api_allowed: externalApi, training_scope: trainingScope }
+          : {}),
       });
       toast.success("Settings updated", { description: "The change is recorded in the activity log." });
       router.refresh();
@@ -344,6 +363,63 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
                   Pairs scoring at or above this value appear on the duplicates desk. A lower score
                   surfaces more pairs but adds noise.
                 </FieldHint>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <ShieldCheck className="size-3.5 text-pine" /> AI permissions
+                </CardTitle>
+                <p className="mt-1 text-[12px] text-muted">
+                  Both are off until an owner or admin turns them on. Changes apply to documents
+                  processed from then on.
+                </p>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <Label htmlFor="external-api" className="mb-0">
+                    Send document text to an outside AI service
+                  </Label>
+                  <FieldHint>When off, DocuNexa&apos;s built-in rules read every document.</FieldHint>
+                </div>
+                <Switch
+                  id="external-api"
+                  checked={externalApi}
+                  onCheckedChange={setExternalApi}
+                  disabled={!canManage}
+                />
+              </div>
+              <div>
+                <Label htmlFor="training-scope">Use approved documents to train DocuNexa&apos;s own model</Label>
+                <Select
+                  value={trainingScope}
+                  onValueChange={(value) => setTrainingScope(value as TrainingScope)}
+                  disabled={!canManage}
+                >
+                  <SelectTrigger id="training-scope">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {trainingScopes.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {fieldErrors.training_scope ? (
+                  <FieldError>{fieldErrors.training_scope}</FieldError>
+                ) : (
+                  <FieldHint>
+                    Emails, phone numbers and bank details are masked first. Turning this off deletes
+                    the saved training copies, but a model that is already trained keeps what it learned.
+                  </FieldHint>
+                )}
               </div>
             </CardContent>
           </Card>

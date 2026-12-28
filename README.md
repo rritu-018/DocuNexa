@@ -80,7 +80,7 @@ Rust API (Axum)
   │  auth, workspace scoping          users, workspaces, documents,
   │  uploads, review, exports          fields, validations, jobs, audit
   │
-  ├── private storage (local filesystem; S3 is future work)
+  ├── private storage (local filesystem, Supabase or Vercel Blob)
   ├── short-lived HMAC file URLs bound to user + workspace + document
   │
   ▼
@@ -164,7 +164,7 @@ OPENAI_API_KEY=...            # any OpenAI-compatible service
 # OPENAI_MODEL=gpt-4o-mini
 ```
 
-Without `OPENAI_API_KEY`, extraction uses the deterministic rules provider and the UI labels the provider. With `DOCUNEXA_PROVIDER=openai` and a key, the OpenAI-compatible provider is used; `DOCUNEXA_PROVIDER=auto` enables it only when a key exists.
+Without `OPENAI_API_KEY`, extraction uses the deterministic rules provider and the UI labels the provider. With `DOCUNEXA_PROVIDER=openai` and a key, the OpenAI-compatible provider is used; `DOCUNEXA_PROVIDER=auto` enables it only when a key exists. Either way, a workspace's documents go to it only after an owner or admin allows it under Settings > AI permissions.
 
 ### Environment
 
@@ -173,6 +173,29 @@ Without `OPENAI_API_KEY`, extraction uses the deterministic rules provider and t
 - Compose: see [`.env.example`](.env.example).
 
 Vercel hosts the frontend only; the API, worker, database and file storage run elsewhere, such as a VPS. Set `DOCUNEXA_API_URL` in the Vercel project to the public address of the API (for example `https://api.example.com`) and redeploy: server components and the `/api/*` proxy both use it. On the backend, set `DOCUNEXA_PUBLIC_ORIGIN` to the address of the Vercel site and `DOCUNEXA_COOKIE_SECURE=true`.
+
+### Using Supabase
+
+Supabase can host the database and the private files. The API and worker stay the only clients; login, roles and file links still belong to DocuNexa.
+
+1. Create a project and turn the Data API off. Row level security is enabled on every table with no policies, so its public roles would see no rows anyway.
+2. Create a private Storage bucket named `documents`, with a file size limit at or above `DOCUNEXA_MAX_UPLOAD_MB`.
+3. Set `DATABASE_URL` to the direct connection or the session pooler (port 5432) with `?sslmode=require`. Do not use the transaction pooler (port 6543). With `docker-compose.prod.yml`, set `DOCUNEXA_DATABASE_URL` instead.
+4. Set `DOCUNEXA_STORAGE_BACKEND=supabase`, `SUPABASE_URL` and `SUPABASE_SECRET_KEY`.
+
+Changing the storage backend does not move files that are already stored.
+
+### Training your own model
+
+DocuNexa can collect approved documents, train Qwen on them and try the result beside the live extractor.
+
+1. **Consent.** An owner or admin picks a training option under Settings > AI permissions. It is off by default.
+2. **Export.** `training export --name first --out export.jsonl` saves approved documents from those workspaces, with contact and bank details masked by pattern. Check a sample, because patterns can miss some. Documents drafted by an AI provider are skipped, because its terms may forbid training on its answers. Documents with a typed request are skipped too. So a workspace adds training data while the built-in rules read its documents.
+3. **Train.** Fine-tune the model on a GPU machine with the export. Training is not part of this repository or the deployed app.
+4. **Try it.** Serve the model, set `SHADOW_MODEL_BASE_URL` and `SHADOW_MODEL_NAME`, and restart the worker. It reads each new document after the live extractor has finished, and its answers are only saved.
+5. **Compare.** `training compare` scores both against the approved values.
+
+From source, run the commands with `cargo run --bin training --`. In the production stack, use `docker compose -f docker-compose.prod.yml run --rm worker training ...` and write the export to `/data/documents`.
 
 ---
 
@@ -226,7 +249,9 @@ Operational endpoints: `GET /health`, `GET /health/ready`, `GET /metrics` (optio
 
 Honest limits:
 
-- Local filesystem storage is not encrypted at rest by the application. Use encrypted volumes or S3 with SSE in a real deployment.
+- Local filesystem storage is not encrypted at rest by the application. Use encrypted volumes or a hosted storage backend in a real deployment.
+- The OCR text of each processed document and the raw AI output are stored in PostgreSQL. They are deleted with the document.
+- Withdrawing training consent deletes the saved training copies. It does not change a model that was already trained or an export file you already downloaded.
 - Rate limiting is per process, not distributed.
 - There is no outbound email integration. The forgot-password flow returns a reset token only in development (`DOCUNEXA_DEV_EXPOSE_RESET_TOKEN`); production deployments must connect an email provider.
 - Typed requests and document text are sent to the configured AI provider. Use a self-hosted model for documents that must not leave your network.
@@ -308,7 +333,9 @@ backend/
     tests/integration.rs         PostgreSQL integration tests
   migrations/0001_init.sql       schema, indexes, audit immutability trigger
   migrations/0002_document_field_corrections.sql  per-field correction history
+  migrations/0003_supabase_and_training.sql       OCR text, model runs, consent, RLS
   migrations/0004_custom_extraction.sql           typed requests and their answers
+  migrations/0005_shadow_model.sql                workspace-only datasets, background run index
   Dockerfile                     API/worker/seed image with OCR dependencies
 frontend/
   src/app/                       marketing, auth, app routes
@@ -326,7 +353,7 @@ docs/screenshots/                README screenshots (fictional demo workspace)
 
 1. Serve the web app and API over HTTPS; set `DOCUNEXA_ENV=production`, `DOCUNEXA_COOKIE_SECURE=true`, and a unique `DOCUNEXA_SIGNING_SECRET`.
 2. Use managed PostgreSQL with backups and point-in-time recovery; run migrations once before scaling API replicas.
-3. Put private files on encrypted storage (or implement the S3 backend) and configure lifecycle/retention.
+3. Put private files on encrypted storage (or use the Supabase backend) and configure lifecycle/retention.
 4. Connect email delivery for password resets and (if built) invitations.
 5. Configure log/metrics collection; protect `/metrics` with `DOCUNEXA_METRICS_TOKEN`.
 6. Review the validation rules and confidence threshold with the people who will approve documents.

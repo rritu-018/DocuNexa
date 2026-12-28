@@ -21,8 +21,10 @@ use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use chrono::NaiveDate;
-use docunexa_core::models::{DocumentType, Extraction, Party};
+use docunexa_core::models::{DocumentType, DuplicateFingerprint, Extraction, Party};
 use docunexa_server::config::{AppEnv, Config, ProviderMode};
+use docunexa_server::services::training::{ExportOptions, compare_models, export_dataset};
+use docunexa_server::services::{consent, documents};
 use docunexa_server::state::{AppState, build_state};
 use http_body_util::BodyExt;
 use rust_decimal::Decimal;
@@ -71,6 +73,7 @@ impl TestApp {
             storage_root: storage.path().to_path_buf(),
             storage_backend: "local".into(),
             vercel_blob_token: None,
+            supabase_storage: None,
             signing_secret: b"integration-test-secret-at-least-32-bytes".to_vec(),
             session_ttl_hours: 1,
             cookie_secure: false,
@@ -84,6 +87,7 @@ impl TestApp {
             ocr_languages: "eng".into(),
             ocr_max_pages: 50,
             ai_max_chars: 200_000,
+            shadow_model: None,
             ai_timeout_seconds: 5,
             worker_concurrency: 1,
             worker_id: "integration-worker".into(),
@@ -1807,6 +1811,8 @@ async fn typed_request_is_answered_corrected_changed_and_exported() {
             "Ask Workspace",
         )
         .await;
+    app.set_consent(&user, json!({"external_api_allowed": true}))
+        .await;
 
     ai.will_answer(Some(json!({
         "document_type": "other",
@@ -1971,6 +1977,8 @@ async fn failed_ai_request_is_retried_before_visible_fallback() {
             "Retry Workspace",
         )
         .await;
+    app.set_consent(&user, json!({"external_api_allowed": true}))
+        .await;
     let (_, body) = app
         .upload_with_request(
             &user.cookie,
@@ -2062,4 +2070,568 @@ async fn text_files_are_served_inert_and_oversized_requests_are_refused() {
     let request = app.json_request(Method::GET, "/health", None, None, None);
     let (_, headers, _) = app.send(request).await;
     assert_eq!(headers["x-frame-options"], "DENY");
+}
+
+#[tokio::test]
+async fn duplicate_search_finds_old_documents_in_a_large_workspace() {
+    let app = TestApp::new().await;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let alice = app
+        .signup(&format!("big-{suffix}@example.com"), "Alice", "Big")
+        .await;
+    let bob = app
+        .signup(&format!("other-{suffix}@example.com"), "Bob", "Other")
+        .await;
+    let filler = "INSERT INTO documents
+         (id, workspace_id, uploaded_by, original_filename, storage_path, mime_type,
+          file_size_bytes, sha256, vendor_name, document_number, processing_status, created_at)
+         SELECT gen_random_uuid(), $1, $2, 'f.pdf', 'f/' || n || $3, 'application/pdf', 1,
+                md5(n || $3) || md5(n::text), $4, 'N-' || n, 'completed',
+                now() - n * interval '1 minute'
+         FROM generate_series(1, 700) AS n";
+    // 700 unrelated documents, and 700 from the vendor being looked up.
+    for (kind, vendor) in [("a", "Unrelated Ltd"), ("b", "The Acme, Inc.")] {
+        sqlx::query(filler)
+            .bind(alice.workspace_id)
+            .bind(alice.user_id)
+            .bind(kind)
+            .bind(vendor)
+            .execute(&app.state.pool)
+            .await
+            .unwrap();
+    }
+    let mut old = Vec::new();
+    for (workspace, user, vendor) in [
+        (alice.workspace_id, alice.user_id, "ACME Inc"),
+        (alice.workspace_id, alice.user_id, "Caf\u{e9} Noir"),
+        (bob.workspace_id, bob.user_id, "ACME Inc"),
+    ] {
+        let id = app
+            .insert_document(workspace, user, "old.pdf", vendor, "not_reviewed")
+            .await;
+        sqlx::query(
+            "UPDATE documents SET created_at = now() - interval '2 years',
+                    document_number = CASE WHEN vendor_name = 'ACME Inc' THEN 'INV-0042'
+                                           ELSE NULL END,
+                    sha256 = md5(id::text) || md5(id::text)
+             WHERE id = $1",
+        )
+        .bind(id)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+        old.push(id);
+    }
+    let search = async |vendor: &str, number: Option<&str>| {
+        let incoming = DuplicateFingerprint {
+            document_id: Uuid::new_v4(),
+            sha256: "f".repeat(64),
+            vendor_name: Some(vendor.into()),
+            document_number: number.map(Into::into),
+            document_date: NaiveDate::from_ymd_opt(2026, 9, 1),
+            currency: Some("USD".into()),
+            total_amount: Some(dec(108)),
+        };
+        let found = documents::possible_duplicates(&app.state.pool, alice.workspace_id, &incoming)
+            .await
+            .unwrap();
+        docunexa_core::duplicates::find_duplicates(&incoming, &found, 50)
+            .into_iter()
+            .map(|m| m.candidate_document_id)
+            .collect::<Vec<_>>()
+    };
+    // Different spelling, two years old, behind 1,400 newer documents.
+    assert_eq!(search("The Acme, Inc.", Some("inv 0042")).await, [old[0]]);
+    // Vendor, amount and date only: still ahead of 700 newer Acme documents.
+    assert_eq!(search("the acme inc", None).await, [old[0]]);
+    // Non-ASCII letters are dropped by the SQL key but compared by the matcher.
+    assert_eq!(search("CAF\u{c9} NOIR", None).await, [old[1]]);
+    assert!(search("Caf\u{e8} Noir", None).await.is_empty());
+}
+
+#[tokio::test]
+async fn document_text_is_stored_replaced_and_deleted_with_the_document() {
+    let app = TestApp::new().await;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let alice = app
+        .signup(&format!("text-{suffix}@example.com"), "Alice", "Text")
+        .await;
+    let id = app
+        .insert_document(
+            alice.workspace_id,
+            alice.user_id,
+            "a.pdf",
+            "Acme",
+            "not_reviewed",
+        )
+        .await;
+    let mut conn = app.state.pool.acquire().await.unwrap();
+    documents::save_document_text(&mut conn, id, "tesseract-pdf", 1, "first")
+        .await
+        .unwrap();
+    documents::save_document_text(&mut conn, id, "pdf-text-layer", 2, "second")
+        .await
+        .unwrap();
+    let (engine, pages, text, sha): (String, i32, String, String) = sqlx::query_as(
+        "SELECT ocr_engine, page_count, text_content, text_sha256
+         FROM document_texts WHERE document_id = $1",
+    )
+    .bind(id)
+    .fetch_one(&mut *conn)
+    .await
+    .unwrap();
+    assert_eq!((engine.as_str(), pages), ("pdf-text-layer", 2));
+    assert_eq!(text, "second");
+    assert_eq!(sha, docunexa_server::storage::sha256_hex(b"second"));
+    sqlx::query("DELETE FROM documents WHERE id = $1")
+        .bind(id)
+        .execute(&mut *conn)
+        .await
+        .unwrap();
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM document_texts")
+        .fetch_one(&mut *conn)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn append_only_tables_reject_edits_but_allow_account_and_workspace_deletion() {
+    let app = TestApp::new().await;
+    let pool = &app.state.pool;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let alice = app
+        .signup(&format!("del-{suffix}@example.com"), "Alice", "Deletion")
+        .await;
+    let member = Uuid::new_v4();
+    sqlx::query(
+        "INSERT INTO users (id, email, password_hash, display_name) VALUES ($1, $2, 'x', 'Member')",
+    )
+    .bind(member)
+    .bind(format!("member-{suffix}@example.com"))
+    .execute(pool)
+    .await
+    .unwrap();
+    let document = app
+        .insert_document(
+            alice.workspace_id,
+            alice.user_id,
+            "a.pdf",
+            "Acme",
+            "not_reviewed",
+        )
+        .await;
+    sqlx::query(
+        "INSERT INTO audit_events (id, workspace_id, actor_id, entity_type, action)
+         VALUES ($1, $2, $3, 'document', 'test.event')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(alice.workspace_id)
+    .bind(member)
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO document_field_corrections
+         (id, document_id, field_key, actor_id, note)
+         VALUES ($1, $2, 'vendor_name', $3, 'typo')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(document)
+    .bind(member)
+    .execute(pool)
+    .await
+    .unwrap();
+
+    for statement in [
+        "UPDATE audit_events SET action = 'forged'",
+        "UPDATE audit_events SET actor_id = NULL",
+        "DELETE FROM audit_events",
+        "UPDATE document_field_corrections SET actor_id = NULL",
+    ] {
+        let error = sqlx::query(statement).execute(pool).await.unwrap_err();
+        assert!(error.to_string().contains("append-only"), "{statement}");
+    }
+
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(member)
+        .execute(pool)
+        .await
+        .expect("a user with history can be deleted");
+    let kept: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM audit_events WHERE action = 'test.event' AND actor_id IS NULL",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(kept, 1, "the event stays, without the deleted user");
+
+    sqlx::query("DELETE FROM workspaces WHERE id = $1")
+        .bind(alice.workspace_id)
+        .execute(pool)
+        .await
+        .expect("a workspace with history can be deleted");
+    let left: i64 = sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM audit_events) + (SELECT count(*) FROM documents)",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn every_table_has_row_level_security() {
+    let app = TestApp::new().await;
+    let open: Vec<String> = sqlx::query_scalar(
+        "SELECT tablename::text FROM pg_tables
+         WHERE schemaname = 'public' AND NOT rowsecurity AND tablename <> '_sqlx_migrations'",
+    )
+    .fetch_all(&app.state.pool)
+    .await
+    .unwrap();
+    assert!(open.is_empty(), "enable RLS in the migration for {open:?}");
+}
+
+impl TestApp {
+    async fn set_consent(&self, session: &Session, body: Value) -> (StatusCode, Value) {
+        let request = self.json_request(
+            Method::PATCH,
+            "/api/v1/settings",
+            Some(&session.cookie),
+            Some(body),
+            None,
+        );
+        let (status, _, body) = self.send(request).await;
+        (status, serde_json::from_slice(&body).unwrap_or_default())
+    }
+
+    /// An approved document with saved text, as the worker and a reviewer leave it.
+    async fn approved_document(
+        &self,
+        owner: &Session,
+        vendor: &str,
+        drafted_by: (&str, &str),
+    ) -> Uuid {
+        let id = self
+            .insert_document(
+                owner.workspace_id,
+                owner.user_id,
+                "a.pdf",
+                vendor,
+                "approved",
+            )
+            .await;
+        sqlx::query(
+            "UPDATE documents SET provider = $2, provider_model = NULLIF($3, '') WHERE id = $1",
+        )
+        .bind(id)
+        .bind(drafted_by.0)
+        .bind(drafted_by.1)
+        .execute(&self.state.pool)
+        .await
+        .unwrap();
+        let mut conn = self.state.pool.acquire().await.unwrap();
+        let text = format!("{vendor}\nInvoice INV-1\nPhone: +91 98765 43210\nTotal 108.00 USD");
+        documents::save_document_text(&mut conn, id, "pdf-text-layer", 1, &text)
+            .await
+            .unwrap();
+        id
+    }
+
+    async fn example_count(&self, workspace_id: Uuid) -> i64 {
+        sqlx::query_scalar(
+            "SELECT count(*) FROM training_examples e JOIN documents d ON d.id = e.document_id
+             WHERE d.workspace_id = $1",
+        )
+        .bind(workspace_id)
+        .fetch_one(&self.state.pool)
+        .await
+        .unwrap()
+    }
+}
+
+const RULES: (&str, &str) = ("deterministic-rules-v1", "");
+const OPENAI: (&str, &str) = ("openai-compatible", "gpt-test");
+
+fn export_options(name: &str, workspace_id: Option<Uuid>, teachers: &[&str]) -> ExportOptions {
+    ExportOptions {
+        name: name.into(),
+        workspace_id,
+        teacher_models: teachers.iter().map(|m| m.to_string()).collect(),
+    }
+}
+
+#[tokio::test]
+async fn ai_consent_is_off_by_default_validated_and_audited() {
+    let app = TestApp::new().await;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let alice = app
+        .signup(&format!("consent-{suffix}@example.com"), "Alice", "Consent")
+        .await;
+    let now = consent::load(&app.state.pool, alice.workspace_id)
+        .await
+        .unwrap();
+    assert!(!now.external_api_allowed);
+    assert_eq!(now.training_scope, consent::TrainingScope::None);
+
+    let (status, body) = app
+        .set_consent(&alice, json!({"external_api_allowed": true}))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["external_api_allowed"], true);
+    assert_eq!(body["training_scope"], "none");
+    // Changing one answer leaves the other alone.
+    let (_, body) = app
+        .set_consent(&alice, json!({"training_scope": "own_model_only"}))
+        .await;
+    assert_eq!(body["external_api_allowed"], true);
+    assert_eq!(body["training_scope"], "own_model_only");
+    let (status, _) = app
+        .set_consent(&alice, json!({"training_scope": "everything"}))
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    let actions = app
+        .activity_actions(alice.workspace_id, alice.workspace_id)
+        .await;
+    assert_eq!(
+        actions
+            .iter()
+            .filter(|a| *a == "ai_consent.updated")
+            .count(),
+        2
+    );
+}
+
+#[tokio::test]
+async fn training_export_follows_consent_and_teacher_rules() {
+    let app = TestApp::new().await;
+    let pool = &app.state.pool;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let mut sessions = Vec::new();
+    for (name, scope) in [
+        ("shared", "shared_model"),
+        ("own", "own_model_only"),
+        ("never", ""),
+    ] {
+        let session = app
+            .signup(&format!("{name}-{suffix}@example.com"), name, name)
+            .await;
+        if !scope.is_empty() {
+            app.set_consent(&session, json!({"training_scope": scope}))
+                .await;
+        }
+        app.approved_document(&session, &format!("{name} Rules Ltd"), RULES)
+            .await;
+        app.approved_document(&session, &format!("{name} Api Ltd"), OPENAI)
+            .await;
+        sessions.push(session);
+    }
+    let [shared, own, never] = &sessions[..] else {
+        unreachable!()
+    };
+    app.insert_document(
+        shared.workspace_id,
+        shared.user_id,
+        "open.pdf",
+        "Unapproved Ltd",
+        "not_reviewed",
+    )
+    .await;
+
+    let asked = app
+        .approved_document(shared, "Asked Rules Ltd", RULES)
+        .await;
+    sqlx::query("UPDATE documents SET extraction_instructions = 'insured name' WHERE id = $1")
+        .bind(asked)
+        .execute(pool)
+        .await
+        .unwrap();
+
+    let (summary, lines) = export_dataset(pool, &export_options("d1", None, &[]))
+        .await
+        .unwrap();
+    let rows: Vec<Value> = lines
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(rows.len(), 1, "{summary:?}");
+    assert_eq!(rows[0]["answer"]["vendor"]["name"], "shared Rules Ltd");
+    assert!(lines.contains("[PHONE]") && !lines.contains("98765"));
+    let reasons: Vec<&String> = summary.skipped.keys().collect();
+    assert_eq!(reasons.len(), 2, "{summary:?}");
+    assert!(reasons[0].contains("gpt-test") && reasons[1].contains("typed extraction request"));
+
+    // The same name is refused, and a teacher you may use adds its documents.
+    assert!(
+        export_dataset(pool, &export_options("d1", None, &[]))
+            .await
+            .is_err()
+    );
+    export_dataset(pool, &export_options("d2", None, &["gpt-test"]))
+        .await
+        .unwrap();
+    assert_eq!(app.example_count(shared.workspace_id).await, 3);
+
+    // A workspace can be exported alone, but never without its consent.
+    export_dataset(pool, &export_options("d3", Some(own.workspace_id), &[]))
+        .await
+        .unwrap();
+    export_dataset(pool, &export_options("d4", Some(shared.workspace_id), &[]))
+        .await
+        .unwrap();
+    let refused = export_options("d5", Some(never.workspace_id), &["gpt-test"]);
+    assert!(export_dataset(pool, &refused).await.is_err());
+    let empty: i64 = sqlx::query_scalar("SELECT count(*) FROM training_datasets WHERE name = 'd5'")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(empty, 0);
+    assert_eq!(app.example_count(never.workspace_id).await, 0);
+
+    // Narrowing consent removes shared examples only; withdrawing removes all.
+    app.set_consent(shared, json!({"training_scope": "own_model_only"}))
+        .await;
+    assert_eq!(app.example_count(shared.workspace_id).await, 1);
+    app.set_consent(shared, json!({"training_scope": "none"}))
+        .await;
+    assert_eq!(app.example_count(shared.workspace_id).await, 0);
+    assert_eq!(app.example_count(own.workspace_id).await, 1);
+}
+
+#[tokio::test]
+async fn background_answers_are_scored_and_stay_out_of_the_app() {
+    let app = TestApp::new().await;
+    let pool = &app.state.pool;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let alice = app
+        .signup(&format!("shadow-{suffix}@example.com"), "Alice", "Shadow")
+        .await;
+    let mut ids = Vec::new();
+    for vendor in ["Right Ltd", "Wrong Ltd", "Broken Ltd"] {
+        let id = app.approved_document(&alice, vendor, RULES).await;
+        // The live extractor misread every total; the reviewer fixed it.
+        for (key, original) in [
+            ("vendor_name", vendor),
+            ("document_number", "INV-1"),
+            ("document_date", "2026-09-01"),
+            ("currency", "USD"),
+            ("tax_amount", "8.00"),
+            ("total_amount", "100.00"),
+        ] {
+            sqlx::query(
+                "INSERT INTO document_fields (id, document_id, field_key, original_value)
+                 VALUES ($1, $2, $3, $4)",
+            )
+            .bind(Uuid::new_v4())
+            .bind(id)
+            .bind(key)
+            .bind(original)
+            .execute(pool)
+            .await
+            .unwrap();
+        }
+        let mut answer = extraction(vendor);
+        if vendor == "Wrong Ltd" {
+            answer.document_number = Some("INV-7".into());
+        }
+        let ok = vendor != "Broken Ltd";
+        sqlx::query(
+            "INSERT INTO extraction_runs
+             (id, document_id, provider, model_name, status, attempt_number, started_at,
+              processing_duration_ms, is_shadow, raw_output)
+             VALUES ($1, $2, 'openai-compatible', 'qwen-test', $3, 1, now(), 99999, TRUE, $4)",
+        )
+        .bind(Uuid::new_v4())
+        .bind(id)
+        .bind(if ok { "succeeded" } else { "failed" })
+        .bind(ok.then(|| serde_json::to_value(&answer).unwrap()))
+        .execute(pool)
+        .await
+        .unwrap();
+        ids.push(id);
+    }
+    let scores = compare_models(pool, 30).await.unwrap();
+    let (live, background) = &scores["qwen-test"].all;
+    assert_eq!((live.documents, background.documents), (3, 3));
+    // vendor, number, date, currency, tax, total
+    assert_eq!(live.correct, [3, 3, 3, 3, 3, 0]);
+    assert_eq!(live.all_correct, 0);
+    assert_eq!(background.correct, [2, 1, 2, 2, 2, 2]);
+    assert_eq!((background.all_correct, background.failed), (1, 1));
+
+    let request = app.json_request(
+        Method::GET,
+        &format!("/api/v1/documents/{}", ids[0]),
+        Some(&alice.cookie),
+        None,
+        None,
+    );
+    let (status, _, body) = app.send(request).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!body_text(&body).contains("qwen-test"));
+}
+
+#[tokio::test]
+async fn background_model_reads_only_standard_documents_and_keeps_data_inside() {
+    let ai = MockAi::start().await;
+    let qwen = MockAi::start().await;
+    let app = TestApp::with_config(|config| {
+        config.provider_mode = ProviderMode::Auto;
+        config.openai_api_key = Some("test-key".into());
+        config.openai_base_url = ai.url.clone();
+        config.shadow_model = Some(docunexa_server::config::ShadowModelConfig {
+            base_url: qwen.url.clone(),
+            model: "qwen-test".into(),
+            api_key: "test".into(),
+        });
+    })
+    .await;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let user = app
+        .signup(&format!("beside-{suffix}@example.com"), "Beside", "Beside")
+        .await;
+    app.set_consent(&user, json!({"training_scope": "shared_model"}))
+        .await;
+    qwen.will_answer(Some(json!({"document_type": "receipt"})));
+
+    let mut ids = Vec::new();
+    for (name, request) in [("plain.txt", None), ("asked.txt", Some("policy number"))] {
+        let file = format!("Policy number: P-77\nInvoice #: {name}\n").into_bytes();
+        let (_, body) = app
+            .upload_with_request(&user.cookie, None, &[(name, file)], request)
+            .await;
+        let id: Uuid = body["results"][0]["document_id"]
+            .as_str()
+            .unwrap()
+            .parse()
+            .unwrap();
+        work(&app, id).await;
+        ids.push(id);
+    }
+    assert!(ai.prompts.lock().unwrap().is_empty(), "no outside AI call");
+    // The background model saw exactly the text that is saved for training.
+    let saved: String =
+        sqlx::query_scalar("SELECT text_content FROM document_texts WHERE document_id = $1")
+            .bind(ids[0])
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+    {
+        let prompts = qwen.prompts.lock().unwrap();
+        assert_eq!(prompts.len(), 1);
+        assert_eq!(
+            prompts[0]["messages"][1]["content"],
+            format!("<document>\n{saved}\n</document>")
+        );
+    }
+    // The person is told why their request was only matched by label.
+    let path = format!("/api/v1/documents/{}", ids[1]);
+    let (_, detail) = call(&app, Method::GET, path, &user.cookie, None).await;
+    let warnings = detail["document"]["processing_warnings"].to_string();
+    assert!(warnings.contains("AI permissions"), "{warnings}");
+    assert_eq!(
+        field(&detail, "policy number").unwrap()["current_value"],
+        "P-77"
+    );
 }

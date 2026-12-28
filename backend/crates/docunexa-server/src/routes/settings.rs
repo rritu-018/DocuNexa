@@ -14,6 +14,7 @@ use crate::auth::AuthContext;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::routes::auth::enforce;
 use crate::routes::require_manage;
+use crate::services::consent::{self, TrainingScope};
 use crate::services::{audit, documents};
 use crate::state::AppState;
 
@@ -44,6 +45,8 @@ pub struct SettingsResponse {
     pub enabled_document_types: Vec<String>,
     pub duplicate_detection_enabled: bool,
     pub duplicate_min_score: i32,
+    pub external_api_allowed: bool,
+    pub training_scope: String,
     pub provider: ProviderStatus,
     pub storage_backend: String,
     pub document_types: Vec<DocumentTypeOption>,
@@ -61,7 +64,17 @@ async fn build_settings_response(
 ) -> ApiResult<SettingsResponse> {
     let workspace = crate::routes::require_workspace(ctx)?;
     let row = documents::settings(&state.pool, workspace.workspace_id).await?;
-    let provider = if state.providers.ai_configured() {
+    let ai_consent = consent::load(&state.pool, workspace.workspace_id).await?;
+    let provider = if state.providers.ai_configured() && !ai_consent.external_api_allowed {
+        ProviderStatus {
+            configured: true,
+            label: "deterministic-rules-v1".into(),
+            model: None,
+            mode: "deterministic".into(),
+            note: "AI extraction is available but this workspace has not allowed it, so the built-in rules read every document."
+                .into(),
+        }
+    } else if state.providers.ai_configured() {
         ProviderStatus {
             configured: true,
             label: "openai-compatible".into(),
@@ -97,6 +110,8 @@ async fn build_settings_response(
         enabled_document_types: row.enabled_document_types,
         duplicate_detection_enabled: row.duplicate_detection_enabled,
         duplicate_min_score: row.duplicate_min_score,
+        external_api_allowed: ai_consent.external_api_allowed,
+        training_scope: ai_consent.training_scope.as_str().into(),
         provider,
         storage_backend: state.storage.backend_name().to_string(),
         document_types: DocumentType::ALL
@@ -127,6 +142,8 @@ pub struct UpdateSettingsRequest {
     pub enabled_document_types: Option<Vec<String>>,
     pub duplicate_detection_enabled: Option<bool>,
     pub duplicate_min_score: Option<i32>,
+    pub external_api_allowed: Option<bool>,
+    pub training_scope: Option<String>,
 }
 
 async fn update_settings(
@@ -217,8 +234,41 @@ async fn update_settings(
             }
         }
     }
+    let training_scope = match body.training_scope.as_deref().map(TrainingScope::parse) {
+        Some(None) => {
+            return Err(ApiError::Validation(vec![FieldError::new(
+                "training_scope",
+                "Choose none, own_model_only or shared_model.",
+            )]));
+        }
+        Some(scope) => scope,
+        None => None,
+    };
 
     let mut tx = state.pool.begin().await?;
+    if body.external_api_allowed.is_some() || training_scope.is_some() {
+        consent::save(
+            &mut tx,
+            workspace.workspace_id,
+            ctx.user.id,
+            body.external_api_allowed,
+            training_scope,
+        )
+        .await?;
+        audit::record(
+            &mut *tx,
+            workspace.workspace_id,
+            Some(ctx.user.id),
+            "workspace",
+            Some(workspace.workspace_id),
+            "ai_consent.updated",
+            json!({
+                "external_api_allowed": body.external_api_allowed,
+                "training_scope": training_scope.map(TrainingScope::as_str),
+            }),
+        )
+        .await?;
+    }
     if let Some(name) = name {
         sqlx::query("UPDATE workspaces SET name = $1, updated_at = now() WHERE id = $2")
             .bind(name)
