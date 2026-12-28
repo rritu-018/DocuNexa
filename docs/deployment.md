@@ -5,10 +5,12 @@ This plan deploys DocuNexa (Next.js web, Rust/Axum API, Rust worker, PostgreSQL 
 > About the requested combination: the phrase "Hostinger and WordCell" did not match a standard product combination, so this plan pairs **Hostinger VPS + Coolify** (self-hosted PaaS that runs the existing Docker Compose stack and terminates HTTPS). If "WordCell" meant another panel (or Cloudflare in front of the host), see [Section 13](#13-alternatives) — the same stack applies and Cloudflare DNS can be added without changes.
 
 Related files:
-- Container implementation details: [`BACKEND_DOCKERIZATION.md`](BACKEND_DOCKERIZATION.md)
-- Production stack: [`docker-compose.prod.yml`](../docker-compose.prod.yml)
+- Container implementation details: [`docker.md`](docker.md)
+- Production stack: [`deploy/docker-compose.prod.yml`](../deploy/docker-compose.prod.yml)
 - Automated deploy workflow: [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml)
 
+> This is the original plan, with everything on one server. The live site uses a different setup: the website on Vercel, and the backend from [`deploy/docker-compose.vps.yml`](../deploy/docker-compose.vps.yml) on the VPS.
+>
 > Status: the production Compose file was validated locally with `docker compose config`, and the deploy workflow YAML parses. The Hostinger/Coolify steps below have not been executed against a live account in this environment.
 
 ---
@@ -125,7 +127,7 @@ openssl rand -hex 24      # POSTGRES_PASSWORD (hex avoids URL-encoding issues in
 
 ## 5. Phase 2 — Secrets and environment variables
 
-These are the production variables the stack needs (see `docker-compose.prod.yml` for defaults):
+These are the production variables the stack needs (see `deploy/docker-compose.prod.yml` for defaults):
 
 | Variable | Required | Production value / notes |
 | --- | --- | --- |
@@ -147,7 +149,7 @@ These are the production variables the stack needs (see `docker-compose.prod.yml
 Store these as **Coolify environment variables / secrets** on the compose resource. Coolify injects them into the Compose interpolation. Do not put them in the Git repo.
 
 A few enforced behaviours:
-- `DOCUNEXA_ENV=production` and `DOCUNEXA_COOKIE_SECURE=true` are hardcoded in `docker-compose.prod.yml`.
+- `DOCUNEXA_ENV=production` and `DOCUNEXA_COOKIE_SECURE=true` are hardcoded in `deploy/docker-compose.prod.yml`.
 - `DOCUNEXA_DEV_EXPOSE_RESET_TOKEN` is forced off in production. There is no email delivery integration, so the forgot-password flow cannot send reset links in production yet — resolve that before launch if self-service resets are required.
 - `DOCUNEXA_DEMO_ENABLED=false` keeps the public demo endpoint off.
 
@@ -172,7 +174,7 @@ Open the dashboard at `http://<VPS_IP>:8000` (prefer an SSH tunnel: `ssh -L 8000
 
 1. In Coolify: **Projects → New Project → Production**.
 2. **Add Resource → Docker Compose** (or "Public/Private Repository" → Compose).
-3. Connect GitHub and select this repository, branch `main`, and compose file path `docker-compose.prod.yml`.
+3. Connect GitHub and select this repository, branch `main`, and compose file path `deploy/docker-compose.prod.yml`.
 4. Add the environment variables from Section 5 (mark secrets as secret).
 5. Under **Domains / Network**, assign `https://app.example.com` to the **`web`** service, container port `3000`. Do not assign a public domain to `db`, `api` or `worker`.
 6. Enable **Automatic Deployment** (webhook) or copy the **Deploy Webhook URL** for the GitHub Actions workflow.
@@ -264,7 +266,7 @@ On the host (or as a Coolify scheduled task/cron; adjust the project name/volume
 
 ```bash
 # Database dump
-docker compose --env-file /opt/docunexa/.env.production -f /opt/docunexa/docker-compose.prod.yml \
+docker compose --env-file /opt/docunexa/.env.production -f /opt/docunexa/deploy/docker-compose.prod.yml \
   exec -T db pg_dump -U docunexa -d docunexa | gzip > /backups/docunexa-db-$(date +%F-%H%M).sql.gz
 
 # Private files volume (uploads + generated exports)
@@ -299,8 +301,8 @@ Use this if you do not want Coolify. Fewer moving parts, manual lifecycle.
 
    (Caddy obtains/renews TLS automatically; ensure DNS points to the VPS and ports 80/443 are open.)
 4. First deploy (choose one):
-   - Build on the VPS: `docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build`
-   - Pull prebuilt images from GitHub Actions: set `DOCUNEXA_BACKEND_IMAGE` / `DOCUNEXA_WEB_IMAGE` in `.env.production`, log the VPS into GHCR (`docker login ghcr.io`) if private, then `docker compose --env-file .env.production -f docker-compose.prod.yml pull && docker compose ... up -d`
+   - Build on the VPS: `docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --build`
+   - Pull prebuilt images from GitHub Actions: set `DOCUNEXA_BACKEND_IMAGE` / `DOCUNEXA_WEB_IMAGE` in `.env.production`, log the VPS into GHCR (`docker login ghcr.io`) if private, then `docker compose --env-file .env.production -f deploy/docker-compose.prod.yml pull && docker compose ... up -d`
 5. Configure the SSH deploy secrets from Section 7. Subsequent `main` deploys pull the commit-tagged images and restart the stack.
 
 `web` is published only on `127.0.0.1:3000` by Compose, so Caddy on the host can reach it while the port stays closed externally.
@@ -338,7 +340,7 @@ Use this if you do not want Coolify. Fewer moving parts, manual lifecycle.
 2. [ ] Hostinger VPS provisioned, hardened, firewall enabled.
 3. [ ] Coolify installed (or Caddy + Docker prepared).
 4. [ ] Production env/secrets set (signing secret 32+, DB password, public origin).
-5. [ ] `docker-compose.prod.yml` deployed; all four containers running/healthy.
+5. [ ] `deploy/docker-compose.prod.yml` deployed; all four containers running/healthy.
 6. [ ] HTTPS certificate valid; `https://app.example.com` serves the app.
 7. [ ] `/api/v1/auth/me` returns JSON 401 without cookies.
 8. [ ] Signup → upload → worker processes → review → approve → export download works.
@@ -356,7 +358,7 @@ Use this if you do not want Coolify. Fewer moving parts, manual lifecycle.
 | **Hostinger VPS + Docker Compose + Caddy** | Good | Minimal moving parts; use the GitHub Actions workflow's SSH path for automation. |
 | **Hostinger VPS + Dokploy / CapRover / Easypanel** | Good | Same Docker Compose resource concept; adapt domain mapping to `web:3000` and env vars from Section 5. |
 | **Hostinger shared hosting** | Not suitable | No Docker, Postgres server or background worker. |
-| **Vercel (using existing `vercel.json`)** | Partial only | Hosts the Next.js frontend and containerized backend API via Vercel Services, but the separate Rust worker and shared private filesystem are not provisioned by the repo's Vercel routing setup; would need redesign (e.g., external worker host + shared object storage) before it replaces the VPS stack. |
+| **Vercel** | Partial only | Hosts the Next.js frontend and containerized backend API via Vercel Services, but the separate Rust worker and shared private filesystem are not provisioned by Vercel; would need redesign (e.g., external worker host + shared object storage) before it replaces the VPS stack. |
 | **Hostinger VPS + Cloudflare in front** | Compatible | Point Cloudflare DNS at the VPS and keep Coolify/Caddy TLS (Full strict) or use Cloudflare origin certs. Not required; the app has no special CDN needs. Set `DOCUNEXA_PUBLIC_ORIGIN` to the exact public hostname users visit. |
 
 ---

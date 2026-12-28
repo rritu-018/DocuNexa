@@ -1,11 +1,11 @@
 # Production stack for DocuNexa (PostgreSQL + Rust API + Rust worker + Next.js web).
 #
 # Standalone VPS:
-#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#   docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --build
 #
 # Coolify / other Docker PaaS:
 #   Create a "Docker Compose" resource pointing at this file and provide the
-#   variables from docs/DEPLOYMENT_PLAN.md as environment variables/secrets.
+#   variables from docs/deployment.md as environment variables/secrets.
 #
 # The API and worker are not published on the host. Browser traffic only
 # reaches `web`; the Next.js server proxies /api/* to `api` over the compose
@@ -50,7 +50,7 @@ x-backend-env: &backend-env
   RUST_LOG: ${RUST_LOG:-info,docunexa_server=info,sqlx=warn}
 
 x-backend-build: &backend-build
-  context: ./backend
+  context: ../backend
   dockerfile: Dockerfile
 
 services:
@@ -133,7 +133,7 @@ services:
 
   web:
     build:
-      context: ./frontend
+      context: ../frontend
       dockerfile: Dockerfile
       args:
         # Baked into the Next.js standalone rewrite at build time.

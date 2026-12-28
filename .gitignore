@@ -28,3 +28,8 @@ data/
 .cursor/
 .freebuff/
 .worktrees/
+
+# Editor settings
+.zed/
+.vscode/
+.idea/

@@ -117,8 +117,8 @@ At review time, the local checkout had uncommitted edits in four auth forms and 
 
 ## References
 
-- [DocuNexa README](../README.md) — functionality, setup, architecture, tests, and explicit limitations.
-- [DocuNexa Security policy](../SECURITY.md) — vulnerability reporting and security limitations.
+- [DocuNexa README](../../README.md) — functionality, setup, architecture, tests, and explicit limitations.
+- [DocuNexa Security policy](../../SECURITY.md) — vulnerability reporting and security limitations.
 - [DocuNexa repository](https://github.com/rritu-018/DocuNexa) — public source and MIT license.
 - [X Help: How to Post](https://help.x.com/en/using-x/how-to-post) — standard post length, media count, and longer-post rules.
 - [X Help: Customize your profile](https://help.x.com/en/managing-your-account/how-to-customize-your-profile) — profile bio and header image guidance.
