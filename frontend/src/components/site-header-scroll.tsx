@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
  */
 export function SiteHeaderScroll({ children }: { children: React.ReactNode }) {
   const [visible, setVisible] = React.useState(true);
+  const [atTop, setAtTop] = React.useState(true);
   const lastScrollY = React.useRef(0);
   const ticking = React.useRef(false);
 
@@ -21,6 +22,7 @@ export function SiteHeaderScroll({ children }: { children: React.ReactNode }) {
         const next = scrollY <= 64 || scrollY < lastScrollY.current;
         lastScrollY.current = scrollY;
         setVisible(next);
+        setAtTop(scrollY <= 24);
         ticking.current = false;
       });
     }
@@ -31,11 +33,12 @@ export function SiteHeaderScroll({ children }: { children: React.ReactNode }) {
   return (
     <div
       data-topbar="site"
+      data-at-top={atTop}
       onFocus={() => setVisible(true)}
       onPointerEnter={() => setVisible(true)}
       aria-hidden={!visible}
       className={cn(
-        "sticky top-0 z-40 transition-transform duration-300 ease-out motion-reduce:transition-none",
+        "group/bar sticky top-0 z-40 transition-transform duration-300 ease-out motion-reduce:transition-none",
         !visible && "-translate-y-full",
       )}
     >

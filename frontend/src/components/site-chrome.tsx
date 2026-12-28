@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,14 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
+export function SiteHeader({
+  signedIn = false,
+  overPhoto = false,
+}: {
+  signedIn?: boolean;
+  /** The bar starts clear, in dark ink, over the photograph on the home page. */
+  overPhoto?: boolean;
+}) {
   const pathname = usePathname();
   const [menuState, setMenuState] = React.useState<{ pathname: string; open: boolean }>({
     pathname,
@@ -31,9 +38,16 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
     setMenuState((state) => ({ pathname, open: updater(state.pathname === pathname ? state.open : false) }));
   return (
     <SiteHeaderScroll>
-    <header className="bg-field text-white">
-      <div className="mx-auto flex h-14 w-full max-w-[1180px] items-center justify-between gap-2 pl-4 pr-14 sm:h-16 sm:pl-8 sm:pr-16">
-        <Logo tone="light" />
+    <header
+      className={cn(
+        "bg-paper/90 text-light backdrop-blur-md",
+        overPhoto &&
+          !menuOpen &&
+          "group-data-[at-top=true]/bar:bg-transparent group-data-[at-top=true]/bar:text-day-ink group-data-[at-top=true]/bar:backdrop-blur-none group-data-[at-top=true]/bar:[--focus:var(--day-ink)]",
+      )}
+    >
+      <div className="site-container flex h-18 items-center gap-2 md:gap-8">
+        <Logo tone="inherit" />
         <nav
           className="hidden items-center gap-1 md:flex"
           aria-label="Main"
@@ -46,8 +60,8 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "focus-ring rounded-md px-3 py-1.5 text-[14px] font-medium transition-colors",
-                  active ? "bg-white/15 text-white" : "text-white/85 hover:bg-white/10 hover:text-white",
+                  "focus-ring whitespace-nowrap rounded-full px-3 py-2 text-[15px] font-medium transition-colors",
+                  active ? "bg-current/10" : "hover:bg-current/10",
                 )}
               >
                 {item.label}
@@ -55,20 +69,23 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
             );
           })}
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2">
           {signedIn ? (
-            <Button asChild variant="light" size="sm" className="h-9 px-3 text-[14px] sm:h-8">
+            <Button asChild className="h-11 px-5 text-[15px]">
               <Link href="/app">
                 <span className="hidden sm:inline">Open workspace</span>
-                <span className="sm:hidden">Open app</span> <ArrowUpRight />
+                <span className="sm:hidden">Open app</span>
               </Link>
             </Button>
           ) : (
             <>
-              <Button asChild variant="on-field" size="sm" className="hidden sm:inline-flex">
-                <Link href="/login">Sign in</Link>
-              </Button>
-              <Button asChild variant="light" size="sm" className="h-9 px-3 text-[14px] sm:h-8">
+              <Link
+                href="/login"
+                className="focus-ring hidden whitespace-nowrap rounded-full px-4 py-2.5 text-[15px] font-medium transition-colors hover:bg-current/10 sm:block"
+              >
+                Sign in
+              </Link>
+              <Button asChild className="h-11 px-5 text-[15px]">
                 <Link href="/signup">Create account</Link>
               </Button>
             </>
@@ -79,15 +96,15 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
             aria-expanded={menuOpen}
             aria-controls="site-mobile-nav"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="focus-ring inline-flex size-9 items-center justify-center rounded-md text-white/85 transition-colors hover:bg-white/10 hover:text-white md:hidden"
+            className="focus-ring inline-flex size-11 items-center justify-center rounded-full transition-colors hover:bg-current/10 md:hidden"
           >
             {menuOpen ? <X className="size-4.5" /> : <Menu className="size-4.5" />}
           </button>
         </div>
       </div>
       {menuOpen ? (
-        <nav id="site-mobile-nav" aria-label="Main" className="border-t border-white/20 md:hidden">
-          <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-1 px-4 py-3 sm:px-8">
+        <nav id="site-mobile-nav" aria-label="Main" className="border-t border-line md:hidden">
+          <div className="site-container flex flex-col gap-1 py-3">
             {mainNav.map((item) => {
               const active = isActive(pathname, item.href);
               return (
@@ -97,7 +114,7 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "focus-ring rounded-md px-3 py-2.5 text-[15px] font-medium transition-colors",
-                    active ? "bg-white/15 text-white" : "text-white/85 hover:bg-white/10 hover:text-white",
+                    active ? "bg-current/10" : "hover:bg-current/10",
                   )}
                 >
                   {item.label}
@@ -107,7 +124,7 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
             {!signedIn ? (
               <Link
                 href="/login"
-                className="focus-ring rounded-md px-3 py-2.5 text-[15px] font-medium text-white/85 transition-colors hover:bg-white/10 hover:text-white sm:hidden"
+                className="focus-ring rounded-md px-3 py-2.5 text-[15px] font-medium transition-colors hover:bg-current/10 sm:hidden"
               >
                 Sign in
               </Link>
@@ -120,74 +137,63 @@ export function SiteHeader({ signedIn = false }: { signedIn?: boolean }) {
   );
 }
 
-const footerGroups = [
-  {
-    title: "DocuNexa",
-    links: [
-      { label: "Product", href: "/product" },
-      { label: "How it works", href: "/workflow" },
-      { label: "About", href: "/about" },
-      { label: "Source code", href: "https://github.com/rritu-018/DocuNexa" },
-    ],
-  },
-  {
-    title: "Your data",
-    links: [
-      { label: "Privacy notice", href: "/privacy" },
-      { label: "How files are protected", href: "/privacy#security" },
-      { label: "Terms of service", href: "/terms" },
-    ],
-  },
-  {
-    title: "Your account",
-    links: [
-      { label: "Sign in", href: "/login" },
-      { label: "Create account", href: "/signup" },
-    ],
-  },
-];
+const footerLinks = [
+  { label: "Product", href: "/product" },
+  { label: "How it works", href: "/workflow" },
+  { label: "About", href: "/about" },
+  { label: "Source code", href: "https://github.com/rritu-018/DocuNexa" },
+  { label: "Privacy", href: "/privacy" },
+  { label: "File security", href: "/privacy#security" },
+  { label: "Terms", href: "/terms" },
+  { label: "Sign in", href: "/login" },
+] as const;
 
 export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-surface">
-      <div className="mx-auto grid w-full max-w-[1180px] gap-10 px-4 py-12 sm:px-8 sm:py-16 md:grid-cols-[1.4fr_2fr]">
-        <div>
-          <Logo />
-          <p className="mt-4 max-w-sm text-[15px] leading-relaxed text-muted">
-            Ask any document. See where the answer came from.
+      <div className="site-container pb-10 pt-16 sm:pt-24">
+        <div className="flex flex-col items-start gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <p className="hero-head max-w-[15ch] font-display text-ink">
+            Upload a file. Say what you need.
           </p>
+          <Button asChild size="lg" className="lg:mb-2">
+            <Link href="/signup">Create an account</Link>
+          </Button>
         </div>
-        <div className="grid grid-cols-1 gap-8 min-[480px]:grid-cols-3">
-          {footerGroups.map((group) => (
-            <div key={group.title}>
-              <h3 className="text-[15px] font-semibold text-ink">{group.title}</h3>
-              <ul className="mt-3 space-y-2.5">
-                {group.links.map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      href={link.href}
-                      className="focus-ring rounded-sm text-[15px] text-muted transition-colors hover:text-ink"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <ul className="mt-14 flex flex-wrap gap-x-7 gap-y-1 border-t border-line pt-6 text-[15px]">
+          {footerLinks.map((link) => (
+            <li key={link.label}>
+              <Link
+                href={link.href}
+                className="focus-ring inline-block whitespace-nowrap rounded-sm py-2 text-ink-soft transition-colors hover:text-ink"
+              >
+                {link.label}
+              </Link>
+            </li>
           ))}
-        </div>
-      </div>
-      <div className="border-t border-line">
-        <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-2 px-4 py-5 text-[14px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p>© {new Date().getFullYear()} DocuNexa</p>
+        </ul>
+        <div className="mt-6 flex flex-col gap-2 text-[14px] text-muted lg:flex-row lg:justify-between">
           <p>
-            DocuNexa holds no SOC 2, ISO or GDPR certification.{" "}
-            <Link
-              href="/privacy#compliance"
-              className="underline decoration-line-strong underline-offset-2 hover:text-ink"
-            >
+            © {new Date().getFullYear()} DocuNexa. It holds no SOC 2, ISO or GDPR certification.{" "}
+            <Link href="/privacy#compliance" className="underline underline-offset-2 hover:text-ink">
               What that means
             </Link>
+          </p>
+          <p data-credits>
+            Photograph:{" "}
+            <a
+              href="https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg"
+              className="underline underline-offset-2 hover:text-ink"
+            >
+              Thomas Bresson
+            </a>
+            ,{" "}
+            <a
+              href="https://creativecommons.org/licenses/by/3.0/"
+              className="underline underline-offset-2 hover:text-ink"
+            >
+              CC BY 3.0
+            </a>
           </p>
         </div>
       </div>

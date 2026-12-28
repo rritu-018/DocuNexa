@@ -4,7 +4,7 @@ import { MarketingPage, PageIntro, Points, StepList } from "@/components/marketi
 export const metadata: Metadata = {
   title: "How it works",
   description:
-    "Add your files, say what you want, check the answers against the document, and export the approved ones.",
+    "Upload a file, say what data you need, let OCR and AI extract it, then check it and download a spreadsheet.",
 };
 
 const details = [
@@ -30,15 +30,14 @@ export default function WorkflowPage() {
   return (
     <MarketingPage>
       <PageIntro
-        title="Four steps, and you check the third"
-        intro="DocuNexa does the reading. You decide what's right before anything leaves the workspace."
+        title="From file to data in four steps"
+        intro="You do the asking and the final check. OCR and AI do the reading and typing in between."
       />
-      <section className="border-b border-line bg-surface">
-        <div className="mx-auto w-full max-w-[1180px] px-4 py-14 sm:px-8 sm:py-20">
-          <StepList />
-        </div>
+      <section className="site-container">
+        <StepList />
       </section>
       <Points title="When something goes wrong" points={details} />
+      <div className="h-24 sm:h-36" />
     </MarketingPage>
   );
 }

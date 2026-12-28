@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -15,7 +14,7 @@ export function DemoButton({
   className,
 }: {
   size?: "sm" | "md" | "lg";
-  variant?: "secondary" | "on-field";
+  variant?: "secondary" | "on-photo";
   label?: string;
   className?: string;
 }) {
@@ -42,9 +41,7 @@ export function DemoButton({
 
   return (
     <Button size={size} variant={variant} onClick={startDemo} loading={loading} className={className}>
-      {loading ? null : <Sparkles className="opacity-70" />}
       {label}
-      {loading ? null : <ArrowRight className="opacity-50" />}
     </Button>
   );
 }

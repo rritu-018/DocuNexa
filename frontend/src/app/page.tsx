@@ -1,116 +1,183 @@
+import Image from "next/image";
 import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { AskExample } from "@/components/marketing/ask-example";
-import { ClosingCall, StepList } from "@/components/marketing/content";
 import { DemoButton } from "@/components/marketing/demo-button";
+import { ExtractExample } from "@/components/marketing/extract-example";
 import { Button } from "@/components/ui/button";
 
-const results = [
+/** Tesseract's own output for public/sample-scan.webp. */
+const OCR_TEXT = [
+  "Orchard Lane Foods",
+  "Unit 7, Mill Road, Leeds",
+  "Delivery note",
+  "Number: DN-3318",
+  "Date: 12 March 2027",
+  "Delivered to: Example Kitchen",
+  "Olive oil, 5 L 6 41.50 249.00",
+  "Plain flour, 16 kg 4 18.20 72.80",
+  "Sea salt, 1 kg 12 2.10 25.20",
+  "Tinned tomatoes, case 10 14.75 147.50",
+  "Basmati rice, 10 kg 3 22.40 67.20",
+  "Total: GBP 561.70",
+] as const;
+
+const fileTypes = [
+  { kind: "Scans and photos", formats: "Scanned PDF, JPG, PNG, WebP, TIFF, BMP, GIF", how: "OCR reads the page" },
+  { kind: "PDFs with text", formats: "PDF", how: "Text read directly" },
+  { kind: "Office files", formats: "Word, Excel, PowerPoint, OpenDocument", how: "Text read directly" },
+  { kind: "Text and data", formats: "TXT, CSV, JSON, XML, HTML, Markdown", how: "Text read directly" },
+] as const;
+
+const checks = [
   {
-    field: "Joining date",
-    value: "1 February 2027",
-    source: "will commence employment on 1 February 2027",
-    note: "Found, with the line it came from.",
+    title: "Not in the file? It says so",
+    body: "A missing answer stays empty and is flagged. It is never filled with a guess.",
   },
   {
-    field: "Notice period",
-    value: null,
-    source: null,
-    note: "Not in the file, so it says so instead of guessing.",
+    title: "Numbers get added up",
+    body: "On invoices, receipts and orders, totals, tax and dates are checked before you approve.",
   },
   {
-    field: "Total",
-    value: "1,350.00",
-    source: "Total due 1,350.00",
-    note: "The subtotal and tax add up to 1,296.00, so it asks you to check.",
+    title: "You have the last word",
+    body: "Correct any value. Reading the file again never overwrites what you fixed.",
   },
 ] as const;
 
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-paper">
-      <SiteHeader />
+      <SiteHeader overPhoto />
 
       <main id="main-content" tabIndex={-1}>
-        <section className="overflow-hidden bg-field text-white">
-          <AskExample>
-            <h1 className="font-display text-[clamp(2.5rem,5.4vw,4.25rem)] leading-[1.02] tracking-[-0.035em]">
-              Ask any document. See where the answer came from.
-            </h1>
-            <p className="mt-5 max-w-[30rem] text-[18px] leading-[1.55] text-white/90">
-              Upload a file and type what you want to know. DocuNexa reads it, answers, and quotes
-              the line behind each answer so you can check it.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Button asChild size="lg" variant="light">
-                <Link href="/signup">Create an account</Link>
-              </Button>
-              <DemoButton variant="on-field" label="Open a demo workspace" />
-            </div>
-          </AskExample>
-        </section>
-
-        <section className="mx-auto w-full max-w-[1180px] px-4 py-16 sm:px-8 sm:py-24">
-          <h2 className="max-w-[18ch] font-display text-[clamp(1.9rem,3.6vw,2.75rem)] leading-[1.08] text-ink">
-            From a pile of files to a clean spreadsheet
-          </h2>
-          <StepList className="mt-10" />
-        </section>
-
-        <section className="border-y border-line bg-surface">
-          <div className="mx-auto grid w-full max-w-[1180px] gap-10 px-4 py-16 sm:px-8 sm:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:gap-20">
+        <section className="over-photo relative -mt-18 overflow-hidden">
+          <Image
+            src="/dusk-valley.webp"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-[60%_50%]"
+          />
+          <div className="fog-left absolute inset-0" />
+          <div className="site-container relative grid min-h-svh items-center gap-10 pb-16 pt-28 lg:grid-cols-2 lg:gap-16 lg:pb-14 lg:pt-24">
             <div>
-              <h2 className="font-display text-[clamp(1.9rem,3.6vw,2.75rem)] leading-[1.08] text-ink">
-                It tells you when it isn&apos;t sure
-              </h2>
-              <p className="mt-5 max-w-[34rem] text-[17px] leading-[1.6] text-ink-soft">
-                Reading a bad scan is hard, and a confident wrong answer is worse than none.
-                DocuNexa shows you what to check first. Anything you correct stays corrected, even
-                if the file is read again.
+              <h1 className="hero-head max-w-[11ch] font-display text-day-ink">
+                The data you need, from any document
+              </h1>
+              <p className="lead mt-6 max-w-[27rem] font-medium text-day-soft">
+                Say what you want. OCR reads the file and AI extracts it.
               </p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Button asChild size="lg">
+                  <Link href="/signup">Create an account</Link>
+                </Button>
+                <DemoButton variant="on-photo" label="Open a demo workspace" />
+              </div>
             </div>
-            <dl className="divide-y divide-line border-y border-line">
-              {results.map((item) => (
-                <div key={item.field} className="grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[9rem_1fr]">
-                  <dt className="text-[15px] text-muted">{item.field}</dt>
-                  <dd>
-                    <p
-                      className={
-                        item.value
-                          ? "text-[19px] font-semibold text-ink"
-                          : "text-[19px] text-muted"
-                      }
-                    >
-                      {item.value ?? "Not found in the document"}
-                    </p>
-                    {item.source ? (
-                      <p className="mt-1.5 text-[15px]">
-                        <mark className="marker">{item.source}</mark>
-                      </p>
-                    ) : null}
-                    <p className="mt-2 text-[15px] text-ink-soft">{item.note}</p>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <ExtractExample />
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-[1180px] px-4 py-16 sm:px-8 sm:py-24">
-          <h2 className="font-display text-[clamp(1.9rem,3.6vw,2.75rem)] leading-[1.08] text-ink">
-            Bring whatever you have
+        <section className="site-container pt-20 sm:pt-32">
+          <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2 lg:items-end">
+            <h2 className="section-head max-w-[14ch] font-display text-ink">
+              OCR turns the picture into text
+            </h2>
+            <p className="lead max-w-[32rem] text-ink-soft">
+              A scan is only a photo of words. This is what DocuNexa&apos;s OCR read from this one.
+            </p>
+          </div>
+          <div className="mt-12 grid gap-8 lg:grid-cols-2">
+            <div className="overflow-hidden rounded-2xl bg-well px-6 pt-8 sm:px-14 sm:pt-12">
+              <Image
+                src="/sample-scan.webp"
+                alt="A scanned delivery note listing five foods with quantities, prices and a total of GBP 561.70"
+                width={1100}
+                height={1274}
+                className="h-auto w-full rounded-t-md shadow-lift"
+              />
+            </div>
+            <ul className="numeric flex flex-col justify-between divide-y divide-line border-y border-line text-[17px] text-ink-soft">
+              {OCR_TEXT.map((line) => (
+                <li key={line} className="flex flex-1 items-center py-2.5">
+                  {line}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="site-container pt-24 sm:pt-44">
+          <h2 className="section-head max-w-[17ch] font-display text-ink">
+            AI pulls out only what you asked for
           </h2>
-          <p className="mt-6 max-w-[24ch] text-[clamp(1.5rem,4.2vw,3.1rem)] font-light leading-[1.2] tracking-[-0.02em] text-accent sm:max-w-none">
-            PDFs, phone photos, scans, Word, Excel, PowerPoint, OpenDocument, web pages and plain
-            text.
+          <p className="lead mt-5 max-w-[40rem] text-ink-soft">
+            One value, a list or a full table. Your file stays beside the result, so checking takes
+            a glance.
           </p>
-          <p className="mt-6 max-w-[40rem] text-[17px] leading-[1.6] text-ink-soft">
+          <figure className="mt-12">
+            <Image
+              src="/product-screen.webp"
+              alt="A delivery note open in DocuNexa, with the request and the extracted values beside the file"
+              width={1440}
+              height={900}
+              className="h-auto w-full rounded-2xl shadow-lift outline-1 -outline-offset-1 outline-light/10"
+            />
+            <figcaption className="mt-4 text-[15px] text-muted">
+              The same scan in DocuNexa, read here with OCR and the built-in rules, before AI is
+              turned on.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section className="site-container pt-20 sm:pt-32">
+          <h2 className="section-head font-display text-ink">Bring almost any file</h2>
+          <table className="mt-10 w-full text-left">
+            <thead className="hidden text-[15px] text-muted md:table-header-group">
+              <tr>
+                <th className="pb-3 font-medium">Kind of file</th>
+                <th className="pb-3 font-medium">Formats</th>
+                <th className="pb-3 text-right font-medium">How it is read</th>
+              </tr>
+            </thead>
+            <tbody className="border-b border-line">
+              {fileTypes.map((type) => (
+                <tr
+                  key={type.kind}
+                  className="grid gap-1 border-t border-line py-6 md:table-row md:py-0 [&>*]:md:py-7"
+                >
+                  <th scope="row" className="font-display text-[22px] font-medium text-ink">
+                    {type.kind}
+                  </th>
+                  <td className="text-[17px] text-ink-soft">{type.formats}</td>
+                  <td className="text-[17px] text-accent md:text-right">{type.how}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-6 max-w-[42rem] text-[16px] leading-[1.6] text-muted">
             Up to 10 files at a time, 15 MB each. Old .doc and .xls files and HEIC photos need
             converting first, and DocuNexa tells you how.
           </p>
         </section>
 
-        <ClosingCall />
+        <section className="site-container pb-24 pt-24 sm:pb-36 sm:pt-44">
+          <h2 className="section-head max-w-[16ch] font-display text-ink">
+            It tells you when it isn&apos;t sure
+          </h2>
+          <dl className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+            {checks.map((check) => (
+              <div key={check.title} className="border-t border-signal pt-6 md:min-h-48">
+                <dt className="font-display text-[clamp(1.4rem,0.8vw+1rem,1.65rem)] leading-tight text-ink">
+                  {check.title}
+                </dt>
+                <dd className="mt-3 max-w-[24rem] text-[17px] leading-[1.6] text-ink-soft">
+                  {check.body}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       </main>
 
       <SiteFooter />

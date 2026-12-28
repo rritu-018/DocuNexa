@@ -278,7 +278,7 @@ export default async function DashboardPage() {
             </Card>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <Card className="overflow-hidden">
               <CardHeader className="pb-3">
                 <SectionHeading
@@ -414,7 +414,7 @@ export default async function DashboardPage() {
               href="/app/review"
               icon={<Clock3 />}
               title="Work the review queue"
-              description="One document at a time, next to its answers."
+              description="One document at a time, next to its data."
               count={metrics.pending_review}
             />
             <QuickAction

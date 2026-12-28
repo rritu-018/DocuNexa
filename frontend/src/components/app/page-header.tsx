@@ -37,7 +37,7 @@ export function SectionHeading({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="w-full flex items-start justify-between gap-4">
       <div>
         <h2 className="text-[14.5px] font-semibold tracking-[-0.01em] text-ink">{title}</h2>
         {description ? <p className="mt-1 text-[13.5px] leading-relaxed text-muted">{description}</p> : null}

@@ -53,7 +53,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
     <div className="space-y-5">
       <PageHeader
         title="Review queue"
-        description="Documents with answers that need checking. Open one to compare it with the file, fix values, and approve or reject it."
+        description="Documents with data that needs checking. Open one to compare it with the file, fix values, and approve or reject it."
         actions={
           <>
             <Button asChild variant="secondary">

@@ -29,7 +29,7 @@ export function Tooltip({
         <TooltipPrimitive.Content
           side={side}
           sideOffset={6}
-          className="z-50 max-w-64 rounded-md border border-line bg-rail px-2.5 py-1.5 text-[13px] leading-snug text-white shadow-lift"
+          className="z-50 max-w-64 rounded-md border border-line bg-rail px-2.5 py-1.5 text-[13px] leading-snug text-light shadow-lift"
         >
           {content}
           <TooltipPrimitive.Arrow className="fill-rail" />

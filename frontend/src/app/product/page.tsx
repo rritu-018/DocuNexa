@@ -5,32 +5,32 @@ import { MarketingPage, PageIntro, Points } from "@/components/marketing/content
 export const metadata: Metadata = {
   title: "Product",
   description:
-    "What DocuNexa does: reads almost any file, answers what you ask, quotes its source, flags what looks wrong and exports the result.",
+    "DocuNexa reads almost any file with OCR, extracts the data you describe with AI, checks it and exports it as a spreadsheet.",
 };
 
 const reading = [
   {
-    title: "Ask in your own words",
-    body: "Name the values you need, or ask for a list or a table. You can change the request later and have the file read again.",
+    title: "Any form you need",
+    body: "Ask for single values, a list or a table, in your own words. Change the request later and the file is read again.",
   },
   {
-    title: "Answers you can check",
-    body: "When an answer is copied from the file, the line is quoted under it. If a quote isn't really in the file, DocuNexa drops it and flags the answer.",
+    title: "Scans and photos too",
+    body: "OCR turns pages without text into text, so you can send a phone photo as well as a PDF. Poor scans are flagged.",
   },
   {
     title: "Invoices get extra checks",
-    body: "For invoices, receipts, credit notes and purchase orders it also fills in the usual fields and checks that dates and totals make sense.",
+    body: "For invoices, receipts, credit notes and purchase orders the usual fields are filled in for you, and dates and totals are checked.",
   },
   {
-    title: "Spots repeats",
-    body: "It points out files that look like the same document, side by side, and leaves the decision to you.",
+    title: "Easy to check",
+    body: "The file sits beside the result, with the line a value was copied from. Likely duplicates are pointed out too.",
   },
 ] as const;
 
 const control = [
   {
     title: "AI only if you allow it",
-    body: "Your text goes to an outside AI service only after an owner or admin turns that on. Until then, built-in rules look for the labels you type.",
+    body: "Document text goes to an outside AI service only after an owner or admin turns that on. Until then, built-in rules look for the labels you type.",
   },
   {
     title: "Your corrections stay",
@@ -50,27 +50,27 @@ export default function ProductPage() {
   return (
     <MarketingPage>
       <PageIntro
-        title="The answer and its source, side by side"
-        intro="DocuNexa reads your files, pulls out what you asked for, and puts each answer next to the document so a person can confirm it."
+        title="Any file in, your data out"
+        intro="Describe the data you need. OCR reads the page, and AI hands it back as values, lists or tables."
       />
-      <section className="border-b border-line bg-surface">
-        <figure className="mx-auto w-full max-w-[1180px] px-4 py-12 sm:px-8 sm:py-16">
+      <section>
+        <figure className="site-container">
           <Image
-            src="/product-document.webp"
-            alt="A lease open in DocuNexa: the file on the left, and on the right each answer with the line it came from"
+            src="/product-screen.webp"
+            alt="A delivery note open in DocuNexa, with the request and the extracted values beside the file"
             width={1440}
             height={900}
-            className="h-auto w-full rounded-xl border border-line shadow-lift"
+            className="h-auto w-full rounded-2xl shadow-lift outline-1 -outline-offset-1 outline-light/10"
             priority
           />
           <figcaption className="mt-4 text-[15px] text-muted">
-            A made-up lease, read with the built-in rules and no AI.
+            A made-up delivery note, read here with OCR and the built-in rules, before AI is turned on.
           </figcaption>
         </figure>
       </section>
-      <Points title="What it reads for you" points={reading} />
-      <div className="border-t border-line" />
+      <Points title="What it does for you" points={reading} />
       <Points title="What stays in your hands" points={control} />
+      <div className="h-24 sm:h-36" />
     </MarketingPage>
   );
 }

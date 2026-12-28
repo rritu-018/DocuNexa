@@ -1,30 +1,33 @@
 <p align="center">
-  <a href="https://docunexa.io"><img src="docs/screenshots/home.png" alt="DocuNexa home page: a question about a lease, linked to the highlighted line that answers it" width="100%" /></a>
+  <a href="https://docunexa.io"><img src="docs/screenshots/home.png" alt="DocuNexa home page: a scanned delivery note turned into a table, over a valley at dusk" width="100%" /></a>
 </p>
 
 <h1 align="center">DocuNexa</h1>
 
 <p align="center">
-  <strong>Ask any document. See where the answer came from.</strong><br />
+  <strong>The data you need, from any document.</strong><br />
   <a href="https://docunexa.io">docunexa.io</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/rritu-018/DocuNexa/actions/workflows/ci.yml"><img src="https://github.com/rritu-018/DocuNexa/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2340d9" alt="MIT license" /></a>
-  <img src="https://img.shields.io/badge/Rust-stable-2340d9?logo=rust&logoColor=white" alt="Rust stable" />
-  <img src="https://img.shields.io/badge/Next.js-16-2340d9?logo=nextdotjs&logoColor=white" alt="Next.js 16" />
-  <img src="https://img.shields.io/badge/PostgreSQL-16-2340d9?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5468c4" alt="MIT license" /></a>
+  <img src="https://img.shields.io/badge/Rust-stable-5468c4?logo=rust&logoColor=white" alt="Rust stable" />
+  <img src="https://img.shields.io/badge/Next.js-16-5468c4?logo=nextdotjs&logoColor=white" alt="Next.js 16" />
+  <img src="https://img.shields.io/badge/PostgreSQL-16-5468c4?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
 </p>
 
-Upload a PDF, photo, scan or Office file and type what you want to know, such as "tenant, monthly rent, and a table of all payments". DocuNexa reads the file and shows each answer next to it, quoting the line it came from when there is one. You check the answers, fix what is wrong, approve the document and export a CSV.
+Upload a file and say what data you need, such as "supplier, delivery date, and a table of every item". OCR reads scans and photos, AI extracts what you asked for, and you get it back as values, lists or tables. Check it beside the file, then download a CSV.
 
-- **It says when it isn't sure.** Missing answers stay missing, and uncertain ones go to a person.
+- **Almost any file.** PDFs, scans, phone photos, Word, Excel, PowerPoint, OpenDocument and plain text.
+- **In the form you need.** Ask in your own words, and change the request later without uploading again.
+- **OCR built in.** Tesseract turns pages without text into text before anything is extracted.
+- **It says when it isn't sure.** Missing values stay missing, and uncertain ones go to a person.
 - **Your corrections stay.** Reading the file again never overwrites a value you fixed.
 - **Invoices get extra checks.** Totals, tax, dates and possible duplicates are checked on invoices, receipts, credit notes and purchase orders.
-- **AI is optional.** A workspace owner or admin has to allow it. Without AI, built-in rules find labels written exactly as you typed them.
+- **You control the AI.** It needs an API key on the server, and a workspace owner or admin has to allow it. Without AI, built-in rules only find labels written exactly as you typed them.
 
-![A made-up lease open in DocuNexa: the file on the left, each answer and its source line on the right](docs/screenshots/document.png)
+![A made-up scanned delivery note open in DocuNexa: the file on the left, the extracted data on the right](docs/screenshots/document.png)
 
 This repository holds the whole product: a Next.js website, a Rust API, a background worker, tests and Docker files. You can host it yourself.
 
@@ -70,9 +73,11 @@ These use the fictional demo workspace. No customer data is shown.
 | --- | --- | --- |
 | [![Overview](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![Documents](docs/screenshots/document-library.png)](docs/screenshots/document-library.png) | [![Review](docs/screenshots/review-queue.png)](docs/screenshots/review-queue.png) |
 
-### Look and wording
+### Look
 
-Blue (`#2340d9`) is for actions. Yellow (`#ffe94a`) marks where an answer came from, plus the current page in the menu. The typeface is [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/), chosen because 0 and O, or 1 and l, are easy to tell apart. Colours for light and dark mode are set in `frontend/src/app/globals.css`.
+The site uses a dark dusk theme: slate pages, periwinkle (`--brand`) for actions, and apricot (`--signal`) for anything waiting on a person. People working in the app can switch to a light version. The typeface is Wix Madefor. All colours are set at the top of `frontend/src/app/globals.css`.
+
+The valley photograph is by [Thomas Bresson](https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), resized. The licence asks for this credit, so keep it in the site footer while the photo is used.
 
 ---
 

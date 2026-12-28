@@ -173,7 +173,7 @@ export function UploadWorkspace({
     <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
       <div className="space-y-4">
         <div className="rounded-xl border border-line bg-surface p-5">
-          <Label htmlFor="extraction-request">What do you want to know?</Label>
+          <Label htmlFor="extraction-request">What data do you need?</Label>
           <p className="mb-3 text-[13.5px] leading-relaxed text-muted">
             Describe it in your own words. It applies to every file in this batch and can be changed
             later. Leave it empty to extract the standard invoice and receipt fields.
@@ -407,15 +407,15 @@ export function UploadWorkspace({
               },
               {
                 title: "It gets read",
-                body: "Scans and photos are turned into text first. This usually takes a few seconds.",
+                body: "OCR turns scans and photos into text, then what you asked for is extracted. This usually takes a few seconds.",
               },
               {
-                title: "You get answers",
+                title: "You get your data",
                 body: "Anything missing or uncertain is flagged. Totals and dates on invoices are checked too.",
               },
               {
                 title: "You decide",
-                body: "Compare the answers with the file, fix what's wrong, then approve or reject it.",
+                body: "Compare the data with the file, fix what's wrong, then approve or reject it.",
               },
             ].map((step, index) => (
               <li key={step.title} className="flex gap-3">

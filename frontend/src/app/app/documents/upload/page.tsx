@@ -22,7 +22,7 @@ export default async function UploadPage() {
     <div className="space-y-5">
       <PageHeader
         title="Upload documents"
-        description="Add your files and say what you want to know. You check the answers next to the file."
+        description="Add your files and say what data you need. You check the result next to the file."
         actions={
           <Button asChild variant="ghost">
             <Link href="/app/documents">

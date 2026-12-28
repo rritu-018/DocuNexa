@@ -236,9 +236,9 @@ export function ExtractionRequestDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>What do you want to know?</DialogTitle>
+          <DialogTitle>What data do you need?</DialogTitle>
           <DialogDescription>
-            The stored file is read again with this request. Earlier answers are replaced; values a
+            The stored file is read again with this request. Earlier results are replaced; values a
             person corrected are kept. Leave it empty for the standard fields only.
           </DialogDescription>
         </DialogHeader>

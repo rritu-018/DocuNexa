@@ -5,27 +5,26 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "focus-ring inline-flex max-w-full select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "focus-ring inline-flex max-w-full select-none items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-brand text-white hover:bg-brand-hover active:bg-brand-hover",
+        primary: "bg-brand font-semibold text-brand-ink hover:bg-brand-hover active:bg-brand",
         secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-muted active:bg-paper-deep",
         subtle: "bg-paper-deep text-ink hover:bg-line",
         ghost: "text-ink-soft hover:bg-paper-deep hover:text-ink",
         outline: "border border-line-strong bg-transparent text-ink hover:bg-surface-muted",
-        danger: "bg-[#bf1f3a] text-white hover:opacity-90",
+        danger: "bg-danger-fill text-danger-ink hover:opacity-90",
         "danger-soft": "bg-danger-soft text-danger hover:bg-danger/15",
-        light: "bg-white text-[#1a31b0] hover:bg-[#dbe2ff]",
-        "on-field": "text-white hover:bg-white/15",
+        "on-photo": "border border-day-ink/50 text-day-ink hover:bg-day-ink/10 active:bg-day-ink/15",
         link: "text-accent underline-offset-4 hover:underline",
       },
       size: {
         sm: "h-9 px-3 text-[14px] sm:h-8 [&_svg]:size-3.5",
         md: "h-10 px-4 [&_svg]:size-4",
-        lg: "h-11 px-5 text-[15px] [&_svg]:size-4",
-        icon: "size-9 rounded-[10px] [&_svg]:size-4",
-        "icon-sm": "size-9 rounded-lg sm:size-8 [&_svg]:size-3.5",
+        lg: "h-12 px-6 text-[16px] [&_svg]:size-4",
+        icon: "size-9 rounded-full [&_svg]:size-4",
+        "icon-sm": "size-9 rounded-full sm:size-8 [&_svg]:size-3.5",
       },
     },
     defaultVariants: {

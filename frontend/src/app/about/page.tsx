@@ -5,7 +5,7 @@ import { MarketingPage, PageIntro } from "@/components/marketing/content";
 export const metadata: Metadata = {
   title: "About",
   description:
-    "DocuNexa links every answer to the place in the document it came from. What it does, and what it does not do yet.",
+    "DocuNexa gets the data you need out of any document with OCR and AI. Why it exists, and what it does not do yet.",
 };
 
 const limits = [
@@ -20,23 +20,23 @@ export default function AboutPage() {
   return (
     <MarketingPage>
       <PageIntro
-        title="An answer is only useful if you can check it"
-        intro="The name joins “document” and “nexus”, a link. That is the whole idea: every answer stays linked to the words it came from."
+        title="Nobody should retype a document"
+        intro="The name joins “document” and “nexus”, a link: between the file you have and the data you need."
       />
-      <section className="mx-auto grid w-full max-w-[1180px] gap-12 px-4 py-14 sm:px-8 sm:py-20 lg:grid-cols-2 lg:gap-20">
+      <section className="site-container grid gap-14 pb-24 pt-10 sm:pb-36 lg:grid-cols-2 lg:gap-20">
         <div>
-          <h2 className="font-display text-[clamp(1.75rem,3.2vw,2.4rem)] leading-[1.1] text-ink">
+          <h2 className="section-head font-display text-ink">
             Why it exists
           </h2>
           <div className="mt-5 max-w-[34rem] space-y-4 text-[17px] leading-[1.65] text-ink-soft">
             <p>
               Someone has to get the dates out of the contract, the totals out of the invoices and
-              the names out of the forms. Copying them by hand is slow. Letting software do it
-              blindly is risky.
+              the names out of the forms. Copying them by hand is slow, and
+              every business wants them laid out differently.
             </p>
             <p>
-              DocuNexa does the copying and leaves you the judgement: what it found, where it found
-              it, and what looks wrong.
+              DocuNexa lets you say what you need in plain words. OCR reads the page, AI extracts the
+              data in the form you asked for, and you confirm it before it is used.
             </p>
             <p>
               The code is open source.{" "}
@@ -51,7 +51,7 @@ export default function AboutPage() {
           </div>
         </div>
         <div>
-          <h2 className="font-display text-[clamp(1.75rem,3.2vw,2.4rem)] leading-[1.1] text-ink">
+          <h2 className="section-head font-display text-ink">
             What it doesn&apos;t do
           </h2>
           <ul className="mt-5 divide-y divide-line border-y border-line text-[17px] leading-[1.55] text-ink-soft">
