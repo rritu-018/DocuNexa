@@ -1,0 +1,126 @@
+# Backend for a VPS that runs Coolify's Traefik proxy; the website is on Vercel.
+# Paste into Hostinger's Docker Manager as project "docunexa". Settings go in
+# the project's environment: PUBLIC_API=true publishes https://api.docunexa.io,
+# OPENAI_API_KEY enables the AI. Other secrets are generated on the server.
+name: docunexa
+
+x-backend: &backend
+  image: ghcr.io/rritu-018/docunexa-api:latest
+  restart: unless-stopped
+  environment: &env
+    DOCUNEXA_ENV: production
+    DOCUNEXA_BIND: 0.0.0.0:8080
+    DOCUNEXA_PUBLIC_ORIGIN: https://docunexa.io
+    DOCUNEXA_EXTRA_ORIGINS: https://docunexa-app.vercel.app
+    DOCUNEXA_COOKIE_SECURE: "true"
+    DOCUNEXA_STORAGE_ROOT: /data/documents
+    DOCUNEXA_PROVIDER: auto
+    DOCUNEXA_DEMO_ENABLED: ${DOCUNEXA_DEMO_ENABLED:-false}
+    DOCUNEXA_PROXY_SECRET: ${DOCUNEXA_PROXY_SECRET:-}
+    OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+    OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    RUST_LOG: info,sqlx=warn
+  entrypoint:
+    - /bin/sh
+    - -c
+    - |
+      export DOCUNEXA_SIGNING_SECRET="$$(cat /secrets/signing)"
+      export DOCUNEXA_METRICS_TOKEN="$$(cat /secrets/metrics)"
+      export DATABASE_URL="postgres://docunexa:$$(cat /secrets/db)@db:5432/docunexa"
+      exec "$$0"
+  volumes:
+    - files:/data/documents
+    - secrets:/secrets:ro
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  secrets:
+    image: postgres:16-alpine
+    restart: "no"
+    network_mode: none
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for n in db signing metrics; do
+          [ -s /secrets/$$n ] || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > /secrets/$$n
+          chmod 444 /secrets/$$n
+        done
+    volumes:
+      - secrets:/secrets
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: docunexa
+      POSTGRES_DB: docunexa
+      POSTGRES_PASSWORD_FILE: /secrets/db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - secrets:/secrets:ro
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docunexa -d docunexa -h 127.0.0.1"]
+      interval: 5s
+      retries: 20
+    logging: *logging
+
+  api:
+    <<: *backend
+    command: ["/usr/local/bin/api"]
+    networks: [default, coolify]
+    depends_on:
+      db: { condition: service_healthy }
+    labels:
+      traefik.enable: ${PUBLIC_API:-false}
+      traefik.docker.network: coolify
+      traefik.http.routers.docunexa-api.rule: Host(`api.docunexa.io`)
+      traefik.http.routers.docunexa-api.entrypoints: https
+      traefik.http.routers.docunexa-api.tls.certresolver: letsencrypt
+      traefik.http.services.docunexa-api.loadbalancer.server.port: "8080"
+
+  worker:
+    <<: *backend
+    command: ["/usr/local/bin/worker"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck: { disable: true }
+
+  # Daily copies kept for 7 days, on this server only.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        export PGPASSWORD="$$(cat /secrets/db)"
+        while :; do
+          d=$$(date +%F)
+          pg_dump -h db -U docunexa -Fc docunexa > /backups/db-$$d.tmp && mv /backups/db-$$d.tmp /backups/db-$$d.dump
+          tar czf /backups/files-$$d.tar.gz -C /files .
+          find /backups -type f -mtime +7 -delete
+          echo "backup $$d done"; sleep 86400
+        done
+    volumes:
+      - backups:/backups
+      - files:/files:ro
+      - secrets:/secrets:ro
+    depends_on:
+      api: { condition: service_healthy }
+    logging: *logging
+
+networks:
+  coolify:
+    external: true
+
+volumes:
+  pgdata:
+  files:
+  secrets:
+  backups:

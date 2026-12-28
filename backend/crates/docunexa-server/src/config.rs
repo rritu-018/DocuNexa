@@ -52,6 +52,9 @@ pub struct Config {
     pub demo_enabled: bool,
     pub dev_expose_reset_token: bool,
     pub metrics_token: Option<String>,
+    /// Shared with the website. Requests carrying it may state the visitor's
+    /// address, which rate limits then use instead of the connection's.
+    pub proxy_secret: Option<String>,
     pub log_json: bool,
 }
 
@@ -237,6 +240,14 @@ impl Config {
             metrics_token: env::var("DOCUNEXA_METRICS_TOKEN")
                 .ok()
                 .filter(|v| !v.is_empty()),
+            proxy_secret: match env::var("DOCUNEXA_PROXY_SECRET") {
+                Ok(v) if v.is_empty() => None,
+                Ok(v) if v.len() < 32 => {
+                    bail!("DOCUNEXA_PROXY_SECRET must be at least 32 characters")
+                }
+                Ok(v) => Some(v),
+                Err(_) => None,
+            },
             log_json: env::var("DOCUNEXA_LOG_FORMAT")
                 .map(|v| v == "json")
                 .unwrap_or(env == AppEnv::Production),
@@ -309,6 +320,7 @@ pub mod tests {
             demo_enabled: true,
             dev_expose_reset_token: true,
             metrics_token: None,
+            proxy_secret: None,
             log_json: false,
         }
     }

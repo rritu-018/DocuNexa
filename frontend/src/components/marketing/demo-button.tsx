@@ -6,6 +6,7 @@ import { ArrowRight, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
+import { DEMO_ENABLED } from "@/lib/demo";
 
 export function DemoButton({
   size = "lg",
@@ -36,6 +37,8 @@ export function DemoButton({
       setLoading(false);
     }
   }
+
+  if (!DEMO_ENABLED) return null;
 
   return (
     <Button size={size} variant={variant} onClick={startDemo} loading={loading} className={className}>

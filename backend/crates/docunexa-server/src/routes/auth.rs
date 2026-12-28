@@ -1,4 +1,4 @@
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
 use axum::extract::{ConnectInfo, State};
@@ -6,11 +6,11 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Utc};
 use docunexa_core::models::WorkspaceRole;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use sqlx::Row;
 use uuid::Uuid;
 
@@ -19,6 +19,7 @@ use crate::auth::{
     clear_workspace_cookie_header, consume_password_reset, create_password_reset, create_session,
     hash_password, session_cookie_header, verify_password, workspace_cookie_header,
 };
+use crate::config::Config;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::rate_limit::RateLimiter;
 use crate::services::audit;
@@ -92,11 +93,17 @@ pub struct SignupRequest {
 async fn signup(
     State(state): State<Arc<AppState>>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Json(body): Json<SignupRequest>,
 ) -> ApiResult<Response> {
     let email = body.email.trim().to_lowercase();
     enforce(&state.limiter, &format!("signup-email:{email}"), 10, 3600)?;
-    enforce(&state.limiter, &format!("signup:{}", addr.ip()), 30, 3600)?;
+    enforce(
+        &state.limiter,
+        &format!("signup:{}", client_key(&state.config, addr, &headers)),
+        30,
+        3600,
+    )?;
     let display_name = body.display_name.trim().to_string();
     let workspace_name = body
         .workspace_name
@@ -215,10 +222,16 @@ pub struct LoginRequest {
 async fn login(
     State(state): State<Arc<AppState>>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Json(body): Json<LoginRequest>,
 ) -> ApiResult<Response> {
     let email = body.email.trim().to_lowercase();
-    enforce(&state.limiter, &format!("login-ip:{}", addr.ip()), 300, 900)?;
+    enforce(
+        &state.limiter,
+        &format!("login-ip:{}", client_key(&state.config, addr, &headers)),
+        300,
+        900,
+    )?;
     enforce(&state.limiter, &format!("login-email:{email}"), 8, 900)?;
 
     let row =
@@ -349,11 +362,12 @@ pub struct ForgotPasswordRequest {
 async fn forgot_password(
     State(state): State<Arc<AppState>>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Json(body): Json<ForgotPasswordRequest>,
 ) -> ApiResult<Response> {
     enforce(
         &state.limiter,
-        &format!("forgot-ip:{}", addr.ip()),
+        &format!("forgot-ip:{}", client_key(&state.config, addr, &headers)),
         20,
         3600,
     )?;
@@ -468,13 +482,19 @@ async fn change_password(
 async fn start_demo(
     State(state): State<Arc<AppState>>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
 ) -> ApiResult<Response> {
     if !state.config.demo_enabled {
         return Err(ApiError::NotFound(
             "The demo is not enabled on this deployment.".into(),
         ));
     }
-    enforce(&state.limiter, &format!("demo-ip:{}", addr.ip()), 10, 3600)?;
+    enforce(
+        &state.limiter,
+        &format!("demo-ip:{}", client_key(&state.config, addr, &headers)),
+        10,
+        3600,
+    )?;
     enforce(&state.limiter, "demo-global", 200, 3600)?;
 
     let mut random = [0u8; 16];
@@ -535,6 +555,36 @@ fn set_session_cookies(
     Ok(())
 }
 
+/// Names the visitor for rate limiting. Behind the website every connection
+/// comes from the same proxy, so the address it reports is used, but only when
+/// the request proves it came through the website.
+fn client_key(config: &Config, addr: SocketAddr, headers: &HeaderMap) -> String {
+    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    let trusted = match (&config.proxy_secret, header("x-docunexa-proxy-secret")) {
+        (Some(expected), Some(given)) => {
+            Sha256::digest(expected.as_bytes()) == Sha256::digest(given.as_bytes())
+        }
+        _ => false,
+    };
+    let ip = trusted
+        .then(|| {
+            header("x-docunexa-client-ip")?
+                .trim()
+                .parse::<IpAddr>()
+                .ok()
+        })
+        .flatten()
+        .unwrap_or_else(|| addr.ip());
+    match ip.to_canonical() {
+        IpAddr::V4(v4) => v4.to_string(),
+        // One subscriber usually controls a whole /64.
+        IpAddr::V6(v6) => {
+            let s = v6.segments();
+            format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+        }
+    }
+}
+
 pub fn enforce(limiter: &RateLimiter, key: &str, limit: u32, window_seconds: u64) -> ApiResult<()> {
     let decision = limiter.check(key, limit, std::time::Duration::from_secs(window_seconds));
     if !decision.allowed {
@@ -547,5 +597,28 @@ pub fn enforce(limiter: &RateLimiter, key: &str, limit: u32, window_seconds: u64
     Ok(())
 }
 
-#[allow(dead_code)]
-fn _unused(_: HeaderMap, _: DateTime<Utc>) {}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn visitor_address_is_only_believed_with_the_proxy_secret() {
+        let secret = "s".repeat(32);
+        let mut config = crate::config::tests::test_config();
+        let peer: SocketAddr = "10.0.0.1:5000".parse().unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert("x-docunexa-client-ip", "203.0.113.7".parse().unwrap());
+        headers.insert("x-docunexa-proxy-secret", secret.parse().unwrap());
+        // Without a configured secret nothing is trusted.
+        assert_eq!(client_key(&config, peer, &headers), "10.0.0.1");
+        config.proxy_secret = Some(secret);
+        assert_eq!(client_key(&config, peer, &headers), "203.0.113.7");
+        headers.insert("x-docunexa-client-ip", "2001:db8:1:2:3::9".parse().unwrap());
+        assert_eq!(client_key(&config, peer, &headers), "2001:db8:1:2::/64");
+        headers.insert("x-docunexa-client-ip", "nonsense".parse().unwrap());
+        assert_eq!(client_key(&config, peer, &headers), "10.0.0.1");
+        headers.insert("x-docunexa-client-ip", "203.0.113.7".parse().unwrap());
+        headers.insert("x-docunexa-proxy-secret", "wrong".parse().unwrap());
+        assert_eq!(client_key(&config, peer, &headers), "10.0.0.1");
+    }
+}
