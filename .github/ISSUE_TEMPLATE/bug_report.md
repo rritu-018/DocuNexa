@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a reproducible defect in PaperTrail
+about: Report a reproducible defect in DocuNexa
 title: "bug: "
 labels: bug
 assignees: ""

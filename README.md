@@ -1,23 +1,23 @@
 <p align="center">
-  <img src="docs/screenshots/overview.png" alt="PaperTrail overview showing the review dashboard, processing states and a clearly labelled fictional demo workspace" width="100%" />
+  <img src="docs/screenshots/overview.png" alt="DocuNexa overview showing the review dashboard, processing states and a clearly labelled fictional demo workspace" width="100%" />
 </p>
 
-<h1 align="center">PaperTrail</h1>
+<h1 align="center">DocuNexa</h1>
 
 <p align="center">
-  <strong>Review-first document intake for invoices, receipts, credit notes and purchase orders.</strong><br />
+  <strong>Upload any document, type what you want out of it, review the answers next to the source.</strong><br />
   Extract, validate, correct and approve — with every decision traceable.
 </p>
 
 <p align="center">
-  <a href="https://github.com/rritu-018/PaperTrail/actions/workflows/ci.yml"><img src="https://github.com/rritu-018/PaperTrail/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
+  <a href="https://github.com/rritu-018/DocuNexa/actions/workflows/ci.yml"><img src="https://github.com/rritu-018/DocuNexa/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1f3d33" alt="MIT license" /></a>
   <img src="https://img.shields.io/badge/Rust-stable-c98a3c?logo=rust&logoColor=white" alt="Rust stable" />
   <img src="https://img.shields.io/badge/Next.js-16-1f3d33?logo=nextdotjs&logoColor=white" alt="Next.js 16" />
   <img src="https://img.shields.io/badge/PostgreSQL-16-1f3d33?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
 </p>
 
-PaperTrail is a review-first document desk for supplier invoices, receipts, credit notes and purchase orders. It extracts the fields, checks the arithmetic, sends anything uncertain to a human, and exports approved data by default. An explicit export toggle can include unapproved records for review or reconciliation; the UI warns when that option is used.
+DocuNexa is a review-first document desk. Upload a file, describe in your own words what to extract ("tenant, monthly rent, and a table of all payments"), and check the answers beside the original. Invoices, receipts, credit notes and purchase orders additionally get standard fields and arithmetic checks. Anything uncertain goes to a human, and approved data is exported by default. An explicit export toggle can include unapproved records for review or reconciliation; the UI warns when that option is used.
 
 This repository is a complete, self-hostable reference implementation: a Next.js App Router frontend, a Rust/Axum/PostgreSQL API, a durable database-backed worker, private filesystem storage, human review, duplicate handling, CSV exports, audit history, tests, Docker packaging and CI.
 
@@ -31,12 +31,13 @@ It is **not** a production-certified service. No SOC 2, ISO 27001 or GDPR certif
 | --- | --- |
 | Auth | Email/password signup and login, Argon2id hashes, opaque session tokens stored as SHA-256 hashes, HttpOnly `SameSite=Lax` cookies, session revocation, password reset flow, rate limits. |
 | Workspaces | Per-workspace isolation enforced in every query. Owners, admins, members and reviewers have different permissions. A client-supplied workspace id is verified against membership. |
-| Uploads | PDF, JPEG, PNG and WebP, up to 10 files per batch and 15 MB per file by default. Magic bytes are checked server-side; PDFs must contain a trailer. Browser MIME types and filenames are never trusted. The batch is read and size-checked before any file or row is written, so an over-limit batch leaves no partial documents. Files are written under random keys with private storage. |
-| Extraction | Poppler + Tesseract OCR, a deterministic rules extractor by default, and an optional OpenAI-compatible provider. Results keep evidence, page number and confidence basis; missing values stay missing. |
+| Uploads | PDF; JPEG, PNG, WebP, TIFF, BMP and GIF images; DOCX, XLSX, PPTX, ODT, ODS and ODP; and text files (TXT, CSV, JSON, XML, HTML, Markdown). Up to 10 files per batch and 15 MB per file by default. Types are detected from content server-side; PDFs must contain a trailer, and Office files are size-checked against zip bombs. HTML and other text is only ever served as `text/plain`. Browser MIME types and filenames are never trusted. The batch is read and size-checked before any file or row is written, so an over-limit batch leaves no partial documents. Files are written under random keys with private storage. |
+| Typed requests | A free-text request (up to 2,000 characters) per upload batch, changeable later on each document. Answers can be single values, lists or tables. Items that are not found are flagged, quotes that do not occur in the document are discarded and lower the confidence, and human corrections survive a changed request. **Needs an AI provider**: without one, only labels written exactly as requested are matched, and the document says so. |
+| Extraction | Poppler text layer, with Tesseract OCR for every page that has none (50 scanned pages per file by default), a deterministic rules extractor by default, and an optional OpenAI-compatible provider. Results keep evidence, page number and confidence basis; missing values stay missing, and skipped pages or truncated text are reported on the document. |
 | Validation | Arithmetic, totals, currency/amount sanity, dates, confidence, document-type and duplicate checks. Critical failures block approval. |
 | Review | Every correction requires a note and writes one immutable row per field to `document_field_corrections` (previous value, new value, note, actor); rows can only leave when their document is deleted. The audit event also records before/after values. A later validation or extraction run cannot silently overwrite a human edit; `original_value` and `human_modified` are preserved. Critical overrides require an owner/admin and a written reason of at least 10 characters and are recorded as `waived`, never `passed`. |
 | Duplicates | Fingerprint and field matching creates candidate pairs with reasons and scores. A person confirms, dismisses or defers. |
-| Exports | Generated by the worker from the same filtered rows the UI shows, approved-only by default. An explicit toggle includes unapproved records and the UI labels that choice with a warning. RFC 4180 quoting, UTF-8 BOM, CRLF rows and spreadsheet formula-injection neutralisation. Exports are private artifacts served through the API. |
+| Exports | Generated by the worker from the same filtered rows the UI shows, approved-only by default, with one extra column per requested field. An explicit toggle includes unapproved records and the UI labels that choice with a warning. RFC 4180 quoting, UTF-8 BOM, CRLF rows and spreadsheet formula-injection neutralisation. Exports are private artifacts served through the API. |
 | Audit | Append-only audit events with a database trigger that rejects `UPDATE` and `DELETE`. |
 | Demo | `POST /api/v1/demo/start` creates a per-visitor user and a fictional workspace with seven documents, including one deliberately failed OCR scan. |
 
@@ -59,7 +60,7 @@ The screenshots use the seeded fictional demo workspace; no customer data is sho
 
 | Document library | Human review |
 | --- | --- |
-| [![PaperTrail document library](docs/screenshots/document-library.png)](docs/screenshots/document-library.png) | [![PaperTrail review queue](docs/screenshots/review-queue.png)](docs/screenshots/review-queue.png) |
+| [![DocuNexa document library](docs/screenshots/document-library.png)](docs/screenshots/document-library.png) | [![DocuNexa review queue](docs/screenshots/review-queue.png)](docs/screenshots/review-queue.png) |
 
 ---
 
@@ -68,12 +69,12 @@ The screenshots use the seeded fictional demo workspace; no customer data is sho
 ```
 Browser
   ├── UI routes ──► Next.js (App Router, server components, client actions)
-  └── /api/* ─────► Rust API (Vercel rewrite; local Next.js rewrite)
+  └── /api/* ─────► Rust API (Next.js rewrite, locally and on Vercel)
                          │
                          └────────────────────────► PostgreSQL
 
 Next.js server components
-  │  runtime service binding to API; forwards pt_session / pt_workspace cookies
+  │  runtime service binding to API; forwards dn_session / dn_workspace cookies
   ▼
 Rust API (Axum)
   │  auth, workspace scoping          users, workspaces, documents,
@@ -92,8 +93,8 @@ Worker (separate binary, same image)
 
 Two Rust crates keep the domain testable without a database:
 
-- `papertrail-core` — models, amount parsing, extraction helpers, validation rules, duplicate scoring, CSV escaping.
-- `papertrail-server` — Axum routes, SQLx persistence, auth, storage, providers, worker, demo seed.
+- `docunexa-core` — models, amount parsing, extraction helpers, validation rules, duplicate scoring, CSV escaping.
+- `docunexa-server` — Axum routes, SQLx persistence, auth, storage, providers, worker, demo seed.
 
 Job leases are 30 minutes so a slow OCR/AI run is not reclaimed while still working. The trade-off is that a job whose worker process dies is only retried after the lease expires (plus the 60-second recovery sweep); there is no heartbeat.
 
@@ -105,7 +106,7 @@ Requirements: Docker with Compose v2.
 
 ```bash
 cp .env.example .env
-# Replace PAPERTRAIL_SIGNING_SECRET with: openssl rand -base64 48
+# Replace DOCUNEXA_SIGNING_SECRET with: openssl rand -base64 48
 docker compose up --build
 ```
 
@@ -117,9 +118,9 @@ Create the fictional demo account inside the compose database:
 docker compose --profile tools run --rm seed
 ```
 
-Then sign in with `demo@papertrail.local` / `PaperTrail-demo-2026`, or use **Explore the demo workspace** on the home page to create a fresh per-visitor demo.
+Then sign in with `demo@docunexa.local` / `DocuNexa-demo-2026`, or use **Explore the demo workspace** on the home page to create a fresh per-visitor demo.
 
-The compose file is a **local development/reference** setup: `PAPERTRAIL_ENV=development`, HTTP cookies and the development demo password. For a real deployment, set `PAPERTRAIL_ENV=production`, serve HTTPS, enable secure cookies, use a strong secret, and do not seed the demo account.
+The compose file is a **local development/reference** setup: `DOCUNEXA_ENV=development`, HTTP cookies and the development demo password. For a real deployment, set `DOCUNEXA_ENV=production`, serve HTTPS, enable secure cookies, use a strong secret, and do not seed the demo account.
 
 > The Docker files and compose configuration in this repository were written but could not be built in the authoring environment because the Docker socket was not accessible. The non-Docker manual path below is fully verified.
 
@@ -131,8 +132,8 @@ Requirements: Rust (stable), Node.js 22+, PostgreSQL 15+, `poppler-utils` and `t
 
 ```bash
 # 1. Database
-createdb papertrail
-# or: psql -c 'CREATE DATABASE papertrail'
+createdb docunexa
+# or: psql -c 'CREATE DATABASE docunexa'
 
 # 2. API
 cd backend
@@ -154,15 +155,24 @@ npm install
 npm run dev                     # http://localhost:3000
 ```
 
-Without `OPENAI_API_KEY`, extraction uses the deterministic rules provider and the UI labels the provider. With `PAPERTRAIL_PROVIDER=openai` and a key, the OpenAI-compatible provider is used; `PAPERTRAIL_PROVIDER=auto` enables it only when a key exists.
+**To have typed requests understood, configure an AI provider** in `backend/.env` for both the API and the worker:
+
+```bash
+DOCUNEXA_PROVIDER=auto
+OPENAI_API_KEY=...            # any OpenAI-compatible service
+# OPENAI_BASE_URL=http://127.0.0.1:11434/v1   # e.g. a local Ollama
+# OPENAI_MODEL=gpt-4o-mini
+```
+
+Without `OPENAI_API_KEY`, extraction uses the deterministic rules provider and the UI labels the provider. With `DOCUNEXA_PROVIDER=openai` and a key, the OpenAI-compatible provider is used; `DOCUNEXA_PROVIDER=auto` enables it only when a key exists.
 
 ### Environment
 
-- Backend: see [`backend/.env.example`](backend/.env.example). The only required value is `DATABASE_URL`. Production additionally requires `PAPERTRAIL_SIGNING_SECRET` (32+ chars) and secure cookies.
-- Frontend: see [`frontend/.env.example`](frontend/.env.example). `PAPERTRAIL_API_URL` is the server-side API target (provided by the Vercel service binding at runtime); `PAPERTRAIL_API_PROXY_URL` is used only by the local Next.js rewrite.
+- Backend: see [`backend/.env.example`](backend/.env.example). The only required value is `DATABASE_URL`. Production additionally requires `DOCUNEXA_SIGNING_SECRET` (32+ chars) and secure cookies.
+- Frontend: see [`frontend/.env.example`](frontend/.env.example). `DOCUNEXA_API_URL` is the address of the API; `DOCUNEXA_API_PROXY_URL` optionally overrides it for the `/api/*` proxy.
 - Compose: see [`.env.example`](.env.example).
 
-`vercel.json` routes public `/api/*` requests to the backend and all other paths to the frontend. The frontend's server components use a runtime binding to call the backend. The separate Rust worker and shared local-filesystem storage are not configured for Vercel by this routing setup.
+Vercel hosts the frontend only; the API, worker, database and file storage run elsewhere, such as a VPS. Set `DOCUNEXA_API_URL` in the Vercel project to the public address of the API (for example `https://api.example.com`) and redeploy: server components and the `/api/*` proxy both use it. On the backend, set `DOCUNEXA_PUBLIC_ORIGIN` to the address of the Vercel site and `DOCUNEXA_COOKIE_SECURE=true`.
 
 ---
 
@@ -181,7 +191,8 @@ All business routes live under `/api/v1`. Errors use `{ "error": { "code", "mess
 | `GET /workspaces/members` | List members |
 | `PATCH/DELETE /workspaces/members/{user_id}` | Change role / remove member |
 | `GET/PATCH /settings` | Workspace defaults and validation settings |
-| `GET/POST /documents` | List with filters / multipart upload |
+| `GET/POST /documents` | List with filters / multipart upload (`files`, optional `instructions`) |
+| `POST /documents/{id}/extract` | Extract again with new `instructions` (not for approved documents) |
 | `GET/DELETE /documents/{id}` | Detail / delete |
 | `GET /documents/{id}/file-url` | Fresh signed capability URL |
 | `PATCH /documents/{id}/fields` | Human corrections |
@@ -199,7 +210,7 @@ All business routes live under `/api/v1`. Errors use `{ "error": { "code", "mess
 | `GET /dashboard` | Counts used by the overview |
 | `GET /files/{token}` | Signed private file download |
 
-Operational endpoints: `GET /health`, `GET /health/ready`, `GET /metrics` (optional bearer token via `PAPERTRAIL_METRICS_TOKEN`).
+Operational endpoints: `GET /health`, `GET /health/ready`, `GET /metrics` (optional bearer token via `DOCUNEXA_METRICS_TOKEN`).
 
 ---
 
@@ -207,7 +218,7 @@ Operational endpoints: `GET /health`, `GET /health/ready`, `GET /metrics` (optio
 
 - Passwords use Argon2id. Session tokens are random 256-bit values; only SHA-256 hashes are stored.
 - Sessions are HttpOnly and `SameSite=Lax`, with `Secure` in production. Unsafe requests also check `Origin` when present.
-- Every document, field, validation, duplicate, export and audit query is scoped by the verified workspace id. Cross-workspace reads return `404`; a forged `x-workspace-id` selection returns `403`. A stale `pt_workspace` cookie falls back to the first membership instead of failing every page, and logout clears both cookies.
+- Every document, field, validation, duplicate, export and audit query is scoped by the verified workspace id. Cross-workspace reads return `404`; a forged `x-workspace-id` selection returns `403`. A stale `dn_workspace` cookie falls back to the first membership instead of failing every page, and logout clears both cookies.
 - Uploads are validated by magic bytes and PDF trailer; filenames are sanitised. Files are never served from a public directory.
 - File URLs are HMAC-signed and bound to the user, workspace and document, expiring after five minutes.
 - Audit events are append-only at the database level.
@@ -217,7 +228,8 @@ Honest limits:
 
 - Local filesystem storage is not encrypted at rest by the application. Use encrypted volumes or S3 with SSE in a real deployment.
 - Rate limiting is per process, not distributed.
-- There is no outbound email integration. The forgot-password flow returns a reset token only in development (`PAPERTRAIL_DEV_EXPOSE_RESET_TOKEN`); production deployments must connect an email provider.
+- There is no outbound email integration. The forgot-password flow returns a reset token only in development (`DOCUNEXA_DEV_EXPOSE_RESET_TOKEN`); production deployments must connect an email provider.
+- Typed requests and document text are sent to the configured AI provider. Use a self-hosted model for documents that must not leave your network.
 - There is no S3 backend, virus scanner, SSO, SCIM, webhook system or payment processor.
 - Members can be managed, but **email invitations are not implemented**; the members page states this.
 - Billing is informational. No plan, price, invoice or subscription is fabricated.
@@ -242,14 +254,14 @@ npm run typecheck
 npm run build
 
 # Integration tests need a disposable database (schema is truncated per test):
-createdb papertrail_test
-export PAPERTRAIL_TEST_DATABASE_URL=postgres://papertrail@127.0.0.1:55432/papertrail_test
-cargo test -p papertrail-server --test integration -- --test-threads=1
+createdb docunexa_test
+export DOCUNEXA_TEST_DATABASE_URL=postgres://docunexa@127.0.0.1:55432/docunexa_test
+cargo test -p docunexa-server --test integration -- --test-threads=1
 ```
 
-The integration suite (`backend/crates/papertrail-server/tests/integration.rs`) covers:
+The integration suite (`backend/crates/docunexa-server/tests/integration.rs`) covers:
 
-1. unauthenticated access, cross-workspace document reads, forged `x-workspace-id` rejection, stale `pt_workspace` fallback and cookie clearing on logout;
+1. unauthenticated access, cross-workspace document reads, forged `x-workspace-id` rejection, stale `dn_workspace` fallback and cookie clearing on logout;
 2. magic-byte spoofing, truncated PDFs and the exact job row created by a valid upload;
 3. mixed upload batches (`207` with valid files kept), spoofed entries rejected and reviewers forbidden from uploading;
 4. six-file batches succeeding under the ten-file default, and an over-limit batch returning `400` with zero documents or jobs written;
@@ -274,10 +286,10 @@ The integration suite (`backend/crates/papertrail-server/tests/integration.rs`) 
 | `npm run lint` | pass |
 | `npm run typecheck` | pass |
 | `npm run build` | pass; all app routes compiled (static `/`, `/privacy`, `/terms`; dynamic app routes) |
-| Live API/worker edge cases | stale `pt_workspace` cookie returns `200` instead of `500`; forged `x-workspace-id` returns `403`; six-file upload returns `201` with six rows; eleven-file batch returns `400` with no new rows or jobs; correction without a note returns `422`; malformed and nonexistent document ids render `404`; no-cookie `/app` redirects to `/login` |
+| Live API/worker edge cases | stale `dn_workspace` cookie returns `200` instead of `500`; forged `x-workspace-id` returns `403`; six-file upload returns `201` with six rows; eleven-file batch returns `400` with no new rows or jobs; correction without a note returns `422`; malformed and nonexistent document ids render `404`; no-cookie `/app` redirects to `/login` |
 | Live API/worker smoke test | auth/me, dashboard, documents, review, duplicates, activity, settings, workspaces, members and exports return `200`; signed file download returns `200`; cross-workspace read returns `404`; no-cookie API call returns `401`; uploaded batches were claimed and processed by the worker |
 | Page smoke test via production server | signed-in `/app`, `/app/exports` and document pages render; `/login`, `/signup`, `/forgot-password` redirect to `/app` when already signed in; exports page shows the unapproved-records warning |
-| `docker compose config` | pass (exit 0) with `PAPERTRAIL_SIGNING_SECRET` supplied |
+| `docker compose config` | pass (exit 0) with `DOCUNEXA_SIGNING_SECRET` supplied |
 | Docker Compose build/run | **not verified** — Docker socket unavailable in the authoring environment |
 
 No AI benchmark, accuracy percentage, customer count or certification is asserted anywhere in this repository.
@@ -289,13 +301,14 @@ No AI benchmark, accuracy percentage, customer count or certification is asserte
 ```
 backend/
   Cargo.toml                     workspace of two crates
-  crates/papertrail-core/        domain models, validation, duplicates, CSV
-  crates/papertrail-server/      API, worker, auth, storage, providers, seed
+  crates/docunexa-core/        domain models, validation, duplicates, CSV
+  crates/docunexa-server/      API, worker, auth, storage, providers, seed
     src/routes/                  auth, workspaces, settings, documents, review
     src/services/                documents, jobs, worker, seed, audit
     tests/integration.rs         PostgreSQL integration tests
   migrations/0001_init.sql       schema, indexes, audit immutability trigger
   migrations/0002_document_field_corrections.sql  per-field correction history
+  migrations/0004_custom_extraction.sql           typed requests and their answers
   Dockerfile                     API/worker/seed image with OCR dependencies
 frontend/
   src/app/                       marketing, auth, app routes
@@ -311,11 +324,11 @@ docs/screenshots/                README screenshots (fictional demo workspace)
 
 ## Production checklist
 
-1. Serve the web app and API over HTTPS; set `PAPERTRAIL_ENV=production`, `PAPERTRAIL_COOKIE_SECURE=true`, and a unique `PAPERTRAIL_SIGNING_SECRET`.
+1. Serve the web app and API over HTTPS; set `DOCUNEXA_ENV=production`, `DOCUNEXA_COOKIE_SECURE=true`, and a unique `DOCUNEXA_SIGNING_SECRET`.
 2. Use managed PostgreSQL with backups and point-in-time recovery; run migrations once before scaling API replicas.
 3. Put private files on encrypted storage (or implement the S3 backend) and configure lifecycle/retention.
 4. Connect email delivery for password resets and (if built) invitations.
-5. Configure log/metrics collection; protect `/metrics` with `PAPERTRAIL_METRICS_TOKEN`.
+5. Configure log/metrics collection; protect `/metrics` with `DOCUNEXA_METRICS_TOKEN`.
 6. Review the validation rules and confidence threshold with the people who will approve documents.
 7. Run the integration suite against a disposable database in CI, as `.github/workflows/ci.yml` does.
 

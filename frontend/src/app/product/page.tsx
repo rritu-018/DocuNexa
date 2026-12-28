@@ -9,7 +9,7 @@ import { DemoButton } from "@/components/marketing/demo-button";
 export const metadata: Metadata = {
   title: "Product",
   description:
-    "What PaperTrail does: private uploads, OCR with evidence per field, deterministic validation, human review, duplicate handling and audited CSV exports.",
+    "What DocuNexa does: private uploads, OCR with evidence per field, deterministic validation, human review, duplicate handling and audited CSV exports.",
 };
 
 export default function ProductPage() {
@@ -18,7 +18,7 @@ export default function ProductPage() {
       <PageIntro
         eyebrow="Product"
         title="Extract, validate, correct, approve — with every decision traceable."
-        intro="PaperTrail is a review-first document desk for supplier invoices, receipts, credit notes and purchase orders. It extracts the fields, checks the arithmetic, sends anything uncertain to a person, and exports approved data by default."
+        intro="DocuNexa is a review-first document desk for supplier invoices, receipts, credit notes and purchase orders. It extracts the fields, checks the arithmetic, sends anything uncertain to a person, and exports approved data by default."
       />
 
       <section className="border-b border-line">

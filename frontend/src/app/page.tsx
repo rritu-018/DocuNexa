@@ -32,7 +32,7 @@ export default function HomePage() {
               </h1>
 
               <p className="mt-5 text-[15px] leading-[1.75] text-ink-soft sm:mt-6">
-                Upload bills, receipts and credit notes. PaperTrail reads the fields, checks the
+                Upload bills, receipts and credit notes. DocuNexa reads the fields, checks the
                 arithmetic, and hands anything uncertain to a person. Corrections are recorded,
                 approvals are gated, and exports are approved-only by default.
               </p>

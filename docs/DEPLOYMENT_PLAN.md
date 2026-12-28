@@ -1,6 +1,6 @@
 # Deployment Plan — Hostinger VPS + Coolify (Recommended)
 
-This plan deploys PaperTrail (Next.js web, Rust/Axum API, Rust worker, PostgreSQL 16) to a single Hostinger VPS using Docker Compose, with **Coolify** as the deployment control panel and TLS proxy. Coolify is chosen because this repository is already a multi-container Compose stack with a background worker and a database, which PaaS-style static/serverless hosts cannot run as-is.
+This plan deploys DocuNexa (Next.js web, Rust/Axum API, Rust worker, PostgreSQL 16) to a single Hostinger VPS using Docker Compose, with **Coolify** as the deployment control panel and TLS proxy. Coolify is chosen because this repository is already a multi-container Compose stack with a background worker and a database, which PaaS-style static/serverless hosts cannot run as-is.
 
 > About the requested combination: the phrase "Hostinger and WordCell" did not match a standard product combination, so this plan pairs **Hostinger VPS + Coolify** (self-hosted PaaS that runs the existing Docker Compose stack and terminates HTTPS). If "WordCell" meant another panel (or Cloudflare in front of the host), see [Section 13](#13-alternatives) — the same stack applies and Cloudflare DNS can be added without changes.
 
@@ -58,7 +58,7 @@ The production Compose file defines four long-running services. No separate Dock
 | `worker` | Same backend image (binary `worker`) | Claims `processing_jobs`, runs OCR → extraction → validation → duplicate detection; generates CSV exports | Not exposed; no HTTP |
 | `web` | `frontend/Dockerfile` | Next.js server components + browser UI + `/api` proxy rewrite | `:3000`, behind Coolify's proxy |
 
-Why the backend image is shared: `api`, `worker` and the optional `seed` tool are separate binaries in `papertrail-server`, and the worker needs the same OCR packages (`poppler-utils`, `tesseract-ocr`). Building once and overriding the command keeps versions and dependencies aligned. The worker's Compose healthcheck is disabled because the image's default check targets the API port.
+Why the backend image is shared: `api`, `worker` and the optional `seed` tool are separate binaries in `docunexa-server`, and the worker needs the same OCR packages (`poppler-utils`, `tesseract-ocr`). Building once and overriding the command keeps versions and dependencies aligned. The worker's Compose healthcheck is disabled because the image's default check targets the API port.
 
 > `seed` is not part of the production stack. It creates fictional demo data and is meant for local development. Create real accounts through the signup flow.
 
@@ -76,7 +76,7 @@ Why the backend image is shared: `api`, `worker` and the optional `seed` tool ar
 Generate secrets locally (do not paste them into chat or commit them):
 
 ```bash
-openssl rand -base64 48   # PAPERTRAIL_SIGNING_SECRET
+openssl rand -base64 48   # DOCUNEXA_SIGNING_SECRET
 openssl rand -hex 24      # POSTGRES_PASSWORD (hex avoids URL-encoding issues in DATABASE_URL)
 ```
 
@@ -85,7 +85,7 @@ openssl rand -hex 24      # POSTGRES_PASSWORD (hex avoids URL-encoding issues in
 ## 4. Phase 1 — VPS provisioning and hardening
 
 1. **Create the VPS** in Hostinger hPanel → VPS → choose Ubuntu 24.04 LTS (or Coolify template). Add your SSH public key during creation if available.
-2. **Point DNS**: create an `A` record for `app.example.com` → VPS IPv4 address (and `AAAA` if the VPS has IPv6). A `www` CNAME or separate A record is optional; only the hostname in `PAPERTRAIL_PUBLIC_ORIGIN` is required. Wait for DNS propagation before requesting certificates.
+2. **Point DNS**: create an `A` record for `app.example.com` → VPS IPv4 address (and `AAAA` if the VPS has IPv6). A `www` CNAME or separate A record is optional; only the hostname in `DOCUNEXA_PUBLIC_ORIGIN` is required. Wait for DNS propagation before requesting certificates.
 3. **Connect and update**:
 
    ```bash
@@ -129,26 +129,26 @@ These are the production variables the stack needs (see `docker-compose.prod.yml
 
 | Variable | Required | Production value / notes |
 | --- | --- | --- |
-| `POSTGRES_USER` | No | Default `papertrail`. |
+| `POSTGRES_USER` | No | Default `docunexa`. |
 | `POSTGRES_PASSWORD` | **Yes** | Long random value; use hex or URL-encode if it contains `@ : / # ? %`. Used by both `db` and `DATABASE_URL`. |
-| `POSTGRES_DB` | No | Default `papertrail`. |
-| `PAPERTRAIL_PUBLIC_ORIGIN` | **Yes** | Exact HTTPS web origin, e.g. `https://app.example.com` (no trailing slash). Used for CSRF/origin checks. |
-| `PAPERTRAIL_SIGNING_SECRET` | **Yes** | 32+ random characters. Signs private file URLs. Rotating it invalidates outstanding file links. |
-| `PAPERTRAIL_PROVIDER` | No | `deterministic` (default), `auto`, or `openai`. |
+| `POSTGRES_DB` | No | Default `docunexa`. |
+| `DOCUNEXA_PUBLIC_ORIGIN` | **Yes** | Exact HTTPS web origin, e.g. `https://app.example.com` (no trailing slash). Used for CSRF/origin checks. |
+| `DOCUNEXA_SIGNING_SECRET` | **Yes** | 32+ random characters. Signs private file URLs. Rotating it invalidates outstanding file links. |
+| `DOCUNEXA_PROVIDER` | No | `deterministic` (default), `auto`, or `openai`. |
 | `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` | Only for AI provider | Needed when provider is `openai`, or optionally with `auto`. |
-| `PAPERTRAIL_DEMO_ENABLED` | No | Defaults to `false` in production Compose. Leave off on public hosts. |
-| `PAPERTRAIL_STORAGE_BACKEND` | No | `local` (named volume) or `vercel-blob` with `BLOB_READ_WRITE_TOKEN`. |
-| `PAPERTRAIL_METRICS_TOKEN` | No | Bearer token for `/metrics`. Set if you scrape metrics. |
-| `PAPERTRAIL_WORKER_CONCURRENCY` | No | Default `2`; clamp 1–16. |
-| `PAPERTRAIL_MAX_UPLOAD_MB`, `PAPERTRAIL_MAX_FILES_PER_UPLOAD` | No | Defaults 15 MB and 10 files. |
-| `PAPERTRAIL_EXTRA_ORIGINS` | No | Only if you add another allowed origin. |
+| `DOCUNEXA_DEMO_ENABLED` | No | Defaults to `false` in production Compose. Leave off on public hosts. |
+| `DOCUNEXA_STORAGE_BACKEND` | No | `local` (named volume) or `vercel-blob` with `BLOB_READ_WRITE_TOKEN`. |
+| `DOCUNEXA_METRICS_TOKEN` | No | Bearer token for `/metrics`. Set if you scrape metrics. |
+| `DOCUNEXA_WORKER_CONCURRENCY` | No | Default `2`; clamp 1–16. |
+| `DOCUNEXA_MAX_UPLOAD_MB`, `DOCUNEXA_MAX_FILES_PER_UPLOAD` | No | Defaults 15 MB and 10 files. |
+| `DOCUNEXA_EXTRA_ORIGINS` | No | Only if you add another allowed origin. |
 
 Store these as **Coolify environment variables / secrets** on the compose resource. Coolify injects them into the Compose interpolation. Do not put them in the Git repo.
 
 A few enforced behaviours:
-- `PAPERTRAIL_ENV=production` and `PAPERTRAIL_COOKIE_SECURE=true` are hardcoded in `docker-compose.prod.yml`.
-- `PAPERTRAIL_DEV_EXPOSE_RESET_TOKEN` is forced off in production. There is no email delivery integration, so the forgot-password flow cannot send reset links in production yet — resolve that before launch if self-service resets are required.
-- `PAPERTRAIL_DEMO_ENABLED=false` keeps the public demo endpoint off.
+- `DOCUNEXA_ENV=production` and `DOCUNEXA_COOKIE_SECURE=true` are hardcoded in `docker-compose.prod.yml`.
+- `DOCUNEXA_DEV_EXPOSE_RESET_TOKEN` is forced off in production. There is no email delivery integration, so the forgot-password flow cannot send reset links in production yet — resolve that before launch if self-service resets are required.
+- `DOCUNEXA_DEMO_ENABLED=false` keeps the public demo endpoint off.
 
 ---
 
@@ -180,7 +180,7 @@ Open the dashboard at `http://<VPS_IP>:8000` (prefer an SSH tunnel: `ssh -L 8000
 Build options:
 
 - **Default: Coolify builds from the repo.** Coolify runs the Docker builds for `backend/Dockerfile` and `frontend/Dockerfile` on the VPS. This is the simplest path; it needs the RAM/swap from Section 1.
-- **Prebuilt GHCR images (faster, lighter VPS):** the deploy workflow builds and pushes `ghcr.io/<owner>/<repo>-api` and `ghcr.io/<owner>/<repo>-web`. To use them, set `PAPERTRAIL_BACKEND_IMAGE` and `PAPERTRAIL_WEB_IMAGE` in Coolify to those image references (with a tag such as `:latest` or a commit SHA), add GHCR as a registry in Coolify if the packages are private, and configure the deployment to pull the new image before `up` (or pin the commit SHA tag). Note that the first Compose build also produces local `papertrail-backend:local` / `papertrail-web:local` images — image env vars override those names.
+- **Prebuilt GHCR images (faster, lighter VPS):** the deploy workflow builds and pushes `ghcr.io/<owner>/<repo>-api` and `ghcr.io/<owner>/<repo>-web`. To use them, set `DOCUNEXA_BACKEND_IMAGE` and `DOCUNEXA_WEB_IMAGE` in Coolify to those image references (with a tag such as `:latest` or a commit SHA), add GHCR as a registry in Coolify if the packages are private, and configure the deployment to pull the new image before `up` (or pin the commit SHA tag). Note that the first Compose build also produces local `docunexa-backend:local` / `docunexa-web:local` images — image env vars override those names.
 
 ### 6.3 First-run verification
 
@@ -263,19 +263,19 @@ On the host (or as a Coolify scheduled task/cron; adjust the project name/volume
 
 ```bash
 # Database dump
-docker compose --env-file /opt/papertrail/.env.production -f /opt/papertrail/docker-compose.prod.yml \
-  exec -T db pg_dump -U papertrail -d papertrail | gzip > /backups/papertrail-db-$(date +%F-%H%M).sql.gz
+docker compose --env-file /opt/docunexa/.env.production -f /opt/docunexa/docker-compose.prod.yml \
+  exec -T db pg_dump -U docunexa -d docunexa | gzip > /backups/docunexa-db-$(date +%F-%H%M).sql.gz
 
 # Private files volume (uploads + generated exports)
-docker run --rm -v papertrail_files:/data:ro -v /backups:/backup alpine \
-  tar czf /backups/papertrail-files-$(date +%F-%H%M).tar.gz -C /data .
+docker run --rm -v docunexa_files:/data:ro -v /backups:/backup alpine \
+  tar czf /backups/docunexa-files-$(date +%F-%H%M).tar.gz -C /data .
 ```
 
 - Copy backups off the VPS (Hostinger backup snapshots or object storage such as S3/Backblaze) and set retention (e.g. 7 daily, 4 weekly).
 - Encrypt backups if they leave an encrypted disk.
 - **Restore drill** (test on a disposable copy before you need it):
   1. `docker compose ... stop api worker web`
-  2. Restore DB: `gunzip -c backup.sql.gz | docker compose ... exec -T db psql -U papertrail -d papertrail`
+  2. Restore DB: `gunzip -c backup.sql.gz | docker compose ... exec -T db psql -U docunexa -d docunexa`
   3. Restore files: extract the tar into the `files` volume (or bind mount path).
   4. `docker compose ... up -d` and verify login, a document page and a file download.
 - Migrations run automatically on API startup and are **forward-only**. Always take a dump before deploying a version with new migrations; rolling back code after a migration applied may require a database restore if the change is incompatible.
@@ -287,7 +287,7 @@ docker run --rm -v papertrail_files:/data:ro -v /backups:/backup alpine \
 Use this if you do not want Coolify. Fewer moving parts, manual lifecycle.
 
 1. On the VPS, install Docker Engine + Compose plugin from Docker's official repository.
-2. Clone the repo to `/opt/papertrail`, create `/opt/papertrail/.env.production` (chmod 600) with the values from Section 5.
+2. Clone the repo to `/opt/docunexa`, create `/opt/docunexa/.env.production` (chmod 600) with the values from Section 5.
 3. Install Caddy on the host and point it at loopback:
 
    ```caddyfile
@@ -299,7 +299,7 @@ Use this if you do not want Coolify. Fewer moving parts, manual lifecycle.
    (Caddy obtains/renews TLS automatically; ensure DNS points to the VPS and ports 80/443 are open.)
 4. First deploy (choose one):
    - Build on the VPS: `docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build`
-   - Pull prebuilt images from GitHub Actions: set `PAPERTRAIL_BACKEND_IMAGE` / `PAPERTRAIL_WEB_IMAGE` in `.env.production`, log the VPS into GHCR (`docker login ghcr.io`) if private, then `docker compose --env-file .env.production -f docker-compose.prod.yml pull && docker compose ... up -d`
+   - Pull prebuilt images from GitHub Actions: set `DOCUNEXA_BACKEND_IMAGE` / `DOCUNEXA_WEB_IMAGE` in `.env.production`, log the VPS into GHCR (`docker login ghcr.io`) if private, then `docker compose --env-file .env.production -f docker-compose.prod.yml pull && docker compose ... up -d`
 5. Configure the SSH deploy secrets from Section 7. Subsequent `main` deploys pull the commit-tagged images and restart the stack.
 
 `web` is published only on `127.0.0.1:3000` by Compose, so Caddy on the host can reach it while the port stays closed externally.
@@ -309,7 +309,7 @@ Use this if you do not want Coolify. Fewer moving parts, manual lifecycle.
 ## 10. Rollback and incident notes
 
 - **Coolify**: redeploy the previous successful deployment/image tag from the resource's deployment history.
-- **SSH/Compose path**: re-run `up -d` with a previous SHA-tagged image (`PAPERTRAIL_BACKEND_IMAGE=...:<old-sha> PAPERTRAIL_WEB_IMAGE=...:<old-sha>`). If a forward-only migration ran, restore the pre-deploy DB dump if needed.
+- **SSH/Compose path**: re-run `up -d` with a previous SHA-tagged image (`DOCUNEXA_BACKEND_IMAGE=...:<old-sha> DOCUNEXA_WEB_IMAGE=...:<old-sha>`). If a forward-only migration ran, restore the pre-deploy DB dump if needed.
 - **Worker crash/stall**: the worker container restarts on crash; in-flight jobs whose worker died are reclaimed after the 30-minute lease by the 60-second recovery sweep. Check `docker compose logs worker`, `/metrics` queue gauges, and the `processing_jobs` table.
 - **API readiness failure**: `/health/ready` reports DB and storage checks. Confirm `db` health and the `files` volume permissions.
 - **Disk full**: check uploads/exports volume growth and backup retention; prune Docker images (`docker image prune`) cautiously.
@@ -320,14 +320,14 @@ Use this if you do not want Coolify. Fewer moving parts, manual lifecycle.
 
 - [ ] Remove/restrict public access to Coolify's port 8000.
 - [ ] HTTPS-only; confirm HTTP redirects to HTTPS and cookies include `Secure`.
-- [ ] Set `PAPERTRAIL_METRICS_TOKEN` before any metrics scrape.
+- [ ] Set `DOCUNEXA_METRICS_TOKEN` before any metrics scrape.
 - [ ] Add an external uptime check on `https://app.example.com/` (and alerting).
 - [ ] Schedule backups + off-site copy; run one restore test.
 - [ ] Review OS and image updates monthly; rebuild/redeploy after pulling newer base images.
-- [ ] Decide on AI extraction (`PAPERTRAIL_PROVIDER` + key) vs deterministic rules; the UI labels the provider used.
+- [ ] Decide on AI extraction (`DOCUNEXA_PROVIDER` + key) vs deterministic rules; the UI labels the provider used.
 - [ ] Decide whether local filesystem storage is acceptable or switch to `vercel-blob` with a token.
 - [ ] Connect an email provider for password resets if self-service reset is required (not implemented in this repo).
-- [ ] Rotate `PAPERTRAIL_SIGNING_SECRET` and `POSTGRES_PASSWORD` if they were ever shared insecurely.
+- [ ] Rotate `DOCUNEXA_SIGNING_SECRET` and `POSTGRES_PASSWORD` if they were ever shared insecurely.
 
 ---
 
@@ -356,7 +356,7 @@ Use this if you do not want Coolify. Fewer moving parts, manual lifecycle.
 | **Hostinger VPS + Dokploy / CapRover / Easypanel** | Good | Same Docker Compose resource concept; adapt domain mapping to `web:3000` and env vars from Section 5. |
 | **Hostinger shared hosting** | Not suitable | No Docker, Postgres server or background worker. |
 | **Vercel (using existing `vercel.json`)** | Partial only | Hosts the Next.js frontend and containerized backend API via Vercel Services, but the separate Rust worker and shared private filesystem are not provisioned by the repo's Vercel routing setup; would need redesign (e.g., external worker host + shared object storage) before it replaces the VPS stack. |
-| **Hostinger VPS + Cloudflare in front** | Compatible | Point Cloudflare DNS at the VPS and keep Coolify/Caddy TLS (Full strict) or use Cloudflare origin certs. Not required; the app has no special CDN needs. Set `PAPERTRAIL_PUBLIC_ORIGIN` to the exact public hostname users visit. |
+| **Hostinger VPS + Cloudflare in front** | Compatible | Point Cloudflare DNS at the VPS and keep Coolify/Caddy TLS (Full strict) or use Cloudflare origin certs. Not required; the app has no special CDN needs. Set `DOCUNEXA_PUBLIC_ORIGIN` to the exact public hostname users visit. |
 
 ---
 

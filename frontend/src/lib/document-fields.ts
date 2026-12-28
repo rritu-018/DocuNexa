@@ -58,8 +58,16 @@ export const documentTypeOptions = [
   { value: "unknown", label: "Unknown" },
 ];
 
-export function fieldLabel(key: string) {
-  return fieldLabels[key] ?? key.replace(/_/g, " ");
+export function isRequestedField(key: string) {
+  return key.startsWith("custom.");
+}
+
+export function isEditableField(key: string) {
+  return editableFields.has(key) || isRequestedField(key);
+}
+
+export function fieldLabel(key: string, label?: string | null) {
+  return label ?? fieldLabels[key] ?? key.replace(/^custom\./, "").replace(/_/g, " ");
 }
 
 export function sortFields<T extends { field_key: string }>(fields: T[]): T[] {

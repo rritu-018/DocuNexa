@@ -129,7 +129,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
               {data.items.map((document) => (
                 <Link key={document.id} href={`/app/documents/${document.id}`} className="block min-w-0 px-4 py-3.5">
                   <div className="flex items-start gap-2.5">
-                    <FileTypeIcon />
+                    <FileTypeIcon filename={document.filename} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-medium text-ink">{document.filename}</p>
                       <p className="mt-0.5 truncate text-[11px] text-muted">
@@ -190,7 +190,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                     <tr key={document.id} className="group transition-colors hover:bg-surface/30">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2.5">
-                          <FileTypeIcon />
+                          <FileTypeIcon filename={document.filename} />
                           <div className="min-w-0">
                             <Link
                               href={`/app/documents/${document.id}`}

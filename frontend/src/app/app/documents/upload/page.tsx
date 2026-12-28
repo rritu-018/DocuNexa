@@ -2,11 +2,20 @@ import Link from "next/link";
 import { ArrowLeft, UploadCloud } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
+import { serverApi } from "@/lib/api/server";
+import type { WorkspaceSettings } from "@/lib/api/types";
 import { UploadWorkspace } from "./upload-workspace";
 
 export const metadata = { title: "Upload documents" };
 
-export default function UploadPage() {
+export const dynamic = "force-dynamic";
+
+export default async function UploadPage() {
+  // The page still works without this; it only decides which notice to show.
+  const aiConfigured = await serverApi<WorkspaceSettings>("/api/v1/settings")
+    .then((settings) => settings.provider.configured)
+    .catch(() => null);
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -16,7 +25,7 @@ export default function UploadPage() {
           </>
         }
         title="Upload documents"
-        description="Add invoices, receipts, credit notes or purchase orders. Every file is verified, stored privately and processed by the worker."
+        description="Add any document, say what you want out of it, and review the answers next to the source. Files are verified and stored privately."
         actions={
           <Button asChild variant="ghost">
             <Link href="/app/documents">
@@ -25,7 +34,7 @@ export default function UploadPage() {
           </Button>
         }
       />
-      <UploadWorkspace />
+      <UploadWorkspace aiConfigured={aiConfigured} />
     </div>
   );
 }

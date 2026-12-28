@@ -115,7 +115,7 @@ export function ForgotPasswordForm() {
           Reset your password.
         </h1>
         <p className="mt-2.5 text-[13.5px] leading-relaxed text-muted">
-          Enter the email on your account. If it exists, PaperTrail creates a single-use reset link
+          Enter the email on your account. If it exists, DocuNexa creates a single-use reset link
           that expires in one hour.
         </p>
       </div>

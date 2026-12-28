@@ -8,12 +8,12 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
   title: {
-    default: "PaperTrail — document intake with a human in the loop",
-    template: "%s · PaperTrail",
+    default: "DocuNexa — document intake with a human in the loop",
+    template: "%s · DocuNexa",
   },
   description:
     "Upload invoices, receipts and credit notes, extract the fields that matter, fix what's wrong, and export filtered data — approved-only by default. Every correction and approval is auditable.",
-  applicationName: "PaperTrail",
+  applicationName: "DocuNexa",
   robots: { index: false, follow: false },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],

@@ -45,7 +45,7 @@ function ServiceUnavailable() {
         </span>
         <h1 className="mt-5 font-display text-2xl font-semibold text-ink">The API is not reachable.</h1>
         <p className="mt-2.5 text-[13px] leading-relaxed text-muted">
-          The web app is running, but it could not reach the PaperTrail API. Check that the API service
+          The web app is running, but it could not reach the DocuNexa API. Check that the API service
           is running, then try again.
         </p>
         <div className="mt-6 flex flex-col gap-2">

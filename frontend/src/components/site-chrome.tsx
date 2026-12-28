@@ -47,7 +47,7 @@ export function Logo({
           tone === "light" ? "text-[#f4eddc]" : "text-ink",
         )}
       >
-        PaperTrail
+        DocuNexa
       </span>
       {showTag ? (
         <span
@@ -249,7 +249,7 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-line/80">
         <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-2 px-5 py-5 text-[11.5px] text-muted sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p>© {new Date().getFullYear()} PaperTrail. Demo data is fictional.</p>
+          <p>© {new Date().getFullYear()} DocuNexa. Demo data is fictional.</p>
           <p>
             No SOC 2, ISO or GDPR certification is claimed.{" "}
             <Link href="/privacy#compliance" className="underline decoration-line-strong underline-offset-2 hover:text-ink">

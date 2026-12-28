@@ -44,7 +44,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             Keep the evidence.
           </h1>
           <p className="mt-5 text-[14px] leading-[1.8] text-ink-soft">
-            PaperTrail is for the invoices that don&apos;t fit neatly in a spreadsheet: the
+            DocuNexa is for the invoices that don&apos;t fit neatly in a spreadsheet: the
             mismatched total, the duplicate upload, the field a person had to fix.
           </p>
 
@@ -99,7 +99,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           </div>
         </div>
         <div className="flex items-center justify-between px-4 py-4 text-[10.5px] text-muted sm:px-10">
-          <span>© {new Date().getFullYear()} PaperTrail</span>
+          <span>© {new Date().getFullYear()} DocuNexa</span>
           <div className="flex gap-4">
             <Link href="/privacy" className="hover:text-ink">
               Privacy

@@ -84,7 +84,7 @@ export default async function BillingPage() {
       {settings && dashboard ? (
         <>
           <Alert tone="warning" icon={<Info />} title="Billing is informational only">
-            PaperTrail is running as a self-hosted deployment. There is no payment processor, no
+            DocuNexa is running as a self-hosted deployment. There is no payment processor, no
             subscription state and no upgrade flow wired into this build. The panel below reports
             workspace usage so an operator can size a deployment — it is not an invoice.
           </Alert>

@@ -110,7 +110,7 @@ export function MembersManager({
       </div>
 
       <Alert tone="neutral" icon={<Mail />} title="Email invitations are not implemented in this build">
-        PaperTrail currently manages existing members only: people who already have an account and a
+        DocuNexa currently manages existing members only: people who already have an account and a
         membership row. There is no invitation email, pending-invite state or self-service join link.
         Adding a member requires an operator or a future invitations feature — the interface does not
         pretend otherwise.

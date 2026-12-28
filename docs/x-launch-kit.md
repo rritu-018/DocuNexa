@@ -1,14 +1,14 @@
-# PaperTrail X launch kit
+# DocuNexa X launch kit
 
-Launch copy and a lightweight rollout plan for the public PaperTrail repository. The messaging below is based on the current README and implementation. It describes PaperTrail as a **self-hostable reference implementation**, not a hosted or production-certified service.
+Launch copy and a lightweight rollout plan for the public DocuNexa repository. The messaging below is based on the current README and implementation. It describes DocuNexa as a **self-hostable reference implementation**, not a hosted or production-certified service.
 
 ## Positioning
 
 **Short description:** Review-first document intake for invoices, receipts, credit notes, and purchase orders.
 
-**Launch angle:** PaperTrail keeps extracted fields, supporting evidence, validation results, and human corrections together until approved data is exported.
+**Launch angle:** DocuNexa keeps extracted fields, supporting evidence, validation results, and human corrections together until approved data is exported.
 
-**Primary call to action:** Explore or contribute to the [MIT-licensed GitHub repository](https://github.com/rritu-018/PaperTrail).
+**Primary call to action:** Explore or contribute to the [MIT-licensed GitHub repository](https://github.com/rritu-018/DocuNexa).
 
 **Audience:** Developers building document workflows, people working on finance operations tooling, and open-source contributors interested in Rust, OCR, review systems, and auditable data correction.
 
@@ -22,14 +22,14 @@ Launch copy and a lightweight rollout plan for the public PaperTrail repository.
 
 ## Main launch post
 
-> Meet PaperTrail: review-first intake for invoices, receipts, credit notes, and POs.
+> Meet DocuNexa: review-first intake for invoices, receipts, credit notes, and POs.
 >
 > It extracts fields, validates totals, routes uncertain cases to people, records corrections, and exports approved data by default.
 >
 > Rust + Next.js. MIT licensed.
-> https://github.com/rritu-018/PaperTrail
+> https://github.com/rritu-018/DocuNexa
 
-**Suggested media:** attach `docs/screenshots/review-queue.png` to this post. It shows the review queue and is labelled as demo data. Alt text: “PaperTrail review queue with fictional supplier invoice data. The screen shows review status, validation issues, and duplicate status.”
+**Suggested media:** attach `docs/screenshots/review-queue.png` to this post. It shows the review queue and is labelled as demo data. Alt text: “DocuNexa review queue with fictional supplier invoice data. The screen shows review status, validation issues, and duplicate status.”
 
 ## Suggested launch thread
 
@@ -37,13 +37,13 @@ Post 1 is the opener. Publish posts 2–6 as replies in the same thread. Each po
 
 ### 1 — Opener
 
-> PaperTrail: a self-hostable, review-first document desk for invoices, receipts, credit notes, and purchase orders.
+> DocuNexa: a self-hostable, review-first document desk for invoices, receipts, credit notes, and purchase orders.
 >
 > It extracts fields, checks the arithmetic, sends uncertain cases to a person, and exports approved data by default.
 >
-> MIT licensed: https://github.com/rritu-018/PaperTrail
+> MIT licensed: https://github.com/rritu-018/DocuNexa
 
-**Media:** attach `docs/screenshots/overview.png` or `docs/screenshots/document-library.png`. Keep one clear screenshot rather than a collage. Alt text: “PaperTrail fictional demo workspace showing document intake and review status.”
+**Media:** attach `docs/screenshots/overview.png` or `docs/screenshots/document-library.png`. Keep one clear screenshot rather than a collage. Alt text: “DocuNexa fictional demo workspace showing document intake and review status.”
 
 ### 2 — The workflow
 
@@ -61,7 +61,7 @@ Post 1 is the opener. Publish posts 2–6 as replies in the same thread. Each po
 
 ### 4 — Validation and duplicates
 
-> PaperTrail checks arithmetic, totals, dates, currency/amount sanity, document type, confidence, and duplicate candidates.
+> DocuNexa checks arithmetic, totals, dates, currency/amount sanity, document type, confidence, and duplicate candidates.
 >
 > Critical validation failures block approval. Duplicate candidates go to a person to confirm, dismiss, or defer.
 
@@ -71,25 +71,25 @@ Post 1 is the opener. Publish posts 2–6 as replies in the same thread. Each po
 
 ### 6 — Honest scope and invitation
 
-> PaperTrail is an MIT-licensed reference implementation, not a certified service. Demo data is fictional. The README covers deployment limits.
+> DocuNexa is an MIT-licensed reference implementation, not a certified service. Demo data is fictional. The README covers deployment limits.
 >
-> I’d value feedback on the review flow and validation rules: https://github.com/rritu-018/PaperTrail
+> I’d value feedback on the review flow and validation rules: https://github.com/rritu-018/DocuNexa
 
 ## Alternative shorter announcement
 
 > Document extraction should leave a review trail.
 >
-> PaperTrail is an open-source document desk for invoices, receipts, credit notes, and POs.
+> DocuNexa is an open-source document desk for invoices, receipts, credit notes, and POs.
 >
 > OCR, validation, human corrections, duplicate review, and approved-by-default CSV exports.
 >
-> Rust + Next.js: https://github.com/rritu-018/PaperTrail
+> Rust + Next.js: https://github.com/rritu-018/DocuNexa
 
 ## Profile copy
 
 **Bio suggestion**
 
-> Building PaperTrail: a review-first, self-hostable document intake desk. Rust + Next.js. Open-source reference project.
+> Building DocuNexa: a review-first, self-hostable document intake desk. Rust + Next.js. Open-source reference project.
 
 Add the repository URL to the profile website field if that account is dedicated to the project. X Help lists a 160-character bio maximum and recommends a 1500 × 500 header image; use the project’s existing branding if you already have a suitable banner.
 
@@ -113,12 +113,12 @@ No post time is specified here because the account’s audience and preferred la
 
 ## Current checkout note
 
-At review time, the local checkout had uncommitted edits in four auth forms and `frontend/src/app/globals.css`, plus untracked `.claude/` content and `backend/crates/papertrail-server/tests/memory_harness.rs`. These were left untouched. Confirm whether those changes belong in the launch version before posting.
+At review time, the local checkout had uncommitted edits in four auth forms and `frontend/src/app/globals.css`, plus untracked `.claude/` content and `backend/crates/docunexa-server/tests/memory_harness.rs`. These were left untouched. Confirm whether those changes belong in the launch version before posting.
 
 ## References
 
-- [PaperTrail README](../README.md) — functionality, setup, architecture, tests, and explicit limitations.
-- [PaperTrail Security policy](../SECURITY.md) — vulnerability reporting and security limitations.
-- [PaperTrail repository](https://github.com/rritu-018/PaperTrail) — public source and MIT license.
+- [DocuNexa README](../README.md) — functionality, setup, architecture, tests, and explicit limitations.
+- [DocuNexa Security policy](../SECURITY.md) — vulnerability reporting and security limitations.
+- [DocuNexa repository](https://github.com/rritu-018/DocuNexa) — public source and MIT license.
 - [X Help: How to Post](https://help.x.com/en/using-x/how-to-post) — standard post length, media count, and longer-post rules.
 - [X Help: Customize your profile](https://help.x.com/en/managing-your-account/how-to-customize-your-profile) — profile bio and header image guidance.

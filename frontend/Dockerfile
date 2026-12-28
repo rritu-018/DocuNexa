@@ -10,8 +10,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Kept separate from the Vercel runtime service binding: this local-only value
 # is baked into the Next.js rewrite manifest for Docker Compose.
-ARG PAPERTRAIL_API_PROXY_URL=http://api:8080
-ENV PAPERTRAIL_API_PROXY_URL=$PAPERTRAIL_API_PROXY_URL
+ARG DOCUNEXA_API_PROXY_URL=http://api:8080
+ENV DOCUNEXA_API_PROXY_URL=$DOCUNEXA_API_PROXY_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NEXT_OUTPUT_STANDALONE=1
 RUN npm run build
@@ -22,7 +22,7 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    PAPERTRAIL_API_URL=http://api:8080
+    DOCUNEXA_API_URL=http://api:8080
 
 RUN addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs

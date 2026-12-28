@@ -18,7 +18,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: papertrail
+          POSTGRES_DB: docunexa
         ports:
           - 5432:5432
         options: >-
@@ -30,11 +30,11 @@ jobs:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/papertrail
-      PAPERTRAIL_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/papertrail_test
-      PAPERTRAIL_ENV: test
-      PAPERTRAIL_SIGNING_SECRET: ci-signing-secret-with-at-least-32-characters
-      PAPERTRAIL_PROVIDER: deterministic
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/docunexa
+      DOCUNEXA_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/docunexa_test
+      DOCUNEXA_ENV: test
+      DOCUNEXA_SIGNING_SECRET: ci-signing-secret-with-at-least-32-characters
+      DOCUNEXA_PROVIDER: deterministic
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -44,7 +44,7 @@ jobs:
         with:
           workspaces: backend
       - name: Create test database
-        run: psql "postgres://postgres:postgres@localhost:5432/papertrail" -c "CREATE DATABASE papertrail_test"
+        run: psql "postgres://postgres:postgres@localhost:5432/docunexa" -c "CREATE DATABASE docunexa_test"
       - name: Formatting
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -70,4 +70,4 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
         env:
-          PAPERTRAIL_API_URL: http://127.0.0.1:8080
+          DOCUNEXA_API_URL: http://127.0.0.1:8080

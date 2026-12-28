@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest a focused improvement to PaperTrail
+about: Suggest a focused improvement to DocuNexa
 title: "feat: "
 labels: enhancement
 assignees: ""

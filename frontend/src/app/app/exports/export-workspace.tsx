@@ -334,7 +334,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
       <Alert tone="neutral" icon={<Sparkles />} title="What lands in the CSV">
         Stored field values are exported as-is, including any human corrections. Alongside each document
         the CSV records status, vendor, dates, amounts, currency and identifiers, so the file can be
-        reconciled without opening PaperTrail.
+        reconciled without opening DocuNexa.
       </Alert>
     </div>
   );

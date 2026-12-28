@@ -21,14 +21,20 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/feedback";
+import { Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/primitives";
+import { ExtractionRequestInput } from "@/components/app/extraction-request-input";
 import type { UploadResponse, UploadResult } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 const MAX_FILES = 10;
 const MAX_BYTES = 15 * 1024 * 1024;
-const ACCEPTED = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
-const ACCEPTED_EXT = [".pdf", ".jpg", ".jpeg", ".png", ".webp"];
+/** A hint for the file picker. The server decides from the file's content. */
+const ACCEPTED_EXT = [
+  ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp", ".gif",
+  ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp",
+  ".txt", ".csv", ".tsv", ".md", ".json", ".xml", ".html", ".htm", ".log", ".eml",
+];
 
 interface PendingFile {
   id: string;
@@ -36,11 +42,12 @@ interface PendingFile {
   error: string | null;
 }
 
-export function UploadWorkspace() {
+export function UploadWorkspace({ aiConfigured }: { aiConfigured: boolean | null }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const xhrRef = useRef<XMLHttpRequest | null>(null);
   const [files, setFiles] = useState<PendingFile[]>([]);
+  const [instructions, setInstructions] = useState("");
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
@@ -57,11 +64,9 @@ export function UploadWorkspace() {
         break;
       }
       const extension = `.${file.name.split(".").pop()?.toLowerCase() ?? ""}`;
-      const typeOk =
-        ACCEPTED.includes(file.type) || (file.type === "" && ACCEPTED_EXT.includes(extension));
       let fileError: string | null = null;
-      if (!typeOk || !ACCEPTED_EXT.includes(extension)) {
-        fileError = "Unsupported type. Use PDF, JPEG, PNG or WebP.";
+      if (!ACCEPTED_EXT.includes(extension)) {
+        fileError = "Unsupported type. Use a PDF, image, Office or text file.";
       } else if (file.size === 0) {
         fileError = "This file is empty.";
       } else if (file.size > MAX_BYTES) {
@@ -92,6 +97,7 @@ export function UploadWorkspace() {
     setResults(null);
 
     const form = new FormData();
+    if (instructions.trim()) form.append("instructions", instructions.trim());
     for (const entry of valid) form.append("files", entry.file, entry.file.name);
 
     const xhr = new XMLHttpRequest();
@@ -166,6 +172,32 @@ export function UploadWorkspace() {
   return (
     <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
       <div className="space-y-4">
+        <div className="rounded-xl border border-line bg-surface p-5">
+          <Label htmlFor="extraction-request">What do you want to extract?</Label>
+          <p className="mb-3 text-[12px] leading-relaxed text-muted">
+            Describe it in your own words. It applies to every file in this batch and can be changed
+            later. Leave it empty to extract the standard invoice and receipt fields.
+          </p>
+          <ExtractionRequestInput
+            id="extraction-request"
+            value={instructions}
+            onChange={setInstructions}
+            disabled={uploading}
+          />
+          {aiConfigured === false && instructions.trim() ? (
+            <Alert
+              tone="warning"
+              title="No AI provider is configured"
+              icon={<AlertCircle />}
+              className="mt-3"
+            >
+              Only labels that appear in the document exactly as you typed them can be found. Set{" "}
+              <code>OPENAI_API_KEY</code> and <code>DOCUNEXA_PROVIDER=auto</code> on the server to
+              have requests understood.
+            </Alert>
+          ) : null}
+        </div>
+
         <div
           onDragOver={(event) => {
             event.preventDefault();
@@ -181,7 +213,7 @@ export function UploadWorkspace() {
             if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
           }}
           className={cn(
-            "relative flex min-h-[300px] flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed px-6 py-10 text-center transition-colors",
+            "relative flex min-h-[240px] flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed px-6 py-10 text-center transition-colors",
             dragging
               ? "border-pine bg-success-soft/50"
               : "border-line-strong bg-surface hover:border-ink/25 hover:bg-surface-muted/60",
@@ -199,8 +231,8 @@ export function UploadWorkspace() {
             {dragging ? "Drop to add documents" : "Drop documents here"}
           </h2>
           <p className="relative mt-2 max-w-sm text-[12.5px] leading-relaxed text-muted">
-            PDF, JPEG, PNG or WebP. Up to {MAX_FILES} files per batch, 15 MB each. The server checks
-            magic bytes and PDF structure before storing anything.
+            PDF, images, Word, Excel, PowerPoint, OpenDocument or text. Up to {MAX_FILES} files per
+            batch, 15 MB each. The server checks each file&apos;s real type before storing it.
           </p>
           <div className="relative mt-5 flex items-center gap-2">
             <Button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}>
@@ -212,7 +244,7 @@ export function UploadWorkspace() {
             ref={inputRef}
             type="file"
             multiple
-            accept={ACCEPTED.join(",")}
+            accept={ACCEPTED_EXT.join(",")}
             className="sr-only"
             onChange={(event) => {
               if (event.target.files?.length) addFiles(event.target.files);
@@ -361,7 +393,7 @@ export function UploadWorkspace() {
               {
                 icon: ShieldCheck,
                 title: "Signature verification",
-                body: "The server detects the real type from magic bytes and checks the PDF trailer. The browser's content type is ignored.",
+                body: "The server detects the real type from the file's content. The browser's content type is ignored.",
               },
               {
                 icon: ScanLine,
@@ -371,7 +403,7 @@ export function UploadWorkspace() {
               {
                 icon: Info,
                 title: "Extraction, then validation",
-                body: "OCR text feeds the deterministic rules extractor. Arithmetic, dates, currency and confidence are checked.",
+                body: "Scans go through OCR, then the text and your request go to the extractor. Missing answers and low confidence are flagged; invoices also get arithmetic checks.",
               },
               {
                 icon: LockKeyhole,
@@ -395,18 +427,20 @@ export function UploadWorkspace() {
           </ol>
         </div>
 
-        <div className="rounded-xl border border-amber/30 bg-warning-soft p-4">
-          <div className="flex items-start gap-2.5">
-            <Info className="mt-0.5 size-3.5 shrink-0 text-amber" />
-            <div>
-              <p className="text-[11.5px] font-medium text-amber">Deterministic by default</p>
-              <p className="mt-1 text-[10.5px] leading-relaxed text-ink-soft">
-                If no AI credentials are configured, extraction uses deterministic label matching.
-                Values are labelled heuristic, and confidence is not presented as a probability.
-              </p>
+        {aiConfigured === false ? (
+          <div className="rounded-xl border border-amber/30 bg-warning-soft p-4">
+            <div className="flex items-start gap-2.5">
+              <Info className="mt-0.5 size-3.5 shrink-0 text-amber" />
+              <div>
+                <p className="text-[11.5px] font-medium text-amber">Running without AI</p>
+                <p className="mt-1 text-[10.5px] leading-relaxed text-ink-soft">
+                  No AI credentials are configured, so extraction uses label matching. Values are
+                  labelled heuristic, and confidence is not presented as a probability.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
+        ) : null}
 
         <div className="rounded-xl border border-line bg-surface-muted/60 p-4">
           <div className="flex items-center gap-2">

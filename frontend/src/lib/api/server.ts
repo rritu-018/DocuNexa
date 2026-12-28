@@ -6,7 +6,7 @@ import { ApiError } from "./client";
 import type { MeResponse } from "./types";
 
 export class ServiceUnavailableError extends Error {
-  constructor(message = "The PaperTrail API is not reachable.") {
+  constructor(message = "The DocuNexa API is not reachable.") {
     super(message);
     this.name = "ServiceUnavailableError";
   }
@@ -21,7 +21,7 @@ export async function serverApi<T>(path: string, init: RequestInit = {}): Promis
 
   let response: Response;
   try {
-    const apiBase = process.env.PAPERTRAIL_API_URL ?? "http://127.0.0.1:8080";
+    const apiBase = process.env.DOCUNEXA_API_URL ?? "http://127.0.0.1:8080";
     response = await fetch(`${apiBase}${path}`, {
       ...init,
       headers: {

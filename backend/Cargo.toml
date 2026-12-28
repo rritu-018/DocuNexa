@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/papertrail-core", "crates/papertrail-server"]
+members = ["crates/docunexa-core", "crates/docunexa-server"]
 resolver = "2"
 
 [workspace.package]

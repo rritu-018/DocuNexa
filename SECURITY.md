@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-PaperTrail is a reference implementation under active development. Security
+DocuNexa is a reference implementation under active development. Security
 fixes are applied to the `main` branch only. There are no maintained release
 branches or long-term support versions.
 
@@ -11,7 +11,7 @@ branches or long-term support versions.
 Please report suspected vulnerabilities privately through GitHub's private
 vulnerability reporting:
 
-<https://github.com/rritu-018/PaperTrail/security/advisories/new>
+<https://github.com/rritu-018/DocuNexa/security/advisories/new>
 
 Do not open a public issue for a vulnerability that could expose data or allow
 unauthorized access.
