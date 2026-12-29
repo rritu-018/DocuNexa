@@ -55,6 +55,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/feedback";
 import { Input, Label } from "@/components/ui/input";
+import { SidebarNote } from "./sidebar-note";
 import { SessionProvider, useSession } from "./session-provider";
 
 interface QueueCounts {
@@ -259,24 +260,7 @@ function SidebarContent({
         </ul>
       </nav>
 
-      <div className="border-t border-line p-3 collapsed:hidden">
-        <div className="rounded-lg bg-ink/[0.035] p-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="size-3.5 text-ink/75" />
-            <p className="text-[12.5px] font-medium text-ink">You have the last word</p>
-          </div>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-ink/65">
-            If the numbers don&apos;t add up, a document can&apos;t be approved without a written reason.
-          </p>
-          <Link
-            href="/privacy#security"
-            onClick={onNavigate}
-            className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] text-ink/85 underline underline-offset-2 hover:text-ink"
-          >
-            How your files are protected <ArrowUpRight className="size-2.5" />
-          </Link>
-        </div>
-      </div>
+      <SidebarNote onNavigate={onNavigate} />
     </>
   );
 }

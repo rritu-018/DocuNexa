@@ -954,17 +954,6 @@ fn field_status(issues: Option<&[&ValidationIssue]>) -> &'static str {
     }
 }
 
-fn split_csv(value: &Option<String>) -> Vec<String> {
-    value
-        .as_deref()
-        .unwrap_or_default()
-        .split(',')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
-        .collect()
-}
-
 async fn generate_export(state: &AppState, job: &JobRow) -> Result<(), ProcessFailure> {
     let export_id = job
         .export_id
@@ -1006,20 +995,14 @@ async fn generate_export(state: &AppState, job: &JobRow) -> Result<(), ProcessFa
     let filters_value = row.filter_metadata;
     let export_filters: crate::services::ExportFilters =
         serde_json::from_value(filters_value).unwrap_or_default();
-    let filters = DocumentFilters {
-        search: export_filters.search,
-        processing: split_csv(&export_filters.processing),
-        review: split_csv(&export_filters.review),
-        document_types: split_csv(&export_filters.document_type),
-        validation: export_filters.validation,
-        from: export_filters.from,
-        to: export_filters.to,
-        ids: export_filters.document_ids,
-        approved_only: export_filters.approved_only,
-        page: 1,
-        page_size: 100,
-        ..Default::default()
-    };
+    let filters = DocumentFilters::from(export_filters);
+    // The request was checked too, but documents can be deleted while it waits.
+    if let Some(reason) = documents::nothing_to_export(&state.pool, job.workspace_id, &filters)
+        .await
+        .map_err(|e| ProcessFailure::retryable(format!("could not check export: {e:?}")))?
+    {
+        return Err(ProcessFailure::permanent(reason.message()));
+    }
     let format = OutputFormat::parse(&row.format)
         .ok_or_else(|| ProcessFailure::permanent("unknown export format"))?;
     let (bytes, row_count) = if format == OutputFormat::Csv {

@@ -2,6 +2,7 @@
 
 import { LocalTime } from "@/components/local-time";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -14,13 +15,21 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { api, errorMessage } from "@/lib/api/client";
+import { ApiError, api, errorMessage } from "@/lib/api/client";
 import type { ExportRecord } from "@/lib/api/types";
 import { documentTypeOptions } from "@/lib/document-fields";
 import { outputFormatLabel, outputFormats } from "@/lib/output-formats";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input, Label } from "@/components/ui/input";
 import {
   Select,
@@ -32,6 +41,32 @@ import {
 import { Switch } from "@/components/ui/toggle";
 import { Alert, EmptyState, Spinner } from "@/components/ui/primitives";
 import { formatDate } from "@/lib/utils";
+
+/** Shown instead of making an empty file. The keys are the API's error codes. */
+const nothingToExport: Record<
+  string,
+  { title: string; body: string; action?: { label: string; href: string } }
+> = {
+  export_no_documents: {
+    title: "Add your data first",
+    body: "There is nothing to export yet. Upload the documents whose data you want, then come back to export it.",
+    action: { label: "Upload documents", href: "/app/documents/upload" },
+  },
+  export_none_approved: {
+    title: "No approved documents yet",
+    body: "Your documents have not been approved, so there is nothing to export. Approve them first, or turn off “Approved only”.",
+    action: { label: "Review documents", href: "/app/review" },
+  },
+  export_no_match: {
+    title: "No documents match",
+    body: "None of your documents fit these filters. Change the document type, dates or search and try again.",
+  },
+  export_no_data: {
+    title: "No data to export yet",
+    body: "Nothing has been read from these documents. They may still be processing, or reading them may have failed.",
+    action: { label: "Check documents", href: "/app/documents" },
+  },
+};
 
 interface FiltersPayload {
   approved_only: boolean;
@@ -73,6 +108,8 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [missing, setMissing] = useState<string | null>(null);
+  const [missingOpen, setMissingOpen] = useState(false);
   const [rerunning, setRerunning] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
 
@@ -115,6 +152,14 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
     };
   }
 
+  /** Opens the pop-up when the API found nothing to put in the file. */
+  function explainNothing(caught: unknown) {
+    if (!(caught instanceof ApiError) || !Object.hasOwn(nothingToExport, caught.code)) return false;
+    setMissing(caught.code);
+    setMissingOpen(true);
+    return true;
+  }
+
   async function createExport() {
     setFormError(null);
     const filters = currentFilters();
@@ -128,6 +173,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
       setSearch("");
       router.refresh();
     } catch (caught) {
+      if (explainNothing(caught)) return;
       const message = errorMessage(caught, "Could not queue the export.");
       setFormError(message);
       toast.error("Export not queued", { description: message });
@@ -146,6 +192,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
       toast.success("Export queued again with the same filters");
       router.refresh();
     } catch (caught) {
+      if (explainNothing(caught)) return;
       toast.error("Could not queue the export", { description: errorMessage(caught) });
     } finally {
       setRerunning(null);
@@ -165,8 +212,34 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
     }
   }
 
+  const notice = missing ? nothingToExport[missing] : null;
+
   return (
     <div className="space-y-5">
+      <Dialog open={missingOpen} onOpenChange={setMissingOpen}>
+        {notice ? (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{notice.title}</DialogTitle>
+              <DialogDescription>{notice.body}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                variant={notice.action ? "ghost" : "primary"}
+                onClick={() => setMissingOpen(false)}
+              >
+                {notice.action ? "Close" : "Change filters"}
+              </Button>
+              {notice.action ? (
+                <Button asChild>
+                  <Link href={notice.action.href}>{notice.action.label}</Link>
+                </Button>
+              ) : null}
+            </DialogFooter>
+          </DialogContent>
+        ) : null}
+      </Dialog>
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard label="Completed" value={stats.completed} icon={<CheckCircle2 />} tone="good" />
         <SummaryCard label="In progress" value={stats.active} icon={<Clock3 />} tone={stats.active > 0 ? "warn" : "default"} />
@@ -302,7 +375,8 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
           ) : (
             <ul className="divide-y divide-line">
               {exports.map((record) => {
-                const ready = record.status === "completed";
+                // Files made before empty exports were refused can still have no rows.
+                const ready = record.status === "completed" && record.row_count !== 0;
                 const busy = record.status === "queued" || record.status === "processing";
                 return (
                   <li

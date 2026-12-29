@@ -307,6 +307,12 @@ async fn create_export(
     };
     let metadata = serde_json::to_value(&body.filters)
         .map_err(|e| ApiError::Internal(anyhow::anyhow!("serialize export filters: {e}")))?;
+    let filters = DocumentFilters::from(body.filters);
+    if let Some(reason) =
+        documents::nothing_to_export(&state.pool, workspace.workspace_id, &filters).await?
+    {
+        return Err(reason.into());
+    }
     let export_id = Uuid::new_v4();
     let mut tx = state.pool.begin().await?;
     sqlx::query(

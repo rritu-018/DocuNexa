@@ -226,7 +226,7 @@ const sections: LegalSection[] = [
         </ul>
         <p>
           Your browser&apos;s local storage also keeps your light or dark choice, whether the sidebar is
-          collapsed and whether you are signed in, so pages show the right colours and links straight away.
+          collapsed, which workspaces you closed the sidebar note in and whether you are signed in, so pages show the right colours and links straight away.
         </p>
       </>
     ),

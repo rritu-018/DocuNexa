@@ -1244,6 +1244,110 @@ async fn duplicates_are_scoped_and_resolvable() {
 }
 
 #[tokio::test]
+async fn empty_exports_are_refused_with_the_reason() {
+    let app = TestApp::new().await;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let user = app
+        .signup(
+            &format!("empty-export-{suffix}@example.com"),
+            "Exporter",
+            "Empty Export",
+        )
+        .await;
+    let export = async |filters: Value| {
+        let request = app.json_request(
+            Method::POST,
+            "/api/v1/exports",
+            Some(&user.cookie),
+            Some(json!({"format": "xlsx", "filters": filters})),
+            None,
+        );
+        let (status, _, body) = app.send(request).await;
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        (
+            status,
+            body["error"]["code"].as_str().unwrap_or("").to_string(),
+        )
+    };
+    let refused = |code: &str| (StatusCode::UNPROCESSABLE_ENTITY, code.to_string());
+
+    assert_eq!(export(json!({})).await, refused("export_no_documents"));
+
+    let id = app
+        .insert_document(
+            user.workspace_id,
+            user.user_id,
+            "waiting.pdf",
+            "Waiting Vendor",
+            "not_reviewed",
+        )
+        .await;
+    assert_eq!(export(json!({})).await, refused("export_none_approved"));
+    assert_eq!(
+        export(json!({"approved_only": false, "search": "nobody"})).await,
+        refused("export_no_match")
+    );
+
+    // A document nothing was read from has no data either.
+    sqlx::query(
+        "UPDATE documents SET vendor_name = NULL, document_number = NULL, document_date = NULL,
+                total_amount = NULL WHERE id = $1",
+    )
+    .bind(id)
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        export(json!({"approved_only": false})).await,
+        refused("export_no_data")
+    );
+    let made: i64 = sqlx::query_scalar("SELECT count(*) FROM exports WHERE workspace_id = $1")
+        .bind(user.workspace_id)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(made, 0, "a refused export leaves nothing behind");
+
+    // Data that disappears while the export waits does not become a file.
+    sqlx::query("UPDATE documents SET vendor_name = 'Back Again' WHERE id = $1")
+        .bind(id)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let (status, _) = export(json!({"approved_only": false})).await;
+    assert_eq!(status, StatusCode::ACCEPTED);
+    sqlx::query("DELETE FROM documents WHERE id = $1")
+        .bind(id)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let shutdown = CancellationToken::new();
+    let worker = tokio::spawn(docunexa_server::services::worker::run_worker(
+        app.state.clone(),
+        shutdown.clone(),
+    ));
+    let mut last = (String::new(), None, None);
+    for _ in 0..100 {
+        last = sqlx::query_as::<_, (String, Option<String>, Option<String>)>(
+            "SELECT status, storage_path, error_message FROM exports WHERE workspace_id = $1",
+        )
+        .bind(user.workspace_id)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+        if last.0 == "completed" || last.0 == "failed" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    shutdown.cancel();
+    let _ = worker.await;
+    assert_eq!(last.0, "failed");
+    assert_eq!(last.1, None, "no file was made");
+    assert!(last.2.unwrap().contains("no documents"));
+}
+
+#[tokio::test]
 async fn export_jobs_generate_injection_safe_csv() {
     let app = TestApp::new().await;
     let suffix = Uuid::new_v4().simple().to_string();

@@ -9,8 +9,8 @@ use uuid::Uuid;
 
 use crate::error::ApiError;
 use crate::services::{
-    AuditRow, DocumentListRow, DocumentRow, DuplicateCandidateRow, ExtractionRunRow, FieldRow,
-    LineItemRow, SettingsRow, ValidationRow,
+    AuditRow, DocumentListRow, DocumentRow, DuplicateCandidateRow, ExportFilters, ExtractionRunRow,
+    FieldRow, LineItemRow, SettingsRow, ValidationRow,
 };
 
 #[derive(FromRow)]
@@ -116,6 +116,36 @@ pub struct DocumentFilters {
     pub direction: String,
     pub page: i64,
     pub page_size: i64,
+}
+
+fn split_csv(value: &Option<String>) -> Vec<String> {
+    value
+        .as_deref()
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+impl From<ExportFilters> for DocumentFilters {
+    fn from(f: ExportFilters) -> Self {
+        Self {
+            search: f.search,
+            processing: split_csv(&f.processing),
+            review: split_csv(&f.review),
+            document_types: split_csv(&f.document_type),
+            validation: f.validation,
+            from: f.from,
+            to: f.to,
+            ids: f.document_ids,
+            approved_only: f.approved_only,
+            page: 1,
+            page_size: 100,
+            ..Default::default()
+        }
+    }
 }
 
 impl DocumentFilters {
@@ -433,6 +463,98 @@ pub struct ExportDocumentRow {
     pub validation_status: String,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub approved_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+/// Why an export would be an empty file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NothingToExport {
+    NoDocuments,
+    NoneApproved,
+    NoMatch,
+    NoData,
+}
+
+impl NothingToExport {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::NoDocuments => "export_no_documents",
+            Self::NoneApproved => "export_none_approved",
+            Self::NoMatch => "export_no_match",
+            Self::NoData => "export_no_data",
+        }
+    }
+
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::NoDocuments => "This workspace has no documents to export yet.",
+            Self::NoneApproved => "None of the matching documents are approved yet.",
+            Self::NoMatch => "No documents match these filters.",
+            Self::NoData => "No data has been read from the matching documents.",
+        }
+    }
+}
+
+impl From<NothingToExport> for ApiError {
+    fn from(reason: NothingToExport) -> Self {
+        Self::NothingToExport {
+            code: reason.code(),
+            message: reason.message(),
+        }
+    }
+}
+
+/// Matching documents, and how many of them hold at least one value.
+async fn count_exportable(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    filters: &DocumentFilters,
+) -> Result<(i64, i64), ApiError> {
+    let mut qb = QueryBuilder::new(
+        "SELECT count(*), count(*) FILTER (WHERE
+             COALESCE(d.vendor_name, d.document_number, d.document_date::text,
+                      d.total_amount::text) IS NOT NULL
+             OR EXISTS (SELECT 1 FROM document_fields f
+                        WHERE f.document_id = d.id AND btrim(f.current_value) <> '')
+             OR EXISTS (SELECT 1 FROM document_line_items l WHERE l.document_id = d.id))
+         FROM documents d WHERE d.workspace_id = ",
+    );
+    qb.push_bind(workspace_id);
+    apply_filters(&mut qb, filters);
+    Ok(qb.build_query_as().fetch_one(pool).await?)
+}
+
+/// The reason an export with these filters would be empty, or nothing when
+/// there is data for it.
+pub async fn nothing_to_export(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    filters: &DocumentFilters,
+) -> Result<Option<NothingToExport>, ApiError> {
+    let (matching, with_data) = count_exportable(pool, workspace_id, filters).await?;
+    if with_data > 0 {
+        return Ok(None);
+    }
+    if matching > 0 {
+        return Ok(Some(NothingToExport::NoData));
+    }
+    let any: bool =
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM documents WHERE workspace_id = $1)")
+            .bind(workspace_id)
+            .fetch_one(pool)
+            .await?;
+    if !any {
+        return Ok(Some(NothingToExport::NoDocuments));
+    }
+    if filters.approved_only {
+        let unapproved = DocumentFilters {
+            approved_only: false,
+            ..filters.clone()
+        };
+        if count_exportable(pool, workspace_id, &unapproved).await?.0 > 0 {
+            return Ok(Some(NothingToExport::NoneApproved));
+        }
+    }
+    Ok(Some(NothingToExport::NoMatch))
 }
 
 /// Renders the CSV for a filter, including one column per requested field.

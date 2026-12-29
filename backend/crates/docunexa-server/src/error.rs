@@ -28,8 +28,16 @@ pub enum ApiError {
     BadRequest(String),
     UnsupportedMedia(String),
     PayloadTooLarge(String),
-    RateLimited { retry_after: u64, message: String },
+    RateLimited {
+        retry_after: u64,
+        message: String,
+    },
     Validation(Vec<FieldError>),
+    /// An export that would be an empty file. The website explains each code.
+    NothingToExport {
+        code: &'static str,
+        message: &'static str,
+    },
     Internal(anyhow::Error),
 }
 
@@ -80,6 +88,9 @@ impl IntoResponse for ApiError {
                 message.as_str(),
                 None,
             ),
+            Self::NothingToExport { code, message } => {
+                (StatusCode::UNPROCESSABLE_ENTITY, *code, *message, None)
+            }
             Self::Validation(fields) => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "validation_failed",
