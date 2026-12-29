@@ -32,3 +32,6 @@ data/
 .zed/
 .vscode/
 .idea/
+
+# Internal notes, kept on our own computers
+docs/marketing/
