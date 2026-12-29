@@ -152,14 +152,9 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-line bg-surface">
       <div className="site-container pb-10 pt-16 sm:pt-24">
-        <div className="flex flex-col items-start gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <p className="hero-head max-w-[15ch] font-display text-ink">
-            Upload a file. Say what you need.
-          </p>
-          <Button asChild size="lg" className="lg:mb-2">
-            <Link href="/signup">Create an account</Link>
-          </Button>
-        </div>
+        <p className="hero-head max-w-[15ch] font-display text-ink">
+          Upload a file. Say what you need.
+        </p>
         <ul className="mt-14 flex flex-wrap gap-x-7 gap-y-1 border-t border-line pt-6 text-[15px]">
           {footerLinks.map((link) => (
             <li key={link.label}>
