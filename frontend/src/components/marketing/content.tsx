@@ -3,16 +3,16 @@ import { cn } from "@/lib/utils";
 
 const steps = [
   {
-    title: "Upload any file",
-    body: "Up to ten at once: PDFs, scans, photos, Word, Excel, PowerPoint or plain text.",
+    title: "Upload your documents",
+    body: "Up to ten at once: invoices, receipts, EMI and bank statements, as PDFs, scans, Word or Excel.",
   },
   {
     title: "Say what you need",
-    body: "In your own words: “supplier, delivery date and a table of every item”.",
+    body: "In your own words: “borrower, loan account and a table of every EMI with principal and interest”.",
   },
   {
     title: "OCR reads, AI extracts",
-    body: "Scans and photos are turned into text first. AI then finds what you asked for and lays it out as values, lists or tables.",
+    body: "Scans are turned into text first. AI then finds what you asked for and lays it out as values, lists or tables.",
   },
   {
     title: "Check it and download",

@@ -8,11 +8,11 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
   title: {
-    default: "DocuNexa: the data you need, from any document",
+    default: "DocuNexa: financial data, out of any document",
     template: "%s | DocuNexa",
   },
   description:
-    "Upload any file and describe the data you need. OCR reads scans and photos, AI extracts what you asked for, and you get it as values, lists, tables or a spreadsheet.",
+    "Data extraction for finance teams. OCR reads invoices, receipts and EMI statements, AI extracts the fields you name, and you get values, lists, tables or a spreadsheet.",
   applicationName: "DocuNexa",
   robots: { index: false, follow: false },
   icons: {

@@ -5,7 +5,7 @@ import { MarketingPage, PageIntro, Points } from "@/components/marketing/content
 export const metadata: Metadata = {
   title: "Product",
   description:
-    "DocuNexa reads almost any file with OCR, extracts the data you describe with AI, checks it and exports it as a spreadsheet.",
+    "DocuNexa reads invoices, receipts and loan statements with OCR, extracts the fields you name with AI, checks it and exports it as a spreadsheet.",
 };
 
 const reading = [
@@ -14,8 +14,8 @@ const reading = [
     body: "Ask for single values, a list or a table, in your own words. Change the request later and the file is read again.",
   },
   {
-    title: "Scans and photos too",
-    body: "OCR turns pages without text into text, so you can send a phone photo as well as a PDF. Poor scans are flagged.",
+    title: "Scanned paperwork too",
+    body: "OCR turns pages without text into text, so scanned statements and receipts can go in beside digital PDFs. Poor scans are flagged.",
   },
   {
     title: "Invoices get extra checks",
@@ -50,21 +50,21 @@ export default function ProductPage() {
   return (
     <MarketingPage>
       <PageIntro
-        title="Any file in, your data out"
-        intro="Describe the data you need. OCR reads the page, and AI hands it back as values, lists or tables."
+        title="Financial documents in, clean data out"
+        intro="Name the fields you need. OCR reads the page, and AI hands them back as values, lists or tables."
       />
       <section>
         <figure className="site-container">
           <Image
-            src="/product-screen.webp"
-            alt="A delivery note open in DocuNexa, with the request and the extracted values beside the file"
+            src="/product-emi.webp"
+            alt="An EMI statement open in DocuNexa, with the request and the extracted values beside the file"
             width={1440}
             height={900}
             className="h-auto w-full rounded-2xl shadow-lift outline-1 -outline-offset-1 outline-light/10"
             priority
           />
           <figcaption className="mt-4 text-[15px] text-muted">
-            A made-up delivery note, read here with OCR and the built-in rules, before AI is turned on.
+            A made-up EMI statement, read here with OCR and the built-in rules, before AI is turned on.
           </figcaption>
         </figure>
       </section>

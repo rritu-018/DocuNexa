@@ -1,11 +1,11 @@
 <p align="center">
-  <a href="https://docunexa.io"><img src="docs/screenshots/home.png" alt="DocuNexa home page: a scanned delivery note turned into a table, over a valley at dusk" width="100%" /></a>
+  <a href="https://docunexa.io"><img src="docs/screenshots/home.png" alt="DocuNexa home page: a scanned EMI statement turned into a repayment table, over a valley at dusk" width="100%" /></a>
 </p>
 
 <h1 align="center">DocuNexa</h1>
 
 <p align="center">
-  <strong>The data you need, from any document.</strong><br />
+  <strong>Financial data, out of any document.</strong><br />
   <a href="https://docunexa.io">docunexa.io</a>
 </p>
 
@@ -17,9 +17,9 @@
   <img src="https://img.shields.io/badge/PostgreSQL-16-5468c4?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
 </p>
 
-Upload a file and say what data you need, such as "supplier, delivery date, and a table of every item". OCR reads scans and photos, AI extracts what you asked for, and you get it back as values, lists or tables. Check it beside the file, then download a CSV.
+DocuNexa is for finance teams that pull data out of invoices, receipts and EMI or loan statements. Upload a file and say what data you need, such as "borrower, loan account, and a table of every EMI with principal and interest". OCR reads scans and photos, AI extracts what you asked for, and you get it back as values, lists or tables. Check it beside the file, then download a CSV.
 
-- **Almost any file.** PDFs, scans, phone photos, Word, Excel, PowerPoint, OpenDocument and plain text.
+- **Almost any file.** PDFs, scans, images, Word, Excel, PowerPoint, OpenDocument and plain text.
 - **In the form you need.** Ask in your own words, and change the request later without uploading again.
 - **OCR built in.** Tesseract turns pages without text into text before anything is extracted.
 - **It says when it isn't sure.** Missing values stay missing, and uncertain ones go to a person.
@@ -27,7 +27,7 @@ Upload a file and say what data you need, such as "supplier, delivery date, and 
 - **Invoices get extra checks.** Totals, tax, dates and possible duplicates are checked on invoices, receipts, credit notes and purchase orders.
 - **You control the AI.** It needs an API key on the server, and a workspace owner or admin has to allow it. Without AI, built-in rules only find labels written exactly as you typed them.
 
-![A made-up scanned delivery note open in DocuNexa: the file on the left, the extracted data on the right](docs/screenshots/document.png)
+![A made-up scanned EMI statement open in DocuNexa: the file on the left, the extracted data on the right](docs/screenshots/document.png)
 
 This repository holds the whole product: a Next.js website, a Rust API, a background worker, tests and Docker files. You can host it yourself.
 

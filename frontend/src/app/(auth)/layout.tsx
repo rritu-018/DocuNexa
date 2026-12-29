@@ -29,9 +29,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         <div className="fog-full absolute inset-0" />
         <Logo tone="inherit" className="relative self-start text-day-ink" />
         <div className="relative my-auto max-w-[30rem] pb-32">
-          <p className="section-head font-display text-day-ink">The data you need, from any document</p>
+          <p className="section-head font-display text-day-ink">Financial data, out of any document</p>
           <p className="lead mt-5 max-w-[24rem] font-medium text-day-soft">
-            Say what you want. OCR reads the file and AI extracts it.
+            OCR reads invoices, receipts and EMI statements. AI extracts the fields you name.
           </p>
         </div>
       </aside>

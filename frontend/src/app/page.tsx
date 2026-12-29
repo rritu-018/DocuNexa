@@ -3,27 +3,32 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { DemoButton } from "@/components/marketing/demo-button";
 import { ExtractExample } from "@/components/marketing/extract-example";
 
-/** Tesseract's own output for public/sample-scan.webp. */
+/** Tesseract's own output for public/emi-statement.webp, without the address and footnote. */
 const OCR_TEXT = [
-  "Orchard Lane Foods",
-  "Unit 7, Mill Road, Leeds",
-  "Delivery note",
-  "Number: DN-3318",
-  "Date: 12 March 2027",
-  "Delivered to: Example Kitchen",
-  "Olive oil, 5 L 6 41.50 249.00",
-  "Plain flour, 16 kg 4 18.20 72.80",
-  "Sea salt, 1 kg 12 2.10 25.20",
-  "Tinned tomatoes, case 10 14.75 147.50",
-  "Basmati rice, 10 kg 3 22.40 67.20",
-  "Total: GBP 561.70",
+  "Calder Ridge Capital Limited",
+  "EMI statement",
+  "Statement number: CRC-2026-118204",
+  "Statement date: 15 December 2026",
+  "Borrower: Example Logistics Private Limited",
+  "Loan account: TL-4407-219356",
+  "Loan amount: INR 48,00,000.00",
+  "Interest rate: 10.50% per year, reducing balance",
+  "Monthly EMI: INR 1,22,896.22",
+  "Due date Principal Interest EMI paid Balance",
+  "05 Aug 2026 80,896.22 42,000.00 1,22,896.22 47,19,103.78",
+  "05 Sep 2026 81,604.06 41,292.16 1,22,896.22 46,37,499.72",
+  "05 Oct 2026 82,318.10 40,578.12 1,22,896.22 45,55,181.62",
+  "05 Nov 2026 83,038.38 39,857.84 1,22,896.22 44,72,143.24",
+  "05 Dec 2026 83,764.97 39,131.25 1,22,896.22 43,88,378.27",
+  "Total 4,11,621.73 2,02,859.37 6,14,481.10",
+  "Outstanding balance: INR 43,88,378.27",
 ] as const;
 
-const fileTypes = [
-  { kind: "Scans and photos", formats: "Scanned PDF, JPG, PNG, WebP, TIFF, BMP, GIF", how: "OCR reads the page" },
-  { kind: "PDFs with text", formats: "PDF", how: "Text read directly" },
-  { kind: "Office files", formats: "Word, Excel, PowerPoint, OpenDocument", how: "Text read directly" },
-  { kind: "Text and data", formats: "TXT, CSV, JSON, XML, HTML, Markdown", how: "Text read directly" },
+const documents = [
+  { kind: "Invoices and credit notes", data: "Supplier, number, tax, total, due date", how: "Usual fields filled in, totals checked" },
+  { kind: "Receipts", data: "Merchant, date, tax, amount paid", how: "Usual fields filled in, totals checked" },
+  { kind: "EMI and loan statements", data: "Borrower, account, principal, interest, balance", how: "You name the fields" },
+  { kind: "Bank statements and contracts", data: "Transactions, parties, dates, payment terms", how: "You name the fields" },
 ] as const;
 
 const checks = [
@@ -33,7 +38,7 @@ const checks = [
   },
   {
     title: "Numbers get added up",
-    body: "On invoices, receipts and orders, totals, tax and dates are checked before you approve.",
+    body: "On invoices, receipts and purchase orders, totals, tax and dates are checked before you approve.",
   },
   {
     title: "You have the last word",
@@ -59,11 +64,11 @@ export default function HomePage() {
           <div className="fog-left absolute inset-0" />
           <div className="site-container relative grid min-h-svh items-center gap-10 pb-16 pt-28 lg:grid-cols-2 lg:gap-16 lg:pb-14 lg:pt-24">
             <div>
-              <h1 className="hero-head max-w-[11ch] font-display text-day-ink">
-                The data you need, from any document
+              <h1 className="hero-head max-w-[12ch] font-display text-day-ink">
+                Financial data, out of any document
               </h1>
-              <p className="lead mt-6 max-w-[27rem] font-medium text-day-soft">
-                Say what you want. OCR reads the file and AI extracts it.
+              <p className="lead mt-6 max-w-[29rem] font-medium text-day-soft">
+                OCR reads invoices, receipts and EMI statements. AI extracts the fields you name.
               </p>
               <DemoButton variant="on-photo" label="Open a demo workspace" className="mt-8" />
             </div>
@@ -77,22 +82,22 @@ export default function HomePage() {
               OCR turns the picture into text
             </h2>
             <p className="lead max-w-[32rem] text-ink-soft">
-              A scan is only a photo of words. This is what DocuNexa&apos;s OCR read from this one.
+              Lenders and suppliers still send scans. This is what DocuNexa&apos;s OCR read from this EMI statement.
             </p>
           </div>
           <div className="mt-12 grid gap-8 lg:grid-cols-2">
             <div className="overflow-hidden rounded-2xl bg-well px-6 pt-8 sm:px-14 sm:pt-12">
               <Image
-                src="/sample-scan.webp"
-                alt="A scanned delivery note listing five foods with quantities, prices and a total of GBP 561.70"
+                src="/emi-statement.webp"
+                alt="A scanned EMI statement with the loan details, five monthly payments and an outstanding balance of INR 43,88,378.27"
                 width={1100}
                 height={1274}
                 className="h-auto w-full rounded-t-md shadow-lift"
               />
             </div>
-            <ul className="numeric flex flex-col justify-between divide-y divide-line border-y border-line text-[17px] text-ink-soft">
+            <ul className="numeric flex flex-col justify-between divide-y divide-line border-y border-line text-[16px] text-ink-soft">
               {OCR_TEXT.map((line) => (
-                <li key={line} className="flex flex-1 items-center py-2.5">
+                <li key={line} className="flex flex-1 items-center py-2">
                   {line}
                 </li>
               ))}
@@ -105,36 +110,36 @@ export default function HomePage() {
             AI pulls out only what you asked for
           </h2>
           <p className="lead mt-5 max-w-[40rem] text-ink-soft">
-            One value, a list or a full table. Your file stays beside the result, so checking takes
-            a glance.
+            A loan account number, a list of charges or a full repayment table. The file stays beside
+            the result, so checking takes a glance.
           </p>
           <figure className="mt-12">
             <Image
-              src="/product-screen.webp"
-              alt="A delivery note open in DocuNexa, with the request and the extracted values beside the file"
+              src="/product-emi.webp"
+              alt="An EMI statement open in DocuNexa, with the request and the extracted values beside the file"
               width={1440}
               height={900}
               className="h-auto w-full rounded-2xl shadow-lift outline-1 -outline-offset-1 outline-light/10"
             />
             <figcaption className="mt-4 text-[15px] text-muted">
-              The same scan in DocuNexa, read here with OCR and the built-in rules, before AI is
+              The same made-up statement in DocuNexa, read here with OCR and the built-in rules, before AI is
               turned on.
             </figcaption>
           </figure>
         </section>
 
         <section className="site-container pt-20 sm:pt-32">
-          <h2 className="section-head font-display text-ink">Bring almost any file</h2>
+          <h2 className="section-head font-display text-ink">Built around financial documents</h2>
           <table className="mt-10 w-full text-left">
             <thead className="hidden text-[15px] text-muted md:table-header-group">
               <tr>
-                <th className="pb-3 font-medium">Kind of file</th>
-                <th className="pb-3 font-medium">Formats</th>
-                <th className="pb-3 text-right font-medium">How it is read</th>
+                <th className="pb-3 font-medium">Document</th>
+                <th className="pb-3 font-medium">What you can pull out</th>
+                <th className="pb-3 text-right font-medium">How it works</th>
               </tr>
             </thead>
             <tbody className="border-b border-line">
-              {fileTypes.map((type) => (
+              {documents.map((type) => (
                 <tr
                   key={type.kind}
                   className="grid gap-1 border-t border-line py-6 md:table-row md:py-0 [&>*]:md:py-7"
@@ -142,15 +147,15 @@ export default function HomePage() {
                   <th scope="row" className="font-display text-[22px] font-medium text-ink">
                     {type.kind}
                   </th>
-                  <td className="text-[17px] text-ink-soft">{type.formats}</td>
+                  <td className="text-[17px] text-ink-soft">{type.data}</td>
                   <td className="text-[17px] text-accent md:text-right">{type.how}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p className="mt-6 max-w-[42rem] text-[16px] leading-[1.6] text-muted">
-            Up to 10 files at a time, 15 MB each. Old .doc and .xls files and HEIC photos need
-            converting first, and DocuNexa tells you how.
+            PDF, scanned PDF, JPG, PNG, TIFF, Word, Excel, CSV and more. Up to 10 files at a time,
+            15&nbsp;MB each.
           </p>
         </section>
 

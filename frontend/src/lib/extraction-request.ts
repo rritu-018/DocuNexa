@@ -3,12 +3,12 @@ export const MAX_INSTRUCTIONS = 2000;
 /** Starting points people can click and then edit. */
 export const requestExamples = [
   {
-    label: "Contract",
-    text: "Parties, start date, end date, notice period, governing law and a list of all payment obligations",
+    label: "EMI statement",
+    text: "Borrower, loan account, loan amount, interest rate, monthly EMI, outstanding balance, and a table of every EMI with due date, principal, interest and balance",
   },
   {
-    label: "CV",
-    text: "Candidate name, email, phone, total years of experience, skills, and a table of past jobs with company, role and dates",
+    label: "Invoice",
+    text: "Supplier, invoice number, invoice date, due date, tax, total, and a table of all line items with description, quantity and amount",
   },
   {
     label: "Bank statement",
