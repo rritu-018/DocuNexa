@@ -1,9 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { DemoButton } from "@/components/marketing/demo-button";
 import { ExtractExample } from "@/components/marketing/extract-example";
-import { Button } from "@/components/ui/button";
 
 /** Tesseract's own output for public/sample-scan.webp. */
 const OCR_TEXT = [
@@ -67,12 +65,7 @@ export default function HomePage() {
               <p className="lead mt-6 max-w-[27rem] font-medium text-day-soft">
                 Say what you want. OCR reads the file and AI extracts it.
               </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Button asChild size="lg" variant="on-photo">
-                  <Link href="/workflow">See how it works</Link>
-                </Button>
-                <DemoButton variant="on-photo" label="Open a demo workspace" />
-              </div>
+              <DemoButton variant="on-photo" label="Open a demo workspace" className="mt-8" />
             </div>
             <ExtractExample />
           </div>
