@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Logo } from "@/components/brand";
+import { PinnedThemeToggle } from "@/components/theme-toggle";
 import { getSession } from "@/lib/api/server";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
 
   return (
     <div className="grid min-h-screen bg-paper lg:grid-cols-[1fr_1.1fr]">
+      <PinnedThemeToggle />
       <aside className="over-photo relative hidden overflow-hidden px-10 py-9 lg:flex lg:flex-col xl:px-14">
         <Image
           src="/dusk-valley.webp"

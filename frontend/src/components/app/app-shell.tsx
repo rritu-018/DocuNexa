@@ -26,8 +26,10 @@ import {
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import type { MeResponse } from "@/lib/api/types";
+import { markSignedIn } from "@/lib/session-hint";
 import { cn, initials } from "@/lib/utils";
 import { Logo, LogoMark } from "@/components/brand";
+import { PinnedThemeToggle } from "@/components/theme-toggle";
 import { Avatar } from "@/components/ui/primitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -85,6 +87,8 @@ export function AppShell({
   const ticking = useRef(false);
   const pathname = usePathname();
 
+  useEffect(() => markSignedIn(true), []);
+
   useEffect(() => {
     function onScroll() {
       if (ticking.current) return;
@@ -108,6 +112,7 @@ export function AppShell({
   return (
     <SessionProvider session={session}>
       <div className="min-h-screen bg-paper">
+        <PinnedThemeToggle />
         <aside className="fixed inset-y-0 left-0 z-40 hidden w-[244px] flex-col border-r border-light/10 bg-rail text-light/75 lg:flex">
           <SidebarContent counts={counts} />
         </aside>
@@ -399,6 +404,7 @@ function Topbar({
     setSigningOut(true);
     try {
       await api.post("/api/v1/auth/logout");
+      markSignedIn(false);
       router.push("/login");
       router.refresh();
     } catch (error) {

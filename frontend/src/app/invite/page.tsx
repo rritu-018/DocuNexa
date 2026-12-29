@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/brand";
+import { PinnedThemeToggle } from "@/components/theme-toggle";
 import { getSession } from "@/lib/api/server";
 import { InviteView } from "./invite-view";
 
@@ -16,6 +17,7 @@ export default async function InvitePage() {
   }
   return (
     <main id="main-content" tabIndex={-1} className="flex min-h-screen flex-col bg-paper">
+      <PinnedThemeToggle />
       <div className="border-b border-line px-4 py-3.5 sm:px-10">
         <Logo />
       </div>

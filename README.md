@@ -76,7 +76,7 @@ These use the fictional demo workspace. No customer data is shown.
 
 ### Look
 
-The site uses a dark dusk theme: slate pages, periwinkle (`--brand`) for actions, and apricot (`--signal`) for anything waiting on a person. People working in the app can switch to a light version. The typeface is Wix Madefor. All colours are set at the top of `frontend/src/app/globals.css`.
+The site uses a dark dusk theme: slate pages, periwinkle (`--brand`) for actions, and apricot (`--signal`) for anything waiting on a person. A switch at the top right of every page changes the whole site to a light version, and the browser remembers it. The typeface is Wix Madefor. All colours are set at the top of `frontend/src/app/globals.css`.
 
 The valley photograph is by [Thomas Bresson](https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), resized. The licence asks for this credit, so keep it in the site footer while the photo is used.
 

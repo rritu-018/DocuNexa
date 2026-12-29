@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Logo } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { SiteHeaderScroll } from "@/components/site-header-scroll";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const mainNav = [
   { label: "Product", href: "/product" },
@@ -20,10 +21,8 @@ function isActive(pathname: string, href: string) {
 }
 
 export function SiteHeader({
-  signedIn = false,
   overPhoto = false,
 }: {
-  signedIn?: boolean;
   /** The bar starts clear, in dark ink, over the photograph on the home page. */
   overPhoto?: boolean;
 }) {
@@ -40,7 +39,7 @@ export function SiteHeader({
     <SiteHeaderScroll>
     <header
       className={cn(
-        "text-light",
+        "text-ink",
         menuOpen ? "border-b border-line bg-paper shadow-lift" : "bg-paper/90 backdrop-blur-md",
         overPhoto &&
           !menuOpen &&
@@ -48,7 +47,7 @@ export function SiteHeader({
       )}
     >
       <div className="site-container flex h-18 items-center gap-2 md:gap-8">
-        <Logo tone="inherit" />
+        <Logo tone="inherit" className="max-[359px]:[&>span]:sr-only" />
         <nav
           className="hidden items-center gap-1 md:flex"
           aria-label="Main"
@@ -70,37 +69,36 @@ export function SiteHeader({
             );
           })}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
-          {signedIn ? (
-            <Button asChild className="h-11 px-5 text-[15px]">
-              <Link href="/app">
-                <span className="hidden sm:inline">Open workspace</span>
-                <span className="sm:hidden">Open app</span>
-              </Link>
-            </Button>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className="focus-ring hidden whitespace-nowrap rounded-full px-4 py-2.5 text-[15px] font-medium transition-colors hover:bg-current/10 sm:block"
-              >
-                Sign in
-              </Link>
-              <Button asChild className="h-11 px-5 text-[15px]">
-                <Link href="/signup">Create account</Link>
-              </Button>
-            </>
-          )}
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <Button asChild className="hidden h-11 px-4 text-[15px] sm:px-5 signed-in:inline-flex">
+            <Link href="/app">
+              <span className="hidden sm:inline">Open workspace</span>
+              <span className="sm:hidden">Open app</span>
+            </Link>
+          </Button>
+          <Link
+            href="/login"
+            className="focus-ring hidden whitespace-nowrap rounded-full px-4 py-2.5 text-[15px] font-medium transition-colors hover:bg-current/10 sm:block signed-in:hidden"
+          >
+            Sign in
+          </Link>
+          <Button asChild className="h-11 px-4 text-[15px] sm:px-5 signed-in:hidden">
+            <Link href="/signup">
+              <span className="hidden sm:inline">Create account</span>
+              <span className="sm:hidden">Sign up</span>
+            </Link>
+          </Button>
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
             aria-expanded={menuOpen}
             aria-controls="site-mobile-nav"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
-            className="focus-ring inline-flex size-11 items-center justify-center rounded-full transition-colors hover:bg-current/10 md:hidden"
+            className="focus-ring inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-current/10 sm:size-11 md:hidden"
           >
             {menuOpen ? <X className="size-4.5" /> : <Menu className="size-4.5" />}
           </button>
+          <ThemeToggle className="size-10 sm:size-11 transition-colors hover:bg-current/10" />
         </div>
       </div>
       {menuOpen ? (
@@ -122,14 +120,12 @@ export function SiteHeader({
                 </Link>
               );
             })}
-            {!signedIn ? (
-              <Link
-                href="/login"
-                className="focus-ring rounded-md px-3 py-2.5 text-[15px] font-medium transition-colors hover:bg-current/10 sm:hidden"
-              >
-                Sign in
-              </Link>
-            ) : null}
+            <Link
+              href="/login"
+              className="focus-ring rounded-md px-3 py-2.5 text-[15px] font-medium transition-colors hover:bg-current/10 sm:hidden signed-in:hidden"
+            >
+              Sign in
+            </Link>
           </div>
         </nav>
       ) : null}
@@ -146,8 +142,10 @@ const footerLinks = [
   { label: "Privacy", href: "/privacy" },
   { label: "File security", href: "/privacy#security" },
   { label: "Terms", href: "/terms" },
-  { label: "Sign in", href: "/login" },
 ] as const;
+
+const footerLinkClass =
+  "focus-ring inline-block whitespace-nowrap rounded-sm py-2 text-ink-soft transition-colors hover:text-ink";
 
 export function SiteFooter() {
   return (
@@ -161,12 +159,20 @@ export function SiteFooter() {
             <li key={link.label}>
               <Link
                 href={link.href}
-                className="focus-ring inline-block whitespace-nowrap rounded-sm py-2 text-ink-soft transition-colors hover:text-ink"
+                className={footerLinkClass}
               >
                 {link.label}
               </Link>
             </li>
           ))}
+          <li>
+            <Link href="/login" className={cn(footerLinkClass, "signed-in:hidden")}>
+              Sign in
+            </Link>
+            <Link href="/app" className={cn(footerLinkClass, "hidden signed-in:inline-block")}>
+              Open workspace
+            </Link>
+          </li>
         </ul>
         <div className="mt-6 flex flex-col gap-2 text-[14px] text-muted lg:flex-row lg:justify-between">
           <p>

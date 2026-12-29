@@ -4,7 +4,8 @@ import "@fontsource-variable/wix-madefor-display";
 import "@fontsource-variable/wix-madefor-text";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/feedback";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { SessionHint } from "@/components/session-hint";
+import { BEFORE_PAINT } from "@/lib/session-hint";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://docunexa.io"),
@@ -37,7 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{if(location.pathname.indexOf('/app')===0&&localStorage.getItem('theme')==='light')document.documentElement.classList.remove('dark');}catch(e){}})();`,
+            __html: BEFORE_PAINT,
           }}
         />
       </head>
@@ -49,7 +50,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           >
             Skip to content
           </a>
-          <ThemeToggle className="focus-ring fixed right-[max(1rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-50 inline-flex size-10 items-center justify-center rounded-full border border-line bg-surface text-ink sm:top-4 sm:size-auto sm:px-3 sm:py-2" />
+          <SessionHint />
           {children}
           <Toaster
             position="bottom-right"

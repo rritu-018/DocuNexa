@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { WifiOff } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
+import { PinnedThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { ServiceUnavailableError, requireSession, serverApi } from "@/lib/api/server";
 import type { DashboardResponse } from "@/lib/api/types";
@@ -39,6 +40,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
 function ServiceUnavailable() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-paper px-5">
+      <PinnedThemeToggle />
       <div className="w-full max-w-md rounded-xl border border-line bg-surface p-7 text-center shadow-soft">
         <span className="mx-auto flex size-12 items-center justify-center rounded-full border border-line bg-paper text-warning">
           <WifiOff className="size-5" />

@@ -86,7 +86,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="mt-12 grid gap-8 lg:grid-cols-2">
-            <div className="overflow-hidden rounded-2xl bg-well px-6 pt-8 sm:px-14 sm:pt-12">
+            <div className="overflow-hidden rounded-2xl bg-paper-deep px-6 dark:bg-well pt-8 sm:px-14 sm:pt-12">
               <Image
                 src="/emi-statement.webp"
                 alt="A scanned EMI statement with the loan details, five monthly payments and an outstanding balance of INR 43,88,378.27"

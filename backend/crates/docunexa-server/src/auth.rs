@@ -173,14 +173,16 @@ pub fn clear_workspace_cookie_header(config: &Config) -> String {
 }
 
 pub fn parse_cookie(headers: &HeaderMap, name: &str) -> Option<String> {
-    let header = headers.get(axum::http::header::COOKIE)?.to_str().ok()?;
-    for part in header.split(';') {
-        let (key, value) = part.trim().split_once('=')?;
-        if key == name {
-            return Some(value.to_string());
-        }
-    }
-    None
+    // HTTP/2 may split cookies over several headers, and another cookie on the
+    // domain may be malformed. Neither may hide the session.
+    headers
+        .get_all(axum::http::header::COOKIE)
+        .iter()
+        .filter_map(|header| header.to_str().ok())
+        .flat_map(|header| header.split(';'))
+        .filter_map(|part| part.trim().split_once('='))
+        .find(|(key, _)| *key == name)
+        .map(|(_, value)| value.to_string())
 }
 
 async fn load_context(
@@ -462,6 +464,13 @@ mod tests {
         );
         assert_eq!(parse_cookie(&headers, "dn_session").as_deref(), Some("abc"));
         assert!(parse_cookie(&headers, "missing").is_none());
+
+        // A cookie without a value, then a second header.
+        let mut headers = HeaderMap::new();
+        for value in ["flag; a=1;", "dn_session=abc"] {
+            headers.append(axum::http::header::COOKIE, HeaderValue::from_static(value));
+        }
+        assert_eq!(parse_cookie(&headers, "dn_session").as_deref(), Some("abc"));
     }
 
     #[tokio::test]

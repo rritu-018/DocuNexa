@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
 import { Moon, Sun } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 const CHANGED = "docunexa:theme";
 
@@ -23,19 +23,19 @@ function prefersLight() {
   }
 }
 
-/**
- * Dark is the default. People working in the app can switch to light; the
- * public pages are always dark, so the switch is not shown there.
- */
+/** Dark is the default. The choice covers the whole site and is kept in this browser. */
 export function ThemeToggle({ className }: { className?: string }) {
-  const inApp = /^\/app(\/|$)/.test(usePathname());
   const light = useSyncExternalStore(subscribe, prefersLight, () => false);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", !(inApp && light));
-  }, [inApp, light]);
-
-  if (!inApp) return null;
+    // Read again: while the page hydrates, `light` is still the server's guess.
+    const light = prefersLight();
+    document.documentElement.classList.toggle("dark", !light);
+    // The browser's own bar on phones follows the page.
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", light ? "#f3f0ec" : "#0e1015");
+  }, [light]);
 
   function toggle() {
     try {
@@ -48,8 +48,21 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   const label = light ? "Switch to dark theme" : "Switch to light theme";
   return (
-    <button type="button" onClick={toggle} className={className} aria-label={label} title={label}>
+    <button
+      type="button"
+      onClick={toggle}
+      className={cn("focus-ring inline-flex shrink-0 items-center justify-center rounded-full", className)}
+      aria-label={label}
+      title={label}
+    >
       {light ? <Moon className="size-4" aria-hidden /> : <Sun className="size-4" aria-hidden />}
     </button>
+  );
+}
+
+/** The same switch pinned to the top right, for pages without the site header. */
+export function PinnedThemeToggle() {
+  return (
+    <ThemeToggle className="fixed right-[max(1rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-50 size-10 border border-line bg-surface text-ink sm:top-3" />
   );
 }

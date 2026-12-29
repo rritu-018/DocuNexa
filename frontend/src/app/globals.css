@@ -4,6 +4,10 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: R, the old four-column footer and step cards; cut to a statement and rows */
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+/* Set on <html> by lib/session-hint.ts. */
+@custom-variant signed-in (&:where([data-signed-in] *));
+
 /*
  * Dusk: slate for the page, periwinkle for actions and finished work, apricot
  * for anything waiting on a person. Every colour in the site comes from here.

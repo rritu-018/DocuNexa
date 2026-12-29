@@ -224,6 +224,10 @@ const sections: LegalSection[] = [
             remembers the workspace you last selected, HttpOnly and SameSite=Lax.
           </li>
         </ul>
+        <p>
+          Your browser&apos;s local storage also keeps your light or dark choice and whether you are signed
+          in, so pages show the right colours and links straight away.
+        </p>
       </>
     ),
   },
@@ -264,7 +268,7 @@ export default function PrivacyPage() {
     <LegalPage
       title="Privacy notice"
       summary="What DocuNexa stores, why it stores it, and the controls available to the people using it. Written to describe the actual system rather than an aspiration."
-      updated="October 2026"
+      updated="December 2026"
       notice={
         <>
           This page describes the behaviour of the DocuNexa reference implementation. It is a
