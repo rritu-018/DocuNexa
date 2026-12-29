@@ -12,6 +12,7 @@ import {
   BadgeCheck,
   Check,
   CheckCircle2,
+  ChevronDown,
   CircleSlash,
   Clock3,
   CopyCheck,
@@ -33,6 +34,7 @@ import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import type { AuditEvent, DocumentDetail, FieldRecord } from "@/lib/api/types";
 import { fieldLabel, isEditableField, isRequestedField } from "@/lib/document-fields";
+import { outputFormatLabel, outputFormats } from "@/lib/output-formats";
 import { parseRequestedValue } from "@/lib/extraction-request";
 import {
   formatDate,
@@ -96,6 +98,10 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
     activeMembership?.role === "owner" ||
     activeMembership?.role === "admin" ||
     activeMembership?.role === "member";
+  const canDelete = activeMembership?.role === "owner" || activeMembership?.role === "admin";
+  const mainFormat = document.output_format ?? "xlsx";
+  const resultUrl = (format: string) =>
+    `/api/v1/documents/${document.id}/result?format=${format}`;
 
   const requested = useMemo(
     () => detail.fields.filter((field) => isRequestedField(field.field_key)),
@@ -150,8 +156,10 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
     }
   }
 
-  // Browsers cannot render TIFF or Office files.
-  const isImage = document.mime_type.startsWith("image/") && document.mime_type !== "image/tiff";
+  // Browsers cannot render TIFF, iPhone photos or Office files.
+  const isImage =
+    document.mime_type.startsWith("image/") &&
+    !["image/tiff", "image/heic"].includes(document.mime_type);
   const canPreview = isImage || ["application/pdf", "text/plain"].includes(document.mime_type);
   const canRequest = canManage && !isProcessing && !isApproved;
 
@@ -191,7 +199,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap">
             {detail.next_review_id ? (
               <Button asChild variant="ghost" size="sm">
                 <Link href={`/app/documents/${detail.next_review_id}`}>
@@ -215,6 +223,34 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
               >
                 <RotateCcw /> Retry processing
               </Button>
+            ) : null}
+            {canDecide ? (
+              <div className="flex">
+                <Button asChild variant="secondary" size="sm" className="rounded-r-none border-r-0">
+                  <a href={resultUrl(mainFormat)}>
+                    <Download /> Download {outputFormatLabel(mainFormat)}
+                  </a>
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="rounded-l-none px-2"
+                      aria-label="Download in another format"
+                    >
+                      <ChevronDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-44">
+                    {outputFormats.map((format) => (
+                      <DropdownMenuItem key={format.value} asChild>
+                        <a href={resultUrl(format.value)}>{format.label}</a>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             ) : null}
             {canDecide && !isApproved ? (
               <Button
@@ -291,7 +327,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 <DropdownMenuItem
                   onSelect={() => setDeleteOpen(true)}
                   className="text-danger"
-                  disabled={!canManage}
+                  disabled={!canDelete}
                 >
                   <Trash2 /> Delete document
                 </DropdownMenuItem>

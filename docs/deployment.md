@@ -29,7 +29,7 @@ Hostinger VPS (Ubuntu 24.04 LTS)
    ├── worker    (same Rust image, background jobs, internal only)
    ├── db        (postgres:16-alpine, internal only)
    ├── volume pgdata  → PostgreSQL data
-   └── volume files   → private uploads + CSV exports (/data/documents)
+   └── volume files   → private uploads + export files (/data/documents)
 ```
 
 - One public hostname (`app.example.com`) routes to `web`.
@@ -57,10 +57,10 @@ The production Compose file defines four long-running services. No separate Dock
 | --- | --- | --- | --- |
 | `db` | `postgres:16-alpine` | Primary database; jobs, documents, audit history | Internal only |
 | `api` | `backend/Dockerfile` (binary `api`) | `/api/v1/*`, auth, uploads, review, exports; runs migrations at boot | Internal `:8080` |
-| `worker` | Same backend image (binary `worker`) | Claims `processing_jobs`, runs OCR → extraction → validation → duplicate detection; generates CSV exports | Not exposed; no HTTP |
+| `worker` | Same backend image (binary `worker`) | Claims `processing_jobs`, runs OCR → extraction → validation → duplicate detection; generates export files; removes expired sessions, links and demo workspaces every hour | Not exposed; no HTTP |
 | `web` | `frontend/Dockerfile` | Next.js server components + browser UI + `/api` proxy rewrite | `:3000`, behind Coolify's proxy |
 
-Why the backend image is shared: `api`, `worker` and the optional `seed` tool are separate binaries in `docunexa-server`, and the worker needs the same OCR packages (`poppler-utils`, `tesseract-ocr`). Building once and overriding the command keeps versions and dependencies aligned. The worker's Compose healthcheck is disabled because the image's default check targets the API port.
+Why the backend image is shared: `api`, `worker` and the optional `seed` tool are separate binaries in `docunexa-server`, and the worker needs the same OCR packages (`poppler-utils`, `tesseract-ocr`, `libheif-examples`). Building once and overriding the command keeps versions and dependencies aligned. The worker's Compose healthcheck is disabled because the image's default check targets the API port.
 
 > `seed` is not part of the production stack. It creates fictional demo data and is meant for local development. Create real accounts through the signup flow.
 
@@ -141,7 +141,7 @@ These are the production variables the stack needs (see `deploy/docker-compose.p
 | `DOCUNEXA_DEMO_ENABLED` | No | Defaults to `false` in production Compose. Leave off on public hosts. |
 | `DOCUNEXA_STORAGE_BACKEND` | No | `local` (named volume), `vercel-blob` with `BLOB_READ_WRITE_TOKEN`, or `supabase` with `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. |
 | `DOCUNEXA_DATABASE_URL` | No | Overrides the bundled `db`, for example with Supabase. The `db` container still starts, unused, so `POSTGRES_PASSWORD` is still needed. |
-| `DOCUNEXA_METRICS_TOKEN` | No | Bearer token for `/metrics`. Set if you scrape metrics. |
+| `DOCUNEXA_METRICS_TOKEN` | No | Bearer token for `/metrics`. In production `/metrics` answers 404 until this is set. |
 | `DOCUNEXA_WORKER_CONCURRENCY` | No | Default `2`; clamp 1–16. |
 | `DOCUNEXA_MAX_UPLOAD_MB`, `DOCUNEXA_MAX_FILES_PER_UPLOAD` | No | Defaults 15 MB and 10 files. |
 | `DOCUNEXA_EXTRA_ORIGINS` | No | Only if you add another allowed origin. |
@@ -199,7 +199,7 @@ In the browser:
 - [ ] Upload a valid PDF or receipt image in `/app/documents/upload`.
 - [ ] Confirm the document moves from queued/processing to processed; check worker logs in Coolify if not.
 - [ ] Open the document, correct a field (note required), approve it.
-- [ ] Create an export in `/app/exports`, download the CSV, and confirm only approved records are included by default.
+- [ ] Create an export in `/app/exports`, download it, and confirm only approved records are included by default.
 - [ ] Open `/app/activity` and confirm audit entries exist.
 - [ ] Confirm `/login` redirects to `/app` when already signed in.
 - [ ] Upload an invalid file (e.g. a renamed `.txt`) and confirm it is rejected.

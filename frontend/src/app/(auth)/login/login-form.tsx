@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
 import type { MeResponse } from "@/lib/api/types";
 import { DEMO_ENABLED } from "@/lib/demo";
+import { afterSignIn } from "@/lib/pending-invite";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/primitives";
@@ -57,7 +58,7 @@ export function LoginForm() {
       toast.success("Signed in", {
         description: "Welcome back.",
       });
-      router.push("/app");
+      router.push(afterSignIn());
       router.refresh();
     } catch (error) {
       if (error instanceof ApiError) {

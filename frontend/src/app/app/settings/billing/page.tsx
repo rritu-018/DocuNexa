@@ -29,7 +29,7 @@ const included = [
   "Arithmetic, date, currency and confidence validation",
   "Human review with a correction history and reasoned critical overrides",
   "Duplicate detection with confirm, dismiss and defer",
-  "Worker-generated CSV exports with formula-injection guards",
+  "Exports as Excel, CSV, PDF, Word, JSON, XML, HTML, Markdown or text",
   "Append-only audit log for every decision",
   "Workspace roles with API-enforced permissions",
 ];

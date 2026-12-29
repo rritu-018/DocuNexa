@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/app/page-header";
 import { Alert } from "@/components/ui/primitives";
 import { requireSession, serverApi } from "@/lib/api/server";
-import type { Member, WorkspaceSettings } from "@/lib/api/types";
+import type { Invite, Member, WorkspaceSettings } from "@/lib/api/types";
 import { MembersManager } from "./members-manager";
 
 export const dynamic = "force-dynamic";
@@ -13,12 +13,16 @@ export default async function MembersPage() {
 
   let members: Member[] | null = null;
   let settings: WorkspaceSettings | null = null;
+  let invites: Invite[] | null = null;
   let error: string | null = null;
   try {
     [members, settings] = await Promise.all([
       serverApi<Member[]>("/api/v1/workspaces/members"),
       serverApi<WorkspaceSettings>("/api/v1/settings"),
     ]);
+    if (!settings.is_demo && (settings.role === "owner" || settings.role === "admin")) {
+      invites = await serverApi<Invite[]>("/api/v1/workspaces/invites");
+    }
   } catch (caught) {
     error = caught instanceof Error ? caught.message : "Could not load workspace members.";
   }
@@ -39,6 +43,7 @@ export default async function MembersPage() {
       {members && settings ? (
         <MembersManager
           members={members}
+          invites={invites}
           currentUserId={session.user.id}
           viewerRole={settings.role}
         />

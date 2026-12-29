@@ -80,6 +80,8 @@ export interface DocumentRecord {
   /** What the person typed; null means the standard fields only. */
   extraction_instructions: string | null;
   processing_warnings: string[];
+  /** The file format the request asks for, if it names one. */
+  output_format: string | null;
 }
 
 export interface FieldRecord {
@@ -316,6 +318,21 @@ export interface Member {
   role: WorkspaceRole;
   joined_at: string;
   documents_uploaded: number;
+}
+
+export interface Invite {
+  id: string;
+  email: string;
+  role: WorkspaceRole;
+  expires_at: string;
+  created_at: string;
+  invited_by_name: string | null;
+}
+
+export interface InvitePreview {
+  workspace_name: string;
+  email: string;
+  role: WorkspaceRole;
 }
 
 export interface UploadResult {

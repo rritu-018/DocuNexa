@@ -16,7 +16,7 @@ const steps = [
   },
   {
     title: "Check it and download",
-    body: "Fix anything that looks off, approve the document and download your data as a CSV.",
+    body: "Fix anything that looks off, approve the document and download your data as Excel, CSV, PDF, Word, JSON and more.",
   },
 ] as const;
 

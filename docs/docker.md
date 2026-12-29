@@ -71,7 +71,7 @@ Notes:
 `backend/Dockerfile`:
 
 1. **Builder stage (`rust:1-bookworm`)** — copies `Cargo.toml`, `Cargo.lock`, `crates/` and `migrations/`; runs `cargo build --release --locked -p docunexa-server --bins`.
-2. **Runtime stage (`debian:bookworm-slim`)** — installs `ca-certificates`, `curl`, `poppler-utils`, `tesseract-ocr` (used by OCR at runtime), creates non-root user `docunexa` (UID/GID `1001`), creates `/data/documents` owned by that user, copies the three binaries.
+2. **Runtime stage (`debian:bookworm-slim`)** — installs `ca-certificates`, `curl`, `poppler-utils`, `tesseract-ocr`, `libheif-examples` (used by OCR at runtime), creates non-root user `docunexa` (UID/GID `1001`), creates `/data/documents` owned by that user, copies the three binaries.
 3. Sets defaults `DOCUNEXA_BIND=0.0.0.0:8080`, `DOCUNEXA_STORAGE_ROOT=/data/documents`, `DOCUNEXA_ENV=development` (overridden to `production` by Compose), exposes `8080`, runs as `docunexa`, default command `/usr/local/bin/api`.
 
 Build the backend image directly (same command CI/deploy uses):
@@ -205,7 +205,7 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 - The named volume `files` is mounted at `/data/documents` in both `api` and `worker` and is shared by both.
 - On first creation, Docker copies ownership from the image (`docunexa:docunexa`, UID/GID `1001`) into the named volume. If you replace it with a host bind mount, run `chown -R 1001:1001 /path/on/host` first or the non-root process cannot write uploads/exports.
 - Local storage is not encrypted at rest by the application. Use an encrypted VPS disk and back up the volume; alternatively set `DOCUNEXA_STORAGE_BACKEND=vercel-blob` with `BLOB_READ_WRITE_TOKEN` to store private objects in Vercel Blob.
-- Uploads and generated CSV exports both live on this volume, so back up PostgreSQL and the files volume as a pair.
+- Uploads and generated exports both live on this volume, so back up PostgreSQL and the files volume as a pair.
 
 ---
 
@@ -238,7 +238,7 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 
 - `GET /health` — process liveness (JSON, version, uptime).
 - `GET /health/ready` — checks PostgreSQL and the storage objects directory; returns `503` when degraded. Used by the Compose API healthcheck.
-- `GET /metrics` — optional bearer token via `DOCUNEXA_METRICS_TOKEN`; includes queue depth/running jobs and processing counters. Since the API is internal-only, scrape it from the compose network (or publish it behind the proxy only if protected).
+- `GET /metrics` — bearer token via `DOCUNEXA_METRICS_TOKEN`, 404 in production until it is set; includes queue depth/running jobs and processing counters. Since the API is internal-only, scrape it from the compose network (or publish it behind the proxy only if protected).
 - Logs use JSON (`DOCUNEXA_LOG_FORMAT=json`) in production; Docker rotates them with `max-size: 10m`, `max-file: 3`.
 - Worker liveness: watch container status/logs and the `/metrics` queue gauges. A crashed worker container is restarted by `restart: unless-stopped`; jobs left in `running` after a crash are reclaimed by the stale-lease recovery after the 30-minute lease, so expect a delay rather than instant failover.
 

@@ -5,10 +5,12 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod filetype;
+pub mod legacy;
 pub mod metrics;
 pub mod middleware;
 pub mod providers;
 pub mod rate_limit;
+pub mod render;
 pub mod routes;
 pub mod services;
 pub mod state;
@@ -30,6 +32,9 @@ use tower_http::timeout::TimeoutLayer;
 
 use crate::error::ApiResult;
 use crate::state::AppState;
+
+/// Everything except a file upload. Room for one corrected table.
+const MAX_JSON_BYTES: usize = 4 * 1024 * 1024;
 
 pub fn app(state: Arc<AppState>) -> Router {
     let mut origins: Vec<HeaderValue> = Vec::new();
@@ -59,18 +64,16 @@ pub fn app(state: Arc<AppState>) -> Router {
         ])
         .max_age(Duration::from_secs(600));
 
-    let body_limit =
-        state.config.max_upload_bytes * state.config.max_files_per_upload + 2 * 1024 * 1024;
-
     Router::new()
         .route("/health", get(health))
         .route("/health/ready", get(readiness))
         .route("/metrics", get(metrics_endpoint))
-        .nest("/api/v1", routes::api_router())
-        .layer(DefaultBodyLimit::max(body_limit))
+        .nest("/api/v1", routes::api_router(&state.config))
+        .layer(DefaultBodyLimit::max(MAX_JSON_BYTES))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
-            Duration::from_secs(60),
+            // Long enough to send a full batch over a slow connection.
+            Duration::from_secs(180),
         ))
         .layer(cors)
         .layer(CompressionLayer::new())
@@ -92,7 +95,6 @@ async fn health(State(state): State<Arc<AppState>>) -> impl IntoResponse {
         "service": "docunexa-api",
         "version": env!("CARGO_PKG_VERSION"),
         "uptime_seconds": (chrono::Utc::now() - state.started_at).num_seconds().max(0),
-        "worker_id": state.config.worker_id,
     }))
 }
 
@@ -132,11 +134,14 @@ async fn metrics_endpoint(
             .get(header::AUTHORIZATION)
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.strip_prefix("Bearer "));
-        if provided != Some(expected.as_str()) {
+        // Comparing hashes takes the same time however much of a guess is right.
+        if provided.map(auth::sha256_hex) != Some(auth::sha256_hex(expected)) {
             return Err(crate::error::ApiError::Unauthorized(
                 "Metrics require a bearer token.".into(),
             ));
         }
+    } else if state.config.is_production() {
+        return Err(crate::error::ApiError::NotFound("Not found.".into()));
     }
     let snapshot = state::queue_snapshot(&state.pool).await;
     let pool = &state.pool;

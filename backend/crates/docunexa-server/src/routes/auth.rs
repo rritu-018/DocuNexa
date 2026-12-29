@@ -1,7 +1,7 @@
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use axum::extract::{ConnectInfo, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -37,6 +37,8 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/auth/reset-password", post(reset_password))
         .route("/auth/change-password", post(change_password))
         .route("/demo/start", post(start_demo))
+        // Open to anyone, so nobody can make the server hold a large body.
+        .layer(DefaultBodyLimit::max(16 * 1024))
 }
 
 #[derive(Serialize, Clone)]
@@ -397,8 +399,16 @@ pub struct ResetPasswordRequest {
 
 async fn reset_password(
     State(state): State<Arc<AppState>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     Json(body): Json<ResetPasswordRequest>,
 ) -> ApiResult<Response> {
+    enforce(
+        &state.limiter,
+        &format!("reset-ip:{}", client_key(&state.config, addr, &headers)),
+        30,
+        3600,
+    )?;
     let errors = auth::validate_password(&body.new_password);
     if !errors.is_empty() {
         return Err(ApiError::Validation(errors));
@@ -558,7 +568,7 @@ fn set_session_cookies(
 /// Names the visitor for rate limiting. Behind the website every connection
 /// comes from the same proxy, so the address it reports is used, but only when
 /// the request proves it came through the website.
-fn client_key(config: &Config, addr: SocketAddr, headers: &HeaderMap) -> String {
+pub fn client_key(config: &Config, addr: SocketAddr, headers: &HeaderMap) -> String {
     let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
     let trusted = match (&config.proxy_secret, header("x-docunexa-proxy-secret")) {
         (Some(expected), Some(given)) => {

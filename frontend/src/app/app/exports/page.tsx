@@ -24,7 +24,7 @@ export default async function ExportsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Exports"
-        description="Download the documents that match your filters as a CSV. Only approved documents are included unless you turn that off."
+        description="Download the data of many documents as one file. Only approved documents are included unless you turn that off."
         actions={
           <Button asChild variant="secondary">
             <Link href="/app/documents">

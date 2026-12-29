@@ -366,6 +366,13 @@ pub async fn consume_password_reset(
         tx.rollback().await.ok();
         return Ok(false);
     }
+    // Other links sent earlier must not work after the password has changed.
+    sqlx::query(
+        "UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL",
+    )
+    .bind(user_id)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query("UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2")
         .bind(hash)
         .bind(user_id)

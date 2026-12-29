@@ -3,10 +3,10 @@
 import { LocalTime } from "@/components/local-time";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Info, Mail, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { Info, ShieldCheck, Trash2, UserCog } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
-import type { Member, WorkspaceRole } from "@/lib/api/types";
+import type { Invite, Member, WorkspaceRole } from "@/lib/api/types";
 import { Avatar } from "@/components/ui/primitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select";
 import { Alert } from "@/components/ui/primitives";
 import { formatDate } from "@/lib/utils";
+import { InvitePanel } from "./invite-panel";
 
 const assignableRoles: { value: WorkspaceRole; label: string }[] = [
   { value: "admin", label: "Admin" },
@@ -43,10 +44,13 @@ const roleNotes: Record<WorkspaceRole, string> = {
 
 export function MembersManager({
   members,
+  invites,
   currentUserId,
   viewerRole,
 }: {
   members: Member[];
+  /** Null when the viewer cannot invite: by role, or in a demo workspace. */
+  invites: Invite[] | null;
   currentUserId: string;
   viewerRole: WorkspaceRole;
 }) {
@@ -110,9 +114,7 @@ export function MembersManager({
         <span className="text-[13px] text-muted">Viewing as {viewerRole}</span>
       </div>
 
-      <Alert tone="neutral" icon={<Mail />} title="You can’t invite people by email yet">
-        To add someone, ask whoever runs this site. You can change roles and remove members here.
-      </Alert>
+      {invites ? <InvitePanel invites={invites} roles={assignableRoles} /> : null}
 
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
         <div className="divide-y divide-line/80 sm:hidden">

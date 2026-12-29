@@ -100,10 +100,17 @@ export function humanizeAction(action: string) {
     "export.requested": "Export requested",
     "export.completed": "Export completed",
     "export.downloaded": "Export downloaded",
+    "export.deleted": "Export deleted",
+    "export.failed": "Export failed",
+    "export.retry_scheduled": "Export will be retried",
+    "document.result_downloaded": "Extracted data downloaded",
     "settings.updated": "Settings updated",
     "ai_consent.updated": "AI permissions updated",
     "member.role_changed": "Member role changed",
     "member.removed": "Member removed",
+    "member.invited": "Member invited",
+    "member.invite_revoked": "Invitation cancelled",
+    "member.joined": "Member joined",
     "workspace.created": "Workspace created",
   };
   return map[action] ?? titleCase(action.split(".").pop() ?? action);

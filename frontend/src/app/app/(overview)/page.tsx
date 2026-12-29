@@ -420,7 +420,7 @@ export default async function DashboardPage() {
               href="/app/exports"
               icon={<Download />}
               title="Export approved data"
-              description="Download approved documents as a CSV."
+              description="Download approved data as Excel, CSV, PDF and more."
             />
           </div>
         </>

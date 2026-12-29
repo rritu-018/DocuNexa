@@ -2635,3 +2635,314 @@ async fn background_model_reads_only_standard_documents_and_keeps_data_inside() 
         "P-77"
     );
 }
+
+#[tokio::test]
+async fn results_download_in_the_format_the_request_asks_for() {
+    let ai = MockAi::start().await;
+    let app = ai.app().await;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let user = app
+        .signup(&format!("fmt-{suffix}@example.com"), "Format", "Formats")
+        .await;
+    let other = app
+        .signup(&format!("other-{suffix}@example.com"), "Other", "Others")
+        .await;
+    app.set_consent(&user, json!({"external_api_allowed": true}))
+        .await;
+    ai.will_answer(Some(json!({
+        "document_type": "other", "output_format": "pdf",
+        "custom_fields": [
+            {"label": "Borrower", "value": "Asha Rao", "confidence": 0.98, "evidence": "Asha Rao"},
+            {"label": "Schedule", "value": [
+                {"No.": "1", "Due date": "2026-01-05", "Amount": "12,345.50"},
+                {"No.": "2", "Due date": "2026-02-05", "Amount": "12,345.50"}
+            ], "confidence": 0.9, "evidence": null}
+        ]
+    })));
+    let (_, body) = app
+        .upload_with_request(
+            &user.cookie,
+            None,
+            &[("loan statement.txt", b"Asha Rao".to_vec())],
+            Some("borrower and the schedule as a Word document"),
+        )
+        .await;
+    let id: Uuid = body["results"][0]["document_id"]
+        .as_str()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let result = format!("/api/v1/documents/{id}/result");
+    let (status, _) = call(&app, Method::GET, result.clone(), &user.cookie, None).await;
+    assert_eq!(status, StatusCode::CONFLICT, "nothing to download yet");
+    work(&app, id).await;
+
+    let fetch = async |path: String, cookie: &str| {
+        app.send(app.json_request(Method::GET, &path, Some(cookie), None, None))
+            .await
+    };
+    // The words of the request win over the model's own idea.
+    let (status, headers, body) = fetch(result.clone(), &user.cookie).await;
+    assert_eq!(status, StatusCode::OK, "{}", body_text(&body));
+    assert_eq!(
+        headers[header::CONTENT_DISPOSITION],
+        "attachment; filename*=UTF-8''loan%20statement.docx"
+    );
+    assert!(body.starts_with(b"PK"));
+    let (_, _, csv) = fetch(format!("{result}?format=csv"), &user.cookie).await;
+    let csv = body_text(&csv);
+    assert!(csv.contains("No.,Due date,Amount"), "column order: {csv}");
+    for format in ["xlsx", "json", "xml", "pdf", "html", "md", "txt"] {
+        let (status, _, body) = fetch(format!("{result}?format={format}"), &user.cookie).await;
+        assert_eq!(status, StatusCode::OK, "{format}");
+        assert!(!body.is_empty());
+    }
+    let (status, _, _) = fetch(format!("{result}?format=exe"), &user.cookie).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let (status, _, _) = fetch(result.clone(), &other.cookie).await;
+    assert_eq!(
+        status,
+        StatusCode::NOT_FOUND,
+        "other workspaces see nothing"
+    );
+    assert!(
+        app.activity_actions(user.workspace_id, id)
+            .await
+            .contains(&"document.result_downloaded".to_string())
+    );
+
+    // The same data as a workspace export, which can be deleted again.
+    let (status, body) = call(
+        &app,
+        Method::POST,
+        "/api/v1/exports".into(),
+        &user.cookie,
+        Some(json!({"format": "json", "filters": {"approved_only": false}})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{body}");
+    let export: Uuid = body["id"].as_str().unwrap().parse().unwrap();
+    let path = format!("/api/v1/exports/{export}");
+    let (status, _) = call(&app, Method::DELETE, path.clone(), &user.cookie, None).await;
+    assert_eq!(status, StatusCode::CONFLICT, "not while it is being made");
+    let shutdown = CancellationToken::new();
+    let worker = tokio::spawn(docunexa_server::services::worker::run_worker(
+        app.state.clone(),
+        shutdown.clone(),
+    ));
+    for _ in 0..200 {
+        let status: String = sqlx::query_scalar("SELECT status FROM exports WHERE id = $1")
+            .bind(export)
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+        if status == "completed" {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    shutdown.cancel();
+    let _ = worker.await;
+    let (status, headers, body) = fetch(format!("{path}/download"), &user.cookie).await;
+    assert_eq!(status, StatusCode::OK, "{}", body_text(&body));
+    assert_eq!(headers[header::CONTENT_TYPE], "application/json");
+    assert!(body_text(&body).contains("2026-02-05"));
+    let (status, _) = call(&app, Method::DELETE, path.clone(), &other.cookie, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = call(&app, Method::DELETE, path.clone(), &user.cookie, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _, _) = fetch(format!("{path}/download"), &user.cookie).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn invitations_work_once_and_only_for_the_invited_address() {
+    let app = TestApp::new().await;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let guest_email = format!("guest-{suffix}@example.com");
+    let owner = app
+        .signup(&format!("own-{suffix}@example.com"), "Owner", "Finance")
+        .await;
+    let guest = app.signup(&guest_email, "Guest", "Guest space").await;
+    let stranger = app
+        .signup(
+            &format!("str-{suffix}@example.com"),
+            "Stranger",
+            "Elsewhere",
+        )
+        .await;
+    let invites = "/api/v1/workspaces/invites".to_string();
+    let ask = |email: &str, role: &str| Some(json!({"email": email, "role": role}));
+
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        invites.clone(),
+        &owner.cookie,
+        ask(&guest_email, "owner"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "never as owner");
+    let mut tokens = Vec::new();
+    for role in ["admin", "reviewer"] {
+        let (status, body) = call(
+            &app,
+            Method::POST,
+            invites.clone(),
+            &owner.cookie,
+            ask(&guest_email.to_uppercase(), role),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+        let path = body["path"].as_str().unwrap();
+        tokens.push(path.strip_prefix("/invite#").unwrap().to_string());
+    }
+    let (_, list) = call(&app, Method::GET, invites.clone(), &owner.cookie, None).await;
+    assert_eq!(list.as_array().unwrap().len(), 1);
+    assert!(
+        !list.to_string().contains(&tokens[1]),
+        "the link is not kept"
+    );
+
+    let accept = async |token: &str, cookie: &str| {
+        call(
+            &app,
+            Method::POST,
+            "/api/v1/invites/accept".into(),
+            cookie,
+            Some(json!({"token": token})),
+        )
+        .await
+        .0
+    };
+    assert_eq!(
+        accept(&tokens[0], &guest.cookie).await,
+        StatusCode::NOT_FOUND,
+        "a newer invitation replaces the old link"
+    );
+    assert_eq!(
+        accept(&tokens[1], &stranger.cookie).await,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(accept(&tokens[1], &guest.cookie).await, StatusCode::OK);
+    assert_eq!(
+        accept(&tokens[1], &guest.cookie).await,
+        StatusCode::NOT_FOUND
+    );
+    let role: String = sqlx::query_scalar(
+        "SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+    )
+    .bind(owner.workspace_id)
+    .bind(guest.user_id)
+    .fetch_one(&app.state.pool)
+    .await
+    .unwrap();
+    assert_eq!(role, "reviewer");
+
+    // A reviewer cannot invite, and a cancelled link is dead.
+    let request = app.json_request(
+        Method::POST,
+        &invites,
+        Some(&guest.cookie),
+        ask("x@example.com", "member"),
+        Some(owner.workspace_id),
+    );
+    assert_eq!(app.send(request).await.0, StatusCode::FORBIDDEN);
+    let (_, body) = call(
+        &app,
+        Method::POST,
+        invites.clone(),
+        &owner.cookie,
+        ask(&format!("str-{suffix}@example.com"), "member"),
+    )
+    .await;
+    let token = body["path"].as_str().unwrap()[8..].to_string();
+    let path = format!("{invites}/{}", body["id"].as_str().unwrap());
+    let (status, _) = call(&app, Method::DELETE, path.clone(), &stranger.cookie, None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = call(&app, Method::DELETE, path, &owner.cookie, None).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        accept(&token, &stranger.cookie).await,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[tokio::test]
+async fn cleanup_removes_only_expired_data() {
+    let app = TestApp::with_config(|c| c.demo_enabled = true).await;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let user = app
+        .signup(&format!("keep-{suffix}@example.com"), "Keep", "Keep")
+        .await;
+    let mut demos = Vec::new();
+    for _ in 0..2 {
+        let request = app.json_request(Method::POST, "/api/v1/demo/start", None, None, None);
+        let (status, headers, body) = app.send(request).await;
+        assert!(status.is_success(), "{}", body_text(&body));
+        demos.push(session_cookie(&headers));
+    }
+    let pool = &app.state.pool;
+    let storage = app.state.storage.as_ref();
+    let clean = async || docunexa_server::services::cleanup::run(pool, storage).await;
+    assert_eq!(clean().await.unwrap(), Default::default());
+
+    // One demo visitor and the real account come back after a long time.
+    let old: Uuid = sqlx::query_scalar(
+        "UPDATE users SET created_at = now() - interval '3 days'
+         WHERE id = (SELECT id FROM users WHERE email LIKE 'demo-%' LIMIT 1) RETURNING id",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    sqlx::query("UPDATE users SET created_at = now() - interval '3 days' WHERE id = $1")
+        .bind(user.user_id)
+        .execute(pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE sessions SET expires_at = now() - interval '1 hour' WHERE user_id = ANY($1)",
+    )
+    .bind(vec![old, user.user_id])
+    .execute(pool)
+    .await
+    .unwrap();
+    let cleaned = clean().await.unwrap();
+    assert_eq!((cleaned.sessions, cleaned.demo_accounts), (2, 1));
+    let (users, workspaces): (i64, i64) =
+        sqlx::query_as("SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM workspaces)")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+    assert_eq!((users, workspaces), (2, 2), "the account and the open demo");
+}
+
+#[tokio::test]
+async fn open_endpoints_reveal_little_and_refuse_large_bodies() {
+    let app = TestApp::with_config(|c| c.metrics_token = Some("scrape-token".into())).await;
+    let get = |path: &str, bearer: Option<&str>| {
+        let mut request = Request::builder().uri(path);
+        if let Some(token) = bearer {
+            request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
+        }
+        with_connect_info(request.body(Body::empty()).unwrap())
+    };
+    let (status, _, body) = app.send(get("/health", None)).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!body_text(&body).contains("integration-worker"));
+    for (token, expected) in [
+        (None, StatusCode::UNAUTHORIZED),
+        (Some("wrong"), StatusCode::UNAUTHORIZED),
+        (Some("scrape-token"), StatusCode::OK),
+    ] {
+        assert_eq!(app.send(get("/metrics", token)).await.0, expected);
+    }
+    let request = app.json_request(
+        Method::POST,
+        "/api/v1/auth/login",
+        None,
+        Some(json!({"email": "a@example.com", "password": "x".repeat(100_000)})),
+        None,
+    );
+    assert_eq!(app.send(request).await.0, StatusCode::PAYLOAD_TOO_LARGE);
+}

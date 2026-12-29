@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
 use axum::Router;
+use axum::body::Body;
+use axum::http::{HeaderValue, header};
+use axum::response::Response;
 use chrono::{DateTime, Utc};
 use docunexa_core::models::{DocumentType, ProcessingStatus, ReviewStatus, Severity};
 use docunexa_core::validation::ValidationReport;
@@ -8,6 +11,7 @@ use rust_decimal::Decimal;
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::config::Config;
 use crate::error::ApiError;
 use crate::services::{
     AuditRow, DocumentListRow, DocumentRow, FieldRow, LineItemRow, ValidationRow,
@@ -16,16 +20,20 @@ use crate::state::AppState;
 
 pub mod auth;
 pub mod documents;
+pub mod invites;
 pub mod review;
 pub mod settings;
 pub mod workspaces;
 
-pub fn api_router() -> Router<Arc<AppState>> {
+pub fn api_router(config: &Config) -> Router<Arc<AppState>> {
     Router::new()
         .merge(auth::router())
         .merge(workspaces::router())
+        .merge(invites::router())
         .merge(settings::router())
-        .merge(documents::router())
+        .merge(documents::router(
+            config.max_upload_bytes * config.max_files_per_upload + 2 * 1024 * 1024,
+        ))
         .merge(review::router())
 }
 
@@ -156,6 +164,8 @@ pub struct DocumentDto {
     pub processed_at: Option<DateTime<Utc>>,
     pub extraction_instructions: Option<String>,
     pub processing_warnings: Vec<String>,
+    /// The file format the request asks for, if it names one.
+    pub output_format: Option<String>,
 }
 
 impl From<DocumentRow> for DocumentDto {
@@ -195,6 +205,7 @@ impl From<DocumentRow> for DocumentDto {
             processed_at: r.processed_at,
             extraction_instructions: r.extraction_instructions,
             processing_warnings: r.processing_warnings,
+            output_format: r.output_format,
         }
     }
 }
@@ -372,4 +383,25 @@ pub fn report_has_blockers(report: &ValidationReport) -> Vec<String> {
         .into_iter()
         .map(|i| format!("{}: {}", i.rule_id, i.message))
         .collect()
+}
+
+/// A generated file. It is always downloaded, never opened inside the
+/// application's own pages.
+pub fn attachment(filename: &str, content_type: &'static str, bytes: Vec<u8>) -> Response {
+    let mut response = Response::new(Body::from(bytes));
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        HeaderValue::from_str(&format!(
+            "attachment; filename*=UTF-8''{}",
+            urlencoding::encode(filename)
+        ))
+        .unwrap_or(HeaderValue::from_static("attachment")),
+    );
+    headers.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    response
 }

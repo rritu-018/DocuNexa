@@ -141,7 +141,7 @@ export function FieldEditorDialog({
                 onChange={(event) => setValue(event.target.value)}
                 placeholder="Leave blank to clear"
                 autoFocus
-                maxLength={20000}
+                maxLength={500000}
                 rows={value.length > 120 || value.includes("\n") ? 8 : 2}
                 aria-invalid={Boolean(fieldError)}
               />
