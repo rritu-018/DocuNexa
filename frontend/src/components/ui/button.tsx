@@ -16,7 +16,7 @@ const buttonVariants = cva(
         outline: "border border-line-strong/70 bg-transparent text-ink-soft hover:border-line-strong hover:bg-surface-muted hover:text-ink",
         danger: "bg-danger-fill text-danger-ink hover:opacity-90",
         "danger-soft": "bg-danger-soft text-danger hover:bg-danger/25",
-        "on-photo": "border border-day-ink/50 text-day-ink hover:bg-day-ink/10 active:bg-day-ink/15",
+        "on-photo": "bg-fog/85 font-semibold text-day-ink hover:bg-fog active:bg-fog/90",
         link: "text-accent underline-offset-4 hover:underline",
       },
       size: {

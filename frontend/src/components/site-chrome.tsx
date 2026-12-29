@@ -40,7 +40,8 @@ export function SiteHeader({
     <SiteHeaderScroll>
     <header
       className={cn(
-        "bg-paper/90 text-light backdrop-blur-md",
+        "text-light",
+        menuOpen ? "border-b border-line bg-paper shadow-lift" : "bg-paper/90 backdrop-blur-md",
         overPhoto &&
           !menuOpen &&
           "group-data-[at-top=true]/bar:bg-transparent group-data-[at-top=true]/bar:text-day-ink group-data-[at-top=true]/bar:backdrop-blur-none group-data-[at-top=true]/bar:[--focus:var(--day-ink)]",
