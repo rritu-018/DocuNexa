@@ -27,9 +27,9 @@ const MAX_FILES = 10;
 const MAX_BYTES = 15 * 1024 * 1024;
 /** A hint for the file picker. The server decides from the file's content. */
 const ACCEPTED_EXT = [
-  ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp", ".gif",
-  ".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp",
-  ".txt", ".csv", ".tsv", ".md", ".json", ".xml", ".html", ".htm", ".log", ".eml",
+  ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp", ".gif", ".heic", ".heif",
+  ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".odt", ".ods", ".odp",
+  ".txt", ".rtf", ".csv", ".tsv", ".md", ".json", ".xml", ".html", ".htm", ".log", ".eml",
 ];
 
 interface PendingFile {

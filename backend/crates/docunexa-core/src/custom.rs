@@ -17,7 +17,8 @@ pub const MAX_INSTRUCTIONS_CHARS: usize = 2000;
 pub const MAX_CUSTOM_FIELDS: usize = 100;
 /// Requested values may be whole lists or tables, so they get more room than
 /// the canonical single-line fields.
-pub const MAX_CUSTOM_VALUE_CHARS: usize = 20_000;
+/// A 30-year EMI schedule is about 60,000 characters.
+pub const MAX_CUSTOM_VALUE_CHARS: usize = 500_000;
 
 pub fn is_custom_key(key: &str) -> bool {
     key.starts_with(CUSTOM_PREFIX)
@@ -94,6 +95,42 @@ pub fn value_to_text(value: &Value) -> Option<String> {
     (!text.is_empty()).then_some(text)
 }
 
+/// `value_to_text` within `MAX_CUSTOM_VALUE_CHARS`. Tables lose whole rows, never
+/// part of one, because half a JSON table cannot be read back. The flag says
+/// that something was left out.
+pub fn bounded_value(value: &Value) -> (Option<String>, bool) {
+    let Some(text) = value_to_text(value) else {
+        return (None, false);
+    };
+    if text.chars().count() <= MAX_CUSTOM_VALUE_CHARS {
+        return (Some(text), false);
+    }
+    let table = value
+        .as_array()
+        .filter(|items| items.iter().any(|i| i.is_object() || i.is_array()));
+    let Some(items) = table else {
+        return (
+            Some(text.chars().take(MAX_CUSTOM_VALUE_CHARS).collect()),
+            true,
+        );
+    };
+    let mut kept = String::from("[");
+    let mut size = 2;
+    for item in items {
+        let row = item.to_string();
+        size += row.chars().count() + 1;
+        if size > MAX_CUSTOM_VALUE_CHARS {
+            break;
+        }
+        if kept.len() > 1 {
+            kept.push(',');
+        }
+        kept.push_str(&row);
+    }
+    kept.push(']');
+    (Some(kept), true)
+}
+
 /// Splits a request into the individual labels it names. Used only by the
 /// rule-based matcher; an AI provider receives the request verbatim.
 pub fn requested_labels(instructions: &str) -> Vec<String> {
@@ -124,7 +161,7 @@ pub fn requested_labels(instructions: &str) -> Vec<String> {
 /// literal match is reported as missing instead of being guessed.
 pub fn match_labels(instructions: &str, pages: &[(u32, &str)]) -> Vec<CustomField> {
     let mut taken = HashSet::new();
-    requested_labels(instructions)
+    requested_labels(&crate::output::without_format(instructions))
         .into_iter()
         .map(|label| {
             let words = label
@@ -326,6 +363,22 @@ mod tests {
                 .issues
                 .iter()
                 .any(|i| i.rule_id == "REQ_FIELD_MISSING")
+        );
+    }
+
+    #[test]
+    fn long_tables_are_cut_between_rows() {
+        let rows: Vec<Value> = (0..20_000)
+            .map(|n| serde_json::json!({"no": n, "principal": "12,345.67", "note": "ä".repeat(10)}))
+            .collect();
+        let (text, cut) = bounded_value(&Value::Array(rows));
+        let text = text.unwrap();
+        assert!(cut && text.chars().count() <= MAX_CUSTOM_VALUE_CHARS);
+        let kept: Vec<Value> = serde_json::from_str(&text).unwrap();
+        assert!(kept.len() > 5_000);
+        assert_eq!(
+            bounded_value(&serde_json::json!("short")),
+            (Some("short".into()), false)
         );
     }
 }

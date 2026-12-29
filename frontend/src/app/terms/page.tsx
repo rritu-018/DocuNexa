@@ -32,7 +32,7 @@ const sections: LegalSection[] = [
       <>
         <p>
           DocuNexa accepts documents, extracts structured values, runs validation and duplicate checks,
-          supports human review, and generates CSV exports. It is provided as a self-hostable reference
+          supports human review, and generates files such as Excel, CSV or PDF from the data. It is provided as a self-hostable reference
           implementation.
         </p>
         <p>

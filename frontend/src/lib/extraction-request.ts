@@ -4,15 +4,15 @@ export const MAX_INSTRUCTIONS = 2000;
 export const requestExamples = [
   {
     label: "EMI statement",
-    text: "Borrower, loan account, loan amount, interest rate, monthly EMI, outstanding balance, and a table of every EMI with due date, principal, interest and balance",
+    text: "Borrower, loan account, loan amount, interest rate, monthly EMI, outstanding balance, and a table of every EMI with due date, principal, interest and balance, as an Excel file",
   },
   {
     label: "Invoice",
-    text: "Supplier, invoice number, invoice date, due date, tax, total, and a table of all line items with description, quantity and amount",
+    text: "Supplier, invoice number, invoice date, due date, tax, total, and a table of all line items with description, quantity and amount, as a Word document",
   },
   {
     label: "Bank statement",
-    text: "Account holder, account number, opening balance, closing balance and a table of all transactions with date, description and amount",
+    text: "Account holder, account number, opening balance, closing balance and a table of all transactions with date, description and amount, as CSV",
   },
 ];
 

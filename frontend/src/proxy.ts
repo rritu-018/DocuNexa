@@ -19,5 +19,5 @@ export function proxy(request: NextRequest) {
 
 // Uploads are left out on purpose: their bodies are too large for a proxy.
 export const config = {
-  matcher: ["/api/v1/auth/:path*", "/api/v1/demo/:path*"],
+  matcher: ["/api/v1/auth/:path*", "/api/v1/demo/:path*", "/api/v1/invites/:path*"],
 };

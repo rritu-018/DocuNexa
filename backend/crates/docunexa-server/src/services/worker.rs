@@ -7,6 +7,7 @@ use docunexa_core::custom::{
     CustomField, is_custom_key, relevant_canonical_fields, validate_document,
 };
 use docunexa_core::models::{DuplicateFingerprint, ProcessingStatus, Severity, ValidationIssue};
+use docunexa_core::output::{OutputFormat, requested_format};
 use docunexa_core::validation::ValidationContext;
 use serde_json::json;
 use sqlx::FromRow;
@@ -15,6 +16,7 @@ use uuid::Uuid;
 
 use crate::metrics;
 use crate::providers::{DocumentExtractor, OcrOutput, PROMPT_VERSION, TextPage, document_text};
+use crate::services::cleanup;
 use crate::services::consent::{self, AiConsent, TrainingScope};
 use crate::services::documents::{self, DocumentFilters};
 use crate::services::jobs::{self, JobRow};
@@ -50,9 +52,12 @@ pub struct ProcessFailure {
 }
 
 impl ProcessFailure {
-    fn retryable(message: impl Into<String>) -> Self {
+    /// Something on our side broke. Database and storage errors name servers
+    /// and paths, so people see a general message and the log has the cause.
+    fn retryable(cause: impl std::fmt::Display) -> Self {
+        tracing::error!(%cause, "processing step failed");
         Self {
-            message: message.into(),
+            message: "Something went wrong on our side. The file itself is safe.".into(),
             retryable: true,
         }
     }
@@ -99,6 +104,26 @@ pub async fn run_worker(state: Arc<AppState>, shutdown: CancellationToken) {
         }
     });
 
+    let cleanup_state = state.clone();
+    let cleanup_shutdown = shutdown.clone();
+    let cleanup = tokio::spawn(async move {
+        let mut interval = tokio::time::interval(std::time::Duration::from_secs(3600));
+        loop {
+            tokio::select! {
+                _ = cleanup_shutdown.cancelled() => break,
+                _ = interval.tick() => {
+                    match cleanup::run(&cleanup_state.pool, cleanup_state.storage.as_ref()).await {
+                        Ok(cleaned) if cleaned != Default::default() => {
+                            tracing::info!(?cleaned, "expired data removed");
+                        }
+                        Ok(_) => {}
+                        Err(err) => tracing::error!(error = ?err, "clean-up failed"),
+                    }
+                }
+            }
+        }
+    });
+
     let mut handles = Vec::new();
     for slot in 0..state.config.worker_concurrency {
         let state = state.clone();
@@ -111,6 +136,7 @@ pub async fn run_worker(state: Arc<AppState>, shutdown: CancellationToken) {
         let _ = handle.await;
     }
     let _ = recovery.await;
+    let _ = cleanup.await;
     tracing::info!("worker stopped");
 }
 
@@ -143,17 +169,20 @@ async fn worker_loop(state: Arc<AppState>, shutdown: CancellationToken, slot: us
                                 .await
                                 .unwrap_or(false);
                         metrics::JOBS_FAILED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                        let action = if retry {
-                            "processing.retry_scheduled"
-                        } else {
-                            "processing.failed"
+                        let (entity, entity_id, action) = match (job.document_id, retry) {
+                            (Some(id), true) => {
+                                ("document", Some(id), "processing.retry_scheduled")
+                            }
+                            (Some(id), false) => ("document", Some(id), "processing.failed"),
+                            (None, true) => ("export", job.export_id, "export.retry_scheduled"),
+                            (None, false) => ("export", job.export_id, "export.failed"),
                         };
                         let _ = audit::record(
                             &state.pool,
                             job.workspace_id,
                             None,
-                            "document",
-                            job.document_id,
+                            entity,
+                            entity_id,
                             action,
                             json!({
                                 "attempt": job.attempt_count,
@@ -445,6 +474,12 @@ async fn process_inner(
             retryable: e.retryable,
         })?;
 
+    // The words of the request decide; the model helps with other languages.
+    let output_format = doc
+        .extraction_instructions
+        .as_deref()
+        .and_then(requested_format)
+        .or(output.output_format);
     let mut extraction = output.extraction;
     let mut fields = output.fields;
     let mut custom = output.custom;
@@ -554,6 +589,7 @@ async fn process_inner(
         &warnings,
         &provider,
         model.as_deref(),
+        output_format,
     )
     .await?;
 
@@ -623,6 +659,7 @@ async fn persist_extraction(
     warnings: &[String],
     provider: &str,
     model: Option<&str>,
+    output_format: Option<OutputFormat>,
 ) -> Result<(), ProcessFailure> {
     let mut tx = state
         .pool
@@ -691,7 +728,7 @@ async fn persist_extraction(
             purchase_order_number = $10, payment_terms = $11, extracted_data = $12,
             provider = $13, provider_model = $14, processing_status = $15,
             validation_status = $16, processing_error = NULL, processed_at = now(), updated_at = now(),
-            processing_warnings = $19
+            processing_warnings = $19, output_format = $20
          WHERE id = $17 AND workspace_id = $18",
     )
     .bind(doc_type.as_str())
@@ -713,6 +750,7 @@ async fn persist_extraction(
     .bind(doc.id)
     .bind(doc.workspace_id)
     .bind(warnings)
+    .bind(output_format.map(OutputFormat::as_str))
     .execute(&mut *tx)
     .await
     .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
@@ -938,7 +976,7 @@ async fn generate_export(state: &AppState, job: &JobRow) -> Result<(), ProcessFa
         .await
         .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
     let row = sqlx::query_as::<_, crate::services::ExportJobRow>(
-        "SELECT id, workspace_id, filter_metadata, status FROM exports
+        "SELECT id, format, workspace_id, filter_metadata, status FROM exports
          WHERE id = $1 AND workspace_id = $2 FOR UPDATE",
     )
     .bind(export_id)
@@ -982,13 +1020,40 @@ async fn generate_export(state: &AppState, job: &JobRow) -> Result<(), ProcessFa
         page_size: 100,
         ..Default::default()
     };
-    let (csv, row_count) = documents::export_csv(&state.pool, job.workspace_id, &filters)
-        .await
-        .map_err(|e| ProcessFailure::retryable(format!("could not build export: {e:?}")))?;
-    let key = format!("export-{}.csv", export_id.simple());
+    let format = OutputFormat::parse(&row.format)
+        .ok_or_else(|| ProcessFailure::permanent("unknown export format"))?;
+    let (bytes, row_count) = if format == OutputFormat::Csv {
+        // One row per document, with every requested value in its own column.
+        let (csv, rows) = documents::export_csv(&state.pool, job.workspace_id, &filters)
+            .await
+            .map_err(|e| ProcessFailure::retryable(format!("could not build export: {e:?}")))?;
+        (csv.into_bytes(), rows)
+    } else {
+        let results = documents::results(&state.pool, job.workspace_id, &filters)
+            .await
+            .map_err(|e| ProcessFailure::retryable(format!("could not build export: {e:?}")))?;
+        if results.len() > documents::MAX_RESULT_DOCUMENTS {
+            return Err(ProcessFailure::permanent(format!(
+                "This export covers more than {} documents. Narrow the filters, or choose CSV, which has no such limit.",
+                documents::MAX_RESULT_DOCUMENTS
+            )));
+        }
+        let rows = results.len();
+        let bytes = tokio::task::spawn_blocking(move || crate::render::render(format, &results))
+            .await
+            .map_err(ProcessFailure::retryable)?
+            .map_err(|e| {
+                tracing::error!(error = ?e, "export could not be written");
+                ProcessFailure::permanent(
+                    "The data does not fit this file format. Narrow the filters or choose another format.",
+                )
+            })?;
+        (bytes, rows)
+    };
+    let key = format!("export-{}.{}", export_id.simple(), format.as_str());
     state
         .storage
-        .put(&key, "text/csv", csv.as_bytes())
+        .put(&key, format.content_type(), &bytes)
         .await
         .map_err(|e| ProcessFailure::retryable(format!("could not store export: {e}")))?;
 

@@ -2,19 +2,21 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Multipart, Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Multipart, Path, Query, State};
+use axum::handler::Handler;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use chrono::Utc;
 use docunexa_core::custom::{
-    MAX_CUSTOM_VALUE_CHARS, MAX_INSTRUCTIONS_CHARS, clean_instructions, is_custom_key,
-    validate_document,
+    MAX_CUSTOM_FIELDS, MAX_CUSTOM_VALUE_CHARS, MAX_INSTRUCTIONS_CHARS, clean_instructions,
+    is_custom_key, validate_document,
 };
 use docunexa_core::models::{
     ConfidenceBasis, Extraction, FieldValue, ProcessingStatus, Severity, ValidationSettings,
 };
+use docunexa_core::output::OutputFormat;
 use docunexa_core::validation::ValidationContext;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -35,10 +37,17 @@ use crate::services::{ExtractionRunRow, FieldRow, audit};
 use crate::state::AppState;
 use crate::storage::{object_key, safe_filename, sha256_hex, sign_file_url, verify_file_url};
 
-pub fn router() -> Router<Arc<AppState>> {
+/// `max_batch_bytes` is the largest upload the settings allow; no other route
+/// needs more than the small default.
+pub fn router(max_batch_bytes: usize) -> Router<Arc<AppState>> {
     Router::new()
-        .route("/documents", get(list_documents).post(upload_documents))
+        .route(
+            "/documents",
+            get(list_documents)
+                .post(upload_documents.layer(DefaultBodyLimit::max(max_batch_bytes))),
+        )
         .route("/documents/{id}", get(get_document).delete(delete_document))
+        .route("/documents/{id}/result", get(download_result))
         .route("/documents/{id}/file-url", get(file_url))
         .route("/documents/{id}/fields", patch(correct_fields))
         .route("/documents/{id}/validate", post(rerun_validation))
@@ -429,11 +438,16 @@ pub async fn build_detail(
     let line_items = documents::line_items(&state.pool, doc.id).await?;
     let validations = documents::validations(&state.pool, doc.id).await?;
     let runs = documents::extraction_runs(&state.pool, doc.id).await?;
-    let all_duplicates =
-        documents::duplicate_candidates(&state.pool, workspace.workspace_id, None, 200).await?;
+    let all_duplicates = documents::duplicate_candidates(
+        &state.pool,
+        workspace.workspace_id,
+        None,
+        Some(doc.id),
+        200,
+    )
+    .await?;
     let duplicates: Vec<DuplicateLinkDto> = all_duplicates
         .into_iter()
-        .filter(|d| d.document_id == doc.id || d.candidate_document_id == doc.id)
         .map(|d| {
             let other_is_right = d.document_id == doc.id;
             let (other_id, filename, vendor, number, total, currency, date) = if other_is_right {
@@ -549,7 +563,7 @@ async fn file_url(
     enforce(
         &state.limiter,
         &format!("file-url:{}", ctx.user.id),
-        60,
+        600,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -562,6 +576,77 @@ async fn file_url(
         url: file.url,
         expires_at: file.expires_at,
     }))
+}
+
+#[derive(Deserialize)]
+pub struct ResultQuery {
+    /// Defaults to the format the request asked for, then to Excel.
+    pub format: Option<String>,
+}
+
+/// The extracted data of one document as a file.
+async fn download_result(
+    State(state): State<Arc<AppState>>,
+    ctx: AuthContext,
+    Path(id): Path<Uuid>,
+    Query(query): Query<ResultQuery>,
+) -> ApiResult<Response> {
+    enforce(
+        &state.limiter,
+        &format!("download-result:{}", ctx.user.id),
+        600,
+        3600,
+    )?;
+    let workspace = require_workspace(&ctx)?;
+    let doc = documents::fetch_document(&state.pool, workspace.workspace_id, id)
+        .await?
+        .ok_or_else(|| ApiError::NotFound("Document not found.".into()))?;
+    let format = match query.format.as_deref().or(doc.output_format.as_deref()) {
+        Some(name) => OutputFormat::parse(name)
+            .ok_or_else(|| ApiError::BadRequest("Unknown file format.".into()))?,
+        None => OutputFormat::Xlsx,
+    };
+    if !matches!(
+        doc.processing_status.as_str(),
+        "completed" | "review_required"
+    ) {
+        return Err(ApiError::Conflict(
+            "The data can be downloaded once the document has been read.".into(),
+        ));
+    }
+    let filters = DocumentFilters {
+        ids: vec![id],
+        ..Default::default()
+    };
+    let results = documents::results(&state.pool, workspace.workspace_id, &filters).await?;
+    let bytes = tokio::task::spawn_blocking(move || crate::render::render(format, &results))
+        .await
+        .map_err(ApiError::internal)?
+        .map_err(|err| {
+            tracing::error!(error = ?err, document_id = %id, format = format.as_str(), "result could not be written");
+            ApiError::Conflict(
+                "The data does not fit this file format. Choose another one.".into(),
+            )
+        })?;
+    audit::record(
+        &state.pool,
+        workspace.workspace_id,
+        Some(ctx.user.id),
+        "document",
+        Some(id),
+        "document.result_downloaded",
+        json!({"format": format.as_str()}),
+    )
+    .await?;
+    let stem = doc
+        .original_filename
+        .rsplit_once('.')
+        .map_or(doc.original_filename.as_str(), |(stem, _)| stem);
+    Ok(crate::routes::attachment(
+        &format!("{stem}.{}", format.as_str()),
+        format.content_type(),
+        bytes,
+    ))
 }
 
 #[derive(Deserialize)]
@@ -585,14 +670,14 @@ async fn correct_fields(
     enforce(
         &state.limiter,
         &format!("correct-fields:{}", ctx.user.id),
-        60,
+        600,
         3600,
     )?;
     require_workspace(&ctx)?;
     if body.corrections.is_empty() {
         return Err(ApiError::BadRequest("No corrections were provided.".into()));
     }
-    if body.corrections.len() > 20 {
+    if body.corrections.len() > MAX_CUSTOM_FIELDS {
         return Err(ApiError::BadRequest(
             "Too many fields in one correction.".into(),
         ));
@@ -653,7 +738,7 @@ async fn rerun_validation(
     enforce(
         &state.limiter,
         &format!("rerun-validation:{}", ctx.user.id),
-        30,
+        300,
         3600,
     )?;
     apply_corrections_and_validate(
@@ -985,7 +1070,7 @@ async fn request_extraction(
     enforce(
         &state.limiter,
         &format!("request-extraction:{}", ctx.user.id),
-        60,
+        300,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -1012,7 +1097,7 @@ async fn request_extraction(
     }
     sqlx::query(
         "UPDATE documents SET extraction_instructions = $1, processing_status = 'queued',
-            processing_error = NULL, processing_warnings = '{}', review_status = 'not_reviewed',
+            processing_error = NULL, processing_warnings = '{}', output_format = NULL, review_status = 'not_reviewed',
             rejection_reason = NULL, updated_at = now()
          WHERE id = $2",
     )
@@ -1042,7 +1127,7 @@ async fn retry_processing(
     enforce(
         &state.limiter,
         &format!("retry-processing:{}", ctx.user.id),
-        30,
+        300,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -1097,7 +1182,7 @@ async fn approve_document(
     enforce(
         &state.limiter,
         &format!("approve-document:{}", ctx.user.id),
-        30,
+        1000,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -1229,7 +1314,7 @@ async fn reject_document(
     enforce(
         &state.limiter,
         &format!("reject-document:{}", ctx.user.id),
-        30,
+        1000,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -1289,7 +1374,7 @@ async fn document_activity(
     enforce(
         &state.limiter,
         &format!("activity:{}", ctx.user.id),
-        120,
+        1200,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -1309,7 +1394,7 @@ async fn delete_document(
     enforce(
         &state.limiter,
         &format!("delete-document:{}", ctx.user.id),
-        30,
+        300,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -1352,7 +1437,7 @@ async fn download_signed_file(
     enforce(
         &state.limiter,
         &format!("download:{}", ctx.user.id),
-        100,
+        1000,
         3600,
     )?;
     let verified = verify_file_url(&state.config.signing_secret, &token)

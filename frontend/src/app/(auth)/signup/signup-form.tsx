@@ -10,6 +10,7 @@ import { ArrowLeft, Check, Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
 import type { MeResponse } from "@/lib/api/types";
+import { afterSignIn } from "@/lib/pending-invite";
 import { Button } from "@/components/ui/button";
 import { FieldError, FieldHint, Input, Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/primitives";
@@ -86,7 +87,7 @@ export function SignupForm() {
       toast.success("Workspace created", {
         description: "Upload a document to start the review queue.",
       });
-      router.push("/app");
+      router.push(afterSignIn());
       router.refresh();
     } catch (error) {
       if (error instanceof ApiError) {

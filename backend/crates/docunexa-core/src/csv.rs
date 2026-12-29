@@ -109,7 +109,7 @@ pub fn render_csv_with_requested(
     out
 }
 
-fn csv_line<S: AsRef<str>>(fields: &[S]) -> String {
+pub(crate) fn csv_line<S: AsRef<str>>(fields: &[S]) -> String {
     let mut line = String::new();
     for (idx, field) in fields.iter().enumerate() {
         if idx > 0 {
@@ -139,9 +139,10 @@ pub fn escape_cell(value: &str) -> String {
 /// Covers '=+@', tabs, carriage returns, leading '-' with non-numeric content,
 /// and common function-call patterns that appear anywhere in the value.
 fn is_formula_risk(value: &str) -> bool {
-    // Empty values are never a risk.
-    if value.is_empty() {
-        return false;
+    // Some spreadsheet programs trim cells before deciding what is a formula.
+    let trimmed = value.trim_start();
+    if trimmed.len() < value.len() && trimmed.starts_with(['=', '+', '-', '@']) {
+        return true;
     }
     match value.chars().next() {
         Some('=') | Some('+') | Some('@') | Some('\t') | Some('\r') => true,

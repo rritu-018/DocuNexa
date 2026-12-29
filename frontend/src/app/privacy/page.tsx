@@ -16,7 +16,7 @@ const sections: LegalSection[] = [
         <p>
           DocuNexa reads documents and extracts the data you ask for. You upload invoices, receipts and credit notes,
           the service extracts structured fields, a person reviews the uncertain ones, and reviewed data
-          can be exported as CSV (approved-only by default, with an explicit opt-in to include
+          can be exported as a file (approved-only by default, with an explicit opt-in to include
           unapproved records). This notice describes what the software does with data by default.
         </p>
         <p>
@@ -72,7 +72,7 @@ const sections: LegalSection[] = [
         <ul>
           <li>To store and display the documents you upload and the values extracted from them.</li>
           <li>To run validation rules, confidence checks and duplicate detection.</li>
-          <li>To record review decisions and generate requested CSV exports.</li>
+          <li>To record review decisions and generate requested exports.</li>
           <li>To authenticate you, enforce workspace permissions and rate-limit abuse.</li>
           <li>To keep an audit trail that can reconstruct who did what and when.</li>
         </ul>
@@ -170,8 +170,8 @@ const sections: LegalSection[] = [
             record, extracted fields, validation results, duplicate links and the private file.
           </li>
           <li>
-            <strong>Exports.</strong> Generated CSV artifacts remain available until the operator or a
-            future cleanup job removes them. Deleting a document does not rewrite an earlier export.
+            <strong>Exports.</strong> Generated files remain available until someone in the workspace deletes
+            them. Deleting a document does not rewrite an earlier export.
           </li>
           <li>
             <strong>Audit events.</strong> Retained by design and cannot be edited or deleted from the
@@ -197,7 +197,7 @@ const sections: LegalSection[] = [
         <p>
           The application gives you practical controls: view your data in the workspace, correct field
           values with a recorded reason, delete documents if your role allows it, and export data as
-          CSV. Signing out ends your session.
+          a file. Signing out ends your session.
         </p>
         <p>
           Where data-protection law provides rights of access, rectification, erasure, restriction,

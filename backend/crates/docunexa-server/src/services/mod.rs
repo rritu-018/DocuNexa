@@ -6,6 +6,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 pub mod audit;
+pub mod cleanup;
 pub mod consent;
 pub mod documents;
 pub mod jobs;
@@ -50,6 +51,7 @@ pub struct DocumentRow {
     pub processed_at: Option<DateTime<Utc>>,
     pub extraction_instructions: Option<String>,
     pub processing_warnings: Vec<String>,
+    pub output_format: Option<String>,
 }
 
 #[derive(Debug, Clone, FromRow)]
@@ -189,6 +191,7 @@ pub struct ExportRow {
 #[derive(Debug, Clone, FromRow)]
 pub struct ExportJobRow {
     pub id: Uuid,
+    pub format: String,
     pub workspace_id: Uuid,
     pub filter_metadata: Value,
     pub status: String,

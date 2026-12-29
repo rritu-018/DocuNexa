@@ -1,10 +1,11 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use docunexa_core::output::OutputFormat;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sqlx::Row;
@@ -25,6 +26,7 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/duplicates", get(list_duplicates))
         .route("/duplicates/{id}/resolve", post(resolve_duplicate))
         .route("/exports", get(list_exports).post(create_export))
+        .route("/exports/{id}", axum::routing::delete(delete_export))
         .route("/exports/{id}/download", get(download_export))
         .route("/activity", get(activity))
         .route("/dashboard", get(dashboard))
@@ -47,7 +49,7 @@ async fn review_queue(
     enforce(
         &state.limiter,
         &format!("review-queue:{}", ctx.user.id),
-        120,
+        1200,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -163,7 +165,7 @@ async fn list_duplicates(
     enforce(
         &state.limiter,
         &format!("list-duplicates:{}", ctx.user.id),
-        120,
+        1200,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -175,6 +177,7 @@ async fn list_duplicates(
         &state.pool,
         workspace.workspace_id,
         query.status.as_deref(),
+        None,
         query.limit.unwrap_or(100).clamp(1, 200),
     )
     .await?;
@@ -195,7 +198,7 @@ async fn resolve_duplicate(
     enforce(
         &state.limiter,
         &format!("resolve-duplicate:{}", ctx.user.id),
-        60,
+        600,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -277,6 +280,8 @@ impl From<ExportRow> for ExportDto {
 
 #[derive(Deserialize)]
 pub struct CreateExportRequest {
+    /// CSV when absent.
+    pub format: Option<String>,
     #[serde(default)]
     pub filters: crate::services::ExportFilters,
 }
@@ -294,18 +299,25 @@ async fn create_export(
             "Select at most 200 documents per export.",
         )]));
     }
+    let format = match body.format.as_deref() {
+        Some(name) => OutputFormat::parse(name).ok_or_else(|| {
+            ApiError::Validation(vec![FieldError::new("format", "Unknown file format.")])
+        })?,
+        None => OutputFormat::Csv,
+    };
     let metadata = serde_json::to_value(&body.filters)
         .map_err(|e| ApiError::Internal(anyhow::anyhow!("serialize export filters: {e}")))?;
     let export_id = Uuid::new_v4();
     let mut tx = state.pool.begin().await?;
     sqlx::query(
         "INSERT INTO exports (id, workspace_id, requested_by, format, filter_metadata, status)
-         VALUES ($1, $2, $3, 'csv', $4, 'queued')",
+         VALUES ($1, $2, $3, $5, $4, 'queued')",
     )
     .bind(export_id)
     .bind(workspace.workspace_id)
     .bind(ctx.user.id)
     .bind(&metadata)
+    .bind(format.as_str())
     .execute(&mut *tx)
     .await?;
     crate::services::jobs::enqueue_export(&mut tx, workspace.workspace_id, export_id).await?;
@@ -316,7 +328,7 @@ async fn create_export(
         "export",
         Some(export_id),
         "export.requested",
-        json!({"format": "csv", "filters": metadata}),
+        json!({"format": format.as_str(), "filters": metadata}),
     )
     .await?;
     tx.commit().await?;
@@ -334,7 +346,7 @@ async fn list_exports(
     enforce(
         &state.limiter,
         &format!("list-exports:{}", ctx.user.id),
-        60,
+        1200,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -357,7 +369,7 @@ async fn download_export(
 ) -> ApiResult<Response> {
     let workspace = require_workspace(&ctx)?;
     let row = sqlx::query(
-        "SELECT status, storage_path, created_at FROM exports WHERE id = $1 AND workspace_id = $2",
+        "SELECT status, format, storage_path, created_at FROM exports WHERE id = $1 AND workspace_id = $2",
     )
     .bind(id)
     .bind(workspace.workspace_id)
@@ -377,22 +389,13 @@ async fn download_export(
         .await
         .map_err(|_| ApiError::NotFound("The export artifact is unavailable.".into()))?;
     let created_at: chrono::DateTime<chrono::Utc> = row.get("created_at");
-    let filename = format!("docunexa-export-{}.csv", created_at.format("%Y%m%d-%H%M"));
-    let mut response = Response::new(axum::body::Body::from(bytes));
-    let headers = response.headers_mut();
-    headers.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/csv; charset=utf-8"),
+    let format = OutputFormat::parse(row.get("format")).unwrap_or(OutputFormat::Csv);
+    let filename = format!(
+        "docunexa-export-{}.{}",
+        created_at.format("%Y%m%d-%H%M"),
+        format.as_str()
     );
-    headers.insert(
-        header::CONTENT_DISPOSITION,
-        HeaderValue::from_str(&format!("attachment; filename=\"{filename}\""))
-            .unwrap_or(HeaderValue::from_static("attachment")),
-    );
-    headers.insert(
-        header::CACHE_CONTROL,
-        HeaderValue::from_static("private, no-store"),
-    );
+    let response = crate::routes::attachment(&filename, format.content_type(), bytes);
     audit::record(
         &state.pool,
         workspace.workspace_id,
@@ -404,6 +407,65 @@ async fn download_export(
     )
     .await?;
     Ok(response)
+}
+
+/// Removes an export file. Deleting a document does not reach into files made
+/// earlier, so people need a way to remove those too.
+async fn delete_export(
+    State(state): State<Arc<AppState>>,
+    ctx: AuthContext,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    enforce(
+        &state.limiter,
+        &format!("delete-export:{}", ctx.user.id),
+        300,
+        3600,
+    )?;
+    let workspace = require_workspace(&ctx)?;
+    let mut tx = state.pool.begin().await?;
+    let row = sqlx::query(
+        "SELECT status, requested_by, storage_path FROM exports
+         WHERE id = $1 AND workspace_id = $2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(workspace.workspace_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| ApiError::NotFound("Export not found.".into()))?;
+    if row.get::<Option<Uuid>, _>("requested_by") != Some(ctx.user.id)
+        && !workspace.role.can_manage_workspace()
+    {
+        return Err(ApiError::Forbidden(
+            "Only the person who made this export, an owner or an admin can delete it.".into(),
+        ));
+    }
+    if matches!(row.get("status"), "queued" | "processing") {
+        return Err(ApiError::Conflict(
+            "Wait until this export has finished.".into(),
+        ));
+    }
+    sqlx::query("DELETE FROM exports WHERE id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    audit::record(
+        &mut *tx,
+        workspace.workspace_id,
+        Some(ctx.user.id),
+        "export",
+        Some(id),
+        "export.deleted",
+        json!({}),
+    )
+    .await?;
+    tx.commit().await?;
+    if let Some(path) = row.get::<Option<String>, _>("storage_path")
+        && let Err(err) = state.storage.delete(&path).await
+    {
+        tracing::error!(error = ?err, export_id = %id, "export file could not be deleted");
+    }
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
@@ -428,7 +490,7 @@ async fn activity(
     enforce(
         &state.limiter,
         &format!("activity:{}", ctx.user.id),
-        120,
+        1200,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;
@@ -500,7 +562,7 @@ async fn dashboard(
     enforce(
         &state.limiter,
         &format!("dashboard:{}", ctx.user.id),
-        60,
+        600,
         3600,
     )?;
     let workspace = require_workspace(&ctx)?;

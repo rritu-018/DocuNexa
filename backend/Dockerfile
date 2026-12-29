@@ -7,11 +7,12 @@ COPY migrations ./migrations
 RUN cargo build --release --locked -p docunexa-server --bins
 
 FROM debian:bookworm-slim AS runtime
-# OCR dependencies used by the worker at runtime.
+# Used by the worker at runtime: OCR, PDF pages and iPhone (HEIC) photos.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates \
         curl \
+        libheif-examples \
         poppler-utils \
         tesseract-ocr \
     && rm -rf /var/lib/apt/lists/*

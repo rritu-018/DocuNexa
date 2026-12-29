@@ -11,11 +11,13 @@ import {
   FileSpreadsheet,
   RefreshCw,
   Sparkles,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import type { ExportRecord } from "@/lib/api/types";
 import { documentTypeOptions } from "@/lib/document-fields";
+import { outputFormatLabel, outputFormats } from "@/lib/output-formats";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -64,6 +66,7 @@ function summarise(record: ExportRecord) {
 export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
   const router = useRouter();
   const [approvedOnly, setApprovedOnly] = useState(true);
+  const [format, setFormat] = useState("xlsx");
   const [documentType, setDocumentType] = useState("all");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -71,6 +74,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [rerunning, setRerunning] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   const hasActive = exports.some((record) => record.status === "queued" || record.status === "processing");
 
@@ -117,9 +121,9 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
     if (!filters) return;
     setCreating(true);
     try {
-      await api.post("/api/v1/exports", { filters });
+      await api.post("/api/v1/exports", { filters, format });
       toast.success("Export queued", {
-        description: "The worker will generate the CSV. This page refreshes while it runs.",
+        description: "The file is being made. This page refreshes until it is ready.",
       });
       setSearch("");
       router.refresh();
@@ -135,7 +139,10 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
   async function rerun(record: ExportRecord) {
     setRerunning(record.id);
     try {
-      await api.post("/api/v1/exports", { filters: record.filter_metadata ?? {} });
+      await api.post("/api/v1/exports", {
+        filters: record.filter_metadata ?? {},
+        format: record.format,
+      });
       toast.success("Export queued again with the same filters");
       router.refresh();
     } catch (caught) {
@@ -145,21 +152,34 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
     }
   }
 
+  async function remove(record: ExportRecord) {
+    setDeleting(record.id);
+    try {
+      await api.delete(`/api/v1/exports/${record.id}`);
+      toast.success("Export deleted");
+      router.refresh();
+    } catch (caught) {
+      toast.error("Could not delete the export", { description: errorMessage(caught) });
+    } finally {
+      setDeleting(null);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard label="Completed" value={stats.completed} icon={<CheckCircle2 />} tone="good" />
         <SummaryCard label="In progress" value={stats.active} icon={<Clock3 />} tone={stats.active > 0 ? "warn" : "default"} />
         <SummaryCard label="Failed" value={stats.failed} icon={<AlertTriangle />} tone={stats.failed > 0 ? "bad" : "default"} />
-        <SummaryCard label="Rows exported" value={stats.rows} icon={<FileSpreadsheet />} />
+        <SummaryCard label="Documents exported" value={stats.rows} icon={<FileSpreadsheet />} />
       </div>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.15fr)] xl:items-start">
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>New CSV export</CardTitle>
-              <p className="mt-1 text-[13.5px] text-muted">Choose what to include, then queue the worker.</p>
+              <CardTitle>New export</CardTitle>
+              <p className="mt-1 text-[13.5px] text-muted">Choose the file type and what to include.</p>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -170,7 +190,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
                 </p>
                 <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
                   Include only documents with an approved review status. Turning this off includes
-                  unapproved, rejected and still-in-review records in the CSV.
+                  unapproved, rejected and still-in-review records.
                 </p>
               </div>
               <Switch
@@ -182,12 +202,27 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
 
             {approvedOnly ? null : (
               <Alert tone="warning" title="Unapproved records will be exported">
-                This CSV will contain documents that no person has approved. Use it for review or
+                This file will contain documents that no person has approved. Use it for review or
                 reconciliation only, not as an approved ledger.
               </Alert>
             )}
 
             <div className="grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Label htmlFor="export-format">File type</Label>
+                <Select value={format} onValueChange={setFormat}>
+                  <SelectTrigger id="export-format">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {outputFormats.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="sm:col-span-2">
                 <Label htmlFor="export-type">Document type</Label>
                 <Select value={documentType} onValueChange={setDocumentType}>
@@ -231,7 +266,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
             ) : null}
 
             <Button onClick={createExport} loading={creating} className="w-full">
-              {creating ? null : <Download />} Queue CSV export
+              {creating ? null : <Download />} Create export
             </Button>
             <p className="text-[12.5px] leading-relaxed text-muted">
               Filters are resolved when the worker runs, so a document approved after you queue this
@@ -261,7 +296,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
             <EmptyState
               icon={<Download />}
               title="No exports yet"
-              description="Queue a CSV and it will appear here with a download link once the worker finishes."
+              description="Create one and it appears here with a download button once it is ready."
               className="border-0 bg-transparent"
             />
           ) : (
@@ -277,12 +312,15 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <ExportStatus status={record.status} />
+                        <span className="text-[13px] font-medium text-ink">
+                          {outputFormatLabel(record.format)}
+                        </span>
                         <span className="text-[13px] text-ink-soft">
                           {record.row_count !== null
-                            ? `${record.row_count} row${record.row_count === 1 ? "" : "s"}`
+                            ? `${record.row_count} document${record.row_count === 1 ? "" : "s"}`
                             : busy
-                              ? "counting rows…"
-                              : "no rows"}
+                              ? "counting documents…"
+                              : "no documents"}
                         </span>
                       </div>
                       <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted">
@@ -319,10 +357,21 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
                       {ready ? (
                         <Button asChild size="sm">
                           <a href={`/api/v1/exports/${record.id}/download`}>
-                            <Download /> Download CSV
+                            <Download /> Download
                           </a>
                         </Button>
                       ) : null}
+                      {busy ? null : (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label="Delete this export"
+                          loading={deleting === record.id}
+                          onClick={() => remove(record)}
+                        >
+                          {deleting === record.id ? null : <Trash2 />}
+                        </Button>
+                      )}
                     </div>
                   </li>
                 );
@@ -332,10 +381,10 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
         </Card>
       </div>
 
-      <Alert tone="neutral" icon={<Sparkles />} title="What lands in the CSV">
-        Stored field values are exported as-is, including any human corrections. Alongside each document
-        the CSV records status, vendor, dates, amounts, currency and identifiers, so the file can be
-        reconciled without opening DocuNexa.
+      <Alert tone="neutral" icon={<Sparkles />} title="What is in the file">
+        Documents with a request give exactly the values and tables you asked for. The others give the
+        standard fields and line items. Your corrections are included. CSV puts each document on one
+        row; Excel gives every kind of table its own sheet.
       </Alert>
     </div>
   );

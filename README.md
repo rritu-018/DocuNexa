@@ -17,10 +17,10 @@
   <img src="https://img.shields.io/badge/PostgreSQL-16-5468c4?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
 </p>
 
-DocuNexa is for finance teams that pull data out of invoices, receipts and EMI or loan statements. Upload a file and say what data you need, such as "borrower, loan account, and a table of every EMI with principal and interest". OCR reads scans and photos, AI extracts what you asked for, and you get it back as values, lists or tables. Check it beside the file, then download a CSV.
+DocuNexa is for finance teams that pull data out of invoices, receipts and EMI or loan statements. Upload a file and say what data you need, such as "borrower, loan account, and a table of every EMI with principal and interest". OCR reads scans and photos, AI extracts what you asked for, and you get it back as values, lists or tables. Check it beside the file, then download it as Excel, CSV, PDF, Word, JSON, XML, HTML, Markdown or plain text.
 
-- **Almost any file.** PDFs, scans, images, Word, Excel, PowerPoint, OpenDocument and plain text.
-- **In the form you need.** Ask in your own words, and change the request later without uploading again.
+- **Almost any file.** PDFs, scans, images, iPhone photos, Word, Excel, PowerPoint, OpenDocument, Rich Text and plain text.
+- **In the form you need.** Ask in your own words, name the file type you want ("as an Excel file"), and change the request later without uploading again.
 - **OCR built in.** Tesseract turns pages without text into text before anything is extracted.
 - **It says when it isn't sure.** Missing values stay missing, and uncertain ones go to a person.
 - **Your corrections stay.** Reading the file again never overwrites a value you fixed.
@@ -40,14 +40,15 @@ It has **no** SOC 2, ISO 27001 or GDPR certification, and no payment processor i
 | Area | Behaviour |
 | --- | --- |
 | Auth | Email/password signup and login, Argon2id hashes, opaque session tokens stored as SHA-256 hashes, HttpOnly `SameSite=Lax` cookies, session revocation, password reset flow, rate limits. |
-| Workspaces | Per-workspace isolation enforced in every query. Owners, admins, members and reviewers have different permissions. A client-supplied workspace id is verified against membership. |
-| Uploads | PDF; JPEG, PNG, WebP, TIFF, BMP and GIF images; DOCX, XLSX, PPTX, ODT, ODS and ODP; and text files (TXT, CSV, JSON, XML, HTML, Markdown). Up to 10 files per batch and 15 MB per file by default. Types are detected from content server-side; PDFs must contain a trailer, and Office files are size-checked against zip bombs. HTML and other text is only ever served as `text/plain`. Browser MIME types and filenames are never trusted. The batch is read and size-checked before any file or row is written, so an over-limit batch leaves no partial documents. Files are written under random keys with private storage. |
+| Workspaces | Per-workspace isolation enforced in every query. Owners, admins, members and reviewers have different permissions. A client-supplied workspace id is verified against membership. Owners and admins invite people with a link that works once, for one address, for 7 days; no email is sent. |
+| Uploads | PDF; JPEG, PNG, WebP, TIFF, BMP, GIF and HEIC images; DOCX, DOC, XLSX, XLS, PPTX, ODT, ODS and ODP; and text files (TXT, RTF, CSV, JSON, XML, HTML, Markdown). Old `.ppt` files are not supported. Up to 10 files per batch and 15 MB per file by default. Types are detected from content server-side; PDFs must contain a trailer, and Office files are size-checked against zip bombs. HTML and other text is only ever served as `text/plain`. Browser MIME types and filenames are never trusted. The batch is read and size-checked before any file or row is written, so an over-limit batch leaves no partial documents. Files are written under random keys with private storage. |
 | Typed requests | A free-text request (up to 2,000 characters) per upload batch, changeable later on each document. Answers can be single values, lists or tables. Items that are not found are flagged, quotes that do not occur in the document are discarded and lower the confidence, and human corrections survive a changed request. **Needs an AI provider**: without one, only labels written exactly as requested are matched, and the document says so. |
 | Extraction | Poppler text layer, with Tesseract OCR for every page that has none (50 scanned pages per file by default), a deterministic rules extractor by default, and an optional OpenAI-compatible provider. Results keep evidence, page number and confidence basis; missing values stay missing, and skipped pages or truncated text are reported on the document. |
 | Validation | Arithmetic, totals, currency/amount sanity, dates, confidence, document-type and duplicate checks. Critical failures block approval. |
 | Review | Every correction requires a note and writes one immutable row per field to `document_field_corrections` (previous value, new value, note, actor); rows can only leave when their document is deleted. The audit event also records before/after values. A later validation or extraction run cannot silently overwrite a human edit; `original_value` and `human_modified` are preserved. Critical overrides require an owner/admin and a written reason of at least 10 characters and are recorded as `waived`, never `passed`. |
 | Duplicates | Fingerprint and field matching creates candidate pairs with reasons and scores. A person confirms, dismisses or defers. |
-| Exports | Generated by the worker from the same filtered rows the UI shows, approved-only by default, with one extra column per requested field. An explicit toggle includes unapproved records and the UI labels that choice with a warning. RFC 4180 quoting, UTF-8 BOM, CRLF rows and spreadsheet formula-injection neutralisation. Exports are private artifacts served through the API. |
+| Output | Each document downloads as Excel, CSV, PDF, Word, JSON, XML, HTML, Markdown or text. The format named in the request ("as a Word document") is offered first. PDF shows Latin, Greek, Cyrillic and Devanagari text; other scripts need another format, and the PDF says so. |
+| Exports | Many documents as one file in any of those formats, generated by the worker, approved-only by default. CSV has one row per document with one extra column per requested field and no size limit; the other formats hold up to 2,000 documents, and Excel gives every kind of table its own sheet. An explicit toggle includes unapproved records and the UI labels that choice with a warning. RFC 4180 quoting, UTF-8 BOM, CRLF rows and spreadsheet formula-injection neutralisation. Exports are private artifacts served through the API. |
 | Audit | Append-only audit events with a database trigger that rejects `UPDATE` and `DELETE`. |
 | Demo | `POST /api/v1/demo/start` creates a per-visitor user and a fictional workspace with seven documents, including one deliberately failed OCR scan. |
 
@@ -105,7 +106,7 @@ Worker (separate binary, same image)
   ├── claims jobs with FOR UPDATE SKIP LOCKED
   ├── leases (1800 s), 3 attempts, exponential backoff, stale recovery
   ├── OCR → extraction → validation → duplicate detection
-  └── export generation → private CSV artifact
+  └── export generation → private file in the chosen format
 ```
 
 Two Rust crates keep the domain testable without a database:
@@ -145,7 +146,7 @@ The compose file is a **local development/reference** setup: `DOCUNEXA_ENV=devel
 
 ## Manual local setup
 
-Requirements: Rust (stable), Node.js 22+, PostgreSQL 15+, `poppler-utils` and `tesseract-ocr`.
+Requirements: Rust (stable), Node.js 22+, PostgreSQL 15+, `poppler-utils`, `tesseract-ocr` and, for iPhone photos, `libheif-examples`.
 
 ```bash
 # 1. Database
@@ -230,10 +231,13 @@ All business routes live under `/api/v1`. Errors use `{ "error": { "code", "mess
 | `GET/POST /workspaces` | List/create workspaces |
 | `GET /workspaces/members` | List members |
 | `PATCH/DELETE /workspaces/members/{user_id}` | Change role / remove member |
+| `GET/POST /workspaces/invites`, `DELETE /workspaces/invites/{id}` | List, create or cancel invitations (owner or admin) |
+| `POST /invites/preview`, `POST /invites/accept` | Open and accept an invitation link |
 | `GET/PATCH /settings` | Workspace defaults and validation settings |
 | `GET/POST /documents` | List with filters / multipart upload (`files`, optional `instructions`) |
 | `POST /documents/{id}/extract` | Extract again with new `instructions` (not for approved documents) |
 | `GET/DELETE /documents/{id}` | Detail / delete |
+| `GET /documents/{id}/result` | Extracted data as a file. `?format=` is `xlsx`, `csv`, `pdf`, `docx`, `json`, `xml`, `html`, `md` or `txt`; without it, the format the request asked for, then Excel |
 | `GET /documents/{id}/file-url` | Fresh signed capability URL |
 | `PATCH /documents/{id}/fields` | Human corrections |
 | `POST /documents/{id}/validate` | Re-run validation |
@@ -244,13 +248,13 @@ All business routes live under `/api/v1`. Errors use `{ "error": { "code", "mess
 | `GET /review` | Review queue |
 | `GET /duplicates` | Duplicate candidates |
 | `POST /duplicates/{id}/resolve` | Confirm, dismiss or defer |
-| `GET/POST /exports` | List/create exports |
-| `GET /exports/{id}/download` | Download a completed CSV |
+| `GET/POST /exports` | List/create exports, with a `format` as above (CSV when absent) |
+| `GET /exports/{id}/download`, `DELETE /exports/{id}` | Download or delete a finished export |
 | `GET /activity` | Workspace audit timeline |
 | `GET /dashboard` | Counts used by the overview |
 | `GET /files/{token}` | Signed private file download |
 
-Operational endpoints: `GET /health`, `GET /health/ready`, `GET /metrics` (optional bearer token via `DOCUNEXA_METRICS_TOKEN`).
+Operational endpoints: `GET /health`, `GET /health/ready`, `GET /metrics` (bearer token via `DOCUNEXA_METRICS_TOKEN`; in production it is switched off until a token is set).
 
 ---
 
@@ -316,7 +320,11 @@ The integration suite (`backend/crates/docunexa-server/tests/integration.rs`) co
 11. duplicate resolution scoped to the workspace, with audit history;
 12. literal `%` handling in search, invalid date ranges and clamped pagination;
 13. single-use password reset tokens, session revocation and login with the new password;
-14. a real worker-generated CSV export with formula-injection neutralisation, RFC 4180 escaping, an approved-only default and exclusion of unapproved rows.
+14. a real worker-generated CSV export with formula-injection neutralisation, RFC 4180 escaping, an approved-only default and exclusion of unapproved rows;
+15. the request choosing the download format, every format being produced, column order, and exports that can be deleted;
+16. invitations that work once, only for the invited address, and can be replaced or cancelled;
+17. the hourly clean-up removing expired sessions and demo workspaces but nothing in use;
+18. small body limits on open endpoints and a protected `/metrics`.
 
 CI runs all of these on every push and pull request.
 
@@ -329,7 +337,7 @@ No AI benchmark, accuracy percentage, customer count or certification is asserte
 ```
 backend/
   Cargo.toml                     workspace of two crates
-  crates/docunexa-core/        domain models, validation, duplicates, CSV
+  crates/docunexa-core/        domain models, validation, duplicates, output formats
   crates/docunexa-server/      API, worker, auth, storage, providers, seed
     src/routes/                  auth, workspaces, settings, documents, review
     src/services/                documents, jobs, worker, consent, training, audit
@@ -339,6 +347,7 @@ backend/
   migrations/0003_supabase_and_training.sql       OCR text, model runs, consent, RLS
   migrations/0004_custom_extraction.sql           typed requests and their answers
   migrations/0005_shadow_model.sql                workspace-only datasets, background run index
+  migrations/0006_output_formats_and_invites.sql  output formats, invitations
   Dockerfile                     API/worker/seed image with OCR dependencies
 frontend/
   src/app/                       marketing, auth, app routes

@@ -10,6 +10,8 @@ use calamine::{DataRef, Reader as _, Xlsx};
 use quick_xml::events::Event;
 use zip::ZipArchive;
 
+use crate::legacy::{self, OLE_MAGIC, OleKind, ole_kind};
+
 pub const PDF: &str = "application/pdf";
 pub const TEXT: &str = "text/plain";
 pub const DOCX: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -17,14 +19,18 @@ pub const XLSX: &str = "application/vnd.openxmlformats-officedocument.spreadshee
 pub const PPTX: &str = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 pub const ODT: &str = "application/vnd.oasis.opendocument.text";
 pub const ODS: &str = "application/vnd.oasis.opendocument.spreadsheet";
+pub const DOC: &str = "application/msword";
+pub const XLS: &str = "application/vnd.ms-excel";
+pub const RTF: &str = "application/rtf";
+pub const HEIC: &str = "image/heic";
 pub const ODP: &str = "application/vnd.oasis.opendocument.presentation";
 
 /// Total decompressed bytes accepted from one Office file (zip-bomb guard).
 const MAX_UNPACKED_BYTES: u64 = 200 * 1024 * 1024;
 /// Text kept from one file. Far beyond what any provider can read at once.
-const MAX_TEXT_BYTES: usize = 8 * 1024 * 1024;
+pub const MAX_TEXT_BYTES: usize = 8 * 1024 * 1024;
 
-const UNSUPPORTED: &str = "Unsupported file type. Upload a PDF, an image (JPEG, PNG, WebP, TIFF, BMP, GIF), an Office or OpenDocument file (DOCX, XLSX, PPTX, ODT, ODS, ODP), or a text file (TXT, CSV, JSON, XML, HTML, Markdown).";
+const UNSUPPORTED: &str = "Unsupported file type. Upload a PDF, an image (JPEG, PNG, WebP, TIFF, BMP, GIF, HEIC), an Office or OpenDocument file (DOCX, DOC, XLSX, XLS, PPTX, ODT, ODS, ODP), or a text file (TXT, RTF, CSV, JSON, XML, HTML, Markdown).";
 
 pub fn is_image(mime: &str) -> bool {
     mime.starts_with("image/")
@@ -36,13 +42,17 @@ pub fn detect_upload(filename: &str, bytes: &[u8]) -> Result<&'static str, Strin
         .rsplit_once('.')
         .map(|(_, e)| e.to_lowercase())
         .unwrap_or_default();
+    if bytes.starts_with(OLE_MAGIC) && ole_kind(bytes) == Some(OleKind::Encrypted) {
+        return Err(
+            "The file is password-protected. Remove the password and upload it again.".into(),
+        );
+    }
     let mime = detect_mime(bytes).ok_or_else(|| match ext.as_str() {
-        "doc" | "xls" | "ppt" => format!(
-            "Legacy .{ext} files are not supported. Save the file as .{ext}x or PDF and upload it again."
+        "ppt" => "Old .ppt files are not supported. Save the file as .pptx or PDF and upload it again."
+            .to_string(),
+        "doc" | "xls" => format!(
+            "This .{ext} file is damaged or in a format that cannot be read. Save it as .{ext}x or PDF and upload it again."
         ),
-        "heic" | "heif" => {
-            "HEIC photos are not supported. Export the photo as JPEG and upload it again.".into()
-        }
         _ => UNSUPPORTED.to_string(),
     })?;
     // Text inside a ".pdf" or ".docx" means a corrupt or mislabelled file.
@@ -91,6 +101,23 @@ pub fn detect_mime(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(b"PK\x03\x04") {
         return detect_office(bytes);
     }
+    if bytes.starts_with(OLE_MAGIC) {
+        return match ole_kind(bytes)? {
+            OleKind::Word => Some(DOC),
+            OleKind::Excel => Some(XLS),
+            OleKind::Encrypted => None,
+        };
+    }
+    if bytes.starts_with(b"{\\rtf") {
+        return Some(RTF);
+    }
+    // iPhone photos: an ISO media file whose brand names the HEVC image format.
+    if bytes.len() >= 12
+        && &bytes[4..8] == b"ftyp"
+        && [b"heic", b"heix", b"heim", b"heis", b"mif1"].contains(&bytes[8..12].try_into().ok()?)
+    {
+        return Some(HEIC);
+    }
     decode_text(bytes).map(|_| TEXT)
 }
 
@@ -134,9 +161,26 @@ pub fn decode_text(bytes: &[u8]) -> Option<String> {
 /// Text per page (document), sheet (spreadsheet) or slide (presentation).
 /// Blocking and CPU-bound: call from `spawn_blocking`.
 pub fn office_pages(mime: &str, bytes: &[u8]) -> Result<Vec<String>, String> {
+    let mut pages = match mime {
+        DOC => vec![legacy::doc_text(bytes)?],
+        XLS => legacy::xls_sheets(bytes)?,
+        RTF => vec![legacy::rtf_text(bytes)],
+        _ => zipped_pages(mime, bytes)?,
+    };
+    let mut budget = MAX_TEXT_BYTES;
+    for page in &mut pages {
+        if page.len() > budget {
+            page.truncate(page.floor_char_boundary(budget));
+        }
+        budget -= page.len();
+    }
+    Ok(pages)
+}
+
+fn zipped_pages(mime: &str, bytes: &[u8]) -> Result<Vec<String>, String> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(damaged)?;
     check_unpacked_size(&mut archive)?;
-    let mut pages = match mime {
+    Ok(match mime {
         DOCX => {
             let names = entry_names(&archive);
             let part = |prefix: &str| {
@@ -178,15 +222,7 @@ pub fn office_pages(mime: &str, bytes: &[u8]) -> Result<Vec<String>, String> {
         ODT | ODS | ODP => vec![xml_text(&read_entry(&mut archive, "content.xml")?, "p")?],
         XLSX => xlsx_sheets(bytes)?,
         other => return Err(format!("unsupported mime type {other}")),
-    };
-    let mut budget = MAX_TEXT_BYTES;
-    for page in &mut pages {
-        if page.len() > budget {
-            page.truncate(page.floor_char_boundary(budget));
-        }
-        budget -= page.len();
-    }
-    Ok(pages)
+    })
 }
 
 fn entry_names(archive: &ZipArchive<Cursor<&[u8]>>) -> Vec<String> {
@@ -284,6 +320,14 @@ fn xml_text(xml: &str, text_element: &str) -> Result<String, String> {
     Ok(out)
 }
 
+pub fn date_text(value: &calamine::ExcelDateTime) -> String {
+    match value.as_datetime() {
+        Some(dt) if dt.time() == chrono::NaiveTime::MIN => dt.date().to_string(),
+        Some(dt) => dt.to_string(),
+        None => value.as_f64().to_string(),
+    }
+}
+
 fn xlsx_sheets(bytes: &[u8]) -> Result<Vec<String>, String> {
     let mut book: Xlsx<_> = Xlsx::new(Cursor::new(bytes)).map_err(damaged)?;
     let mut sheets = Vec::new();
@@ -298,11 +342,7 @@ fn xlsx_sheets(bytes: &[u8]) -> Result<Vec<String>, String> {
         while let Some(cell) = cells.next_cell().map_err(damaged)? {
             let value = match cell.get_value() {
                 DataRef::Empty => continue,
-                DataRef::DateTime(d) => match d.as_datetime() {
-                    Some(dt) if dt.time() == chrono::NaiveTime::MIN => dt.date().to_string(),
-                    Some(dt) => dt.to_string(),
-                    None => d.as_f64().to_string(),
-                },
+                DataRef::DateTime(d) => date_text(d),
                 DataRef::String(s) => s.clone(),
                 DataRef::SharedString(s) => s.to_string(),
                 DataRef::Int(n) => n.to_string(),

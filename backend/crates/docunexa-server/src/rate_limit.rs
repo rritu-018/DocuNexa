@@ -16,6 +16,7 @@ pub struct RateLimiter {
 
 struct Window {
     started: Instant,
+    length: Duration,
     count: u32,
 }
 
@@ -36,7 +37,9 @@ impl RateLimiter {
         let now = Instant::now();
         let mut entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         if entries.len() >= self.max_entries {
-            entries.retain(|_, w| now.duration_since(w.started) < window);
+            // Each entry lives as long as its own window. Judging all of them
+            // by the caller's would forget failed sign-ins too early.
+            entries.retain(|_, w| now.duration_since(w.started) < w.length);
             if entries.len() >= self.max_entries {
                 // Fail closed for new keys under memory pressure rather than
                 // growing without bound.
@@ -48,6 +51,7 @@ impl RateLimiter {
         }
         let entry = entries.entry(key.to_string()).or_insert_with(|| Window {
             started: now,
+            length: window,
             count: 0,
         });
         if now.duration_since(entry.started) >= window {
@@ -81,5 +85,15 @@ mod tests {
         }
         assert!(!limiter.check("k", 3, Duration::from_secs(60)).allowed);
         assert!(limiter.check("other", 3, Duration::from_secs(60)).allowed);
+    }
+
+    #[test]
+    fn a_short_window_does_not_clear_a_longer_one() {
+        let limiter = RateLimiter::new(2);
+        let hour = Duration::from_secs(3600);
+        assert!(limiter.check("login", 1, hour).allowed);
+        assert!(limiter.check("a", 1, Duration::ZERO).allowed);
+        assert!(limiter.check("b", 1, Duration::ZERO).allowed);
+        assert!(!limiter.check("login", 1, hour).allowed);
     }
 }

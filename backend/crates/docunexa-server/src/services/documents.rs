@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use chrono::NaiveDate;
 use docunexa_core::models::DuplicateFingerprint;
+use docunexa_core::output::{DocumentResult, Entry, OutputValue, Table, output_value};
 use rust_decimal::Decimal;
 use sqlx::{FromRow, PgConnection, PgPool, Postgres, QueryBuilder};
 use uuid::Uuid;
@@ -383,6 +384,7 @@ pub async fn duplicate_candidates(
     pool: &PgPool,
     workspace_id: Uuid,
     status: Option<&str>,
+    document_id: Option<Uuid>,
     limit: i64,
 ) -> Result<Vec<DuplicateCandidateRow>, ApiError> {
     Ok(sqlx::query_as::<_, DuplicateCandidateRow>(
@@ -400,12 +402,14 @@ pub async fn duplicate_candidates(
          JOIN documents l ON l.id = dc.document_id
          JOIN documents r ON r.id = dc.candidate_document_id
          WHERE dc.workspace_id = $1 AND ($2::text IS NULL OR dc.status = $2)
+           AND ($4::uuid IS NULL OR $4 IN (dc.document_id, dc.candidate_document_id))
          ORDER BY CASE dc.status WHEN 'pending' THEN 0 ELSE 1 END, dc.match_score DESC, dc.created_at DESC
          LIMIT $3",
     )
     .bind(workspace_id)
     .bind(status)
     .bind(limit)
+    .bind(document_id)
     .fetch_all(pool)
     .await?)
 }
@@ -513,4 +517,161 @@ pub async fn export_rows(
             (r.id, row)
         })
         .collect())
+}
+
+/// Excel, Word and PDF files are built in memory, so one file has a limit.
+pub const MAX_RESULT_DOCUMENTS: usize = 2_000;
+
+/// Key, label and value. Only requested fields have a label.
+type ResultField = (String, Option<String>, Option<String>);
+
+#[derive(FromRow)]
+struct ResultDocumentRow {
+    id: Uuid,
+    original_filename: String,
+    review_status: String,
+    has_request: bool,
+}
+
+/// The extracted values of each matching document, ready to be written as any
+/// file. A document with a request yields exactly what was requested, in that
+/// order; one without yields the standard fields and line items. Returns one
+/// document more than the limit when there are too many.
+pub async fn results(
+    pool: &PgPool,
+    workspace_id: Uuid,
+    filters: &DocumentFilters,
+) -> Result<Vec<DocumentResult>, ApiError> {
+    let mut qb = QueryBuilder::new(
+        "SELECT d.id, d.original_filename, d.review_status,
+                d.extraction_instructions IS NOT NULL AS has_request
+         FROM documents d WHERE d.workspace_id = ",
+    );
+    qb.push_bind(workspace_id);
+    apply_filters(&mut qb, filters);
+    qb.push(" ORDER BY d.created_at ASC, d.id ASC LIMIT ");
+    qb.push_bind(MAX_RESULT_DOCUMENTS as i64 + 1);
+    let documents = qb
+        .build_query_as::<ResultDocumentRow>()
+        .fetch_all(pool)
+        .await?;
+    if documents.len() > MAX_RESULT_DOCUMENTS {
+        return Ok(documents
+            .into_iter()
+            .map(|d| to_result(d, Vec::new(), Vec::new()))
+            .collect());
+    }
+    let ids: Vec<Uuid> = documents.iter().map(|d| d.id).collect();
+
+    let mut fields: HashMap<Uuid, Vec<ResultField>> = HashMap::new();
+    let rows: Vec<(Uuid, String, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT document_id, field_key, label, current_value FROM document_fields
+         WHERE document_id = ANY($1) ORDER BY position NULLS LAST, field_key",
+    )
+    .bind(&ids)
+    .fetch_all(pool)
+    .await?;
+    for (id, key, label, value) in rows {
+        fields.entry(id).or_default().push((key, label, value));
+    }
+    let mut items: HashMap<Uuid, Vec<LineItemRow>> = HashMap::new();
+    #[derive(FromRow)]
+    struct OwnedLineItem {
+        document_id: Uuid,
+        #[sqlx(flatten)]
+        item: LineItemRow,
+    }
+    let rows: Vec<OwnedLineItem> = sqlx::query_as(
+        "SELECT document_id, id, position, description, quantity, unit_price, tax_rate, line_total
+         FROM document_line_items WHERE document_id = ANY($1) ORDER BY position",
+    )
+    .bind(&ids)
+    .fetch_all(pool)
+    .await?;
+    for row in rows {
+        items.entry(row.document_id).or_default().push(row.item);
+    }
+    Ok(documents
+        .into_iter()
+        .map(|d| {
+            let fields = fields.remove(&d.id).unwrap_or_default();
+            let items = items.remove(&d.id).unwrap_or_default();
+            to_result(d, fields, items)
+        })
+        .collect())
+}
+
+fn to_result(
+    document: ResultDocumentRow,
+    fields: Vec<ResultField>,
+    items: Vec<LineItemRow>,
+) -> DocumentResult {
+    let text =
+        |value: Option<Decimal>| value.map(|v| v.normalize().to_string()).unwrap_or_default();
+    let mut entries: Vec<Entry> = Vec::new();
+    if document.has_request {
+        entries.extend(
+            fields
+                .into_iter()
+                .filter_map(|(_, label, value)| Some((label?, value.unwrap_or_default())))
+                .map(|(label, value)| Entry {
+                    label,
+                    value: output_value(&value),
+                }),
+        );
+    } else {
+        for key in docunexa_core::extraction::canonical_field_keys() {
+            let value = fields
+                .iter()
+                .find(|(k, _, _)| k == key)
+                .and_then(|(_, _, v)| v.clone())
+                .unwrap_or_default();
+            entries.push(Entry {
+                label: standard_label(key),
+                value: OutputValue::Text(value),
+            });
+        }
+        if !items.is_empty() {
+            entries.push(Entry {
+                label: "Line items".into(),
+                value: OutputValue::Table(Table {
+                    columns: [
+                        "Description",
+                        "Quantity",
+                        "Unit price",
+                        "Tax rate",
+                        "Line total",
+                    ]
+                    .map(String::from)
+                    .to_vec(),
+                    rows: items
+                        .into_iter()
+                        .map(|i| {
+                            vec![
+                                i.description,
+                                text(i.quantity),
+                                text(i.unit_price),
+                                text(i.tax_rate),
+                                text(i.line_total),
+                            ]
+                        })
+                        .collect(),
+                }),
+            });
+        }
+    }
+    DocumentResult {
+        filename: document.original_filename,
+        review_status: crate::routes::review_label(&document.review_status).to_string(),
+        entries,
+    }
+}
+
+/// `purchase_order_number` becomes "Purchase order number".
+fn standard_label(key: &str) -> String {
+    let mut label = key.replace('_', " ");
+    if let Some(first) = label.get_mut(0..1) {
+        first.make_ascii_uppercase();
+    }
+    label
 }

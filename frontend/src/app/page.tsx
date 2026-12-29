@@ -154,7 +154,7 @@ export default function HomePage() {
             </tbody>
           </table>
           <p className="mt-6 max-w-[42rem] text-[16px] leading-[1.6] text-muted">
-            PDF, scanned PDF, JPG, PNG, TIFF, Word, Excel, CSV and more. Up to 10 files at a time,
+            PDF, scanned PDF, JPG, PNG, TIFF, iPhone photos, Word, Excel, CSV and more. Up to 10 files at a time,
             15&nbsp;MB each.
           </p>
         </section>

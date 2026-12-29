@@ -10,4 +10,5 @@ pub mod duplicates;
 pub mod error;
 pub mod extraction;
 pub mod models;
+pub mod output;
 pub mod validation;
