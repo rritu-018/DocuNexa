@@ -43,11 +43,11 @@ export function SiteHeader({
         menuOpen ? "border-b border-line bg-paper shadow-lift" : "bg-paper/90 backdrop-blur-md",
         overPhoto &&
           !menuOpen &&
-          "group-data-[at-top=true]/bar:bg-transparent group-data-[at-top=true]/bar:text-day-ink group-data-[at-top=true]/bar:backdrop-blur-none group-data-[at-top=true]/bar:[--focus:var(--day-ink)]",
+          "group-data-[at-top=true]/bar:bg-transparent group-data-[at-top=true]/bar:text-day-ink group-data-[at-top=true]/bar:backdrop-blur-none group-data-[at-top=true]/bar:[--focus:var(--day-ink)] group-data-[at-top=true]/bar:[--logo-cell:var(--logo-day)]",
       )}
     >
-      <div className="site-container flex h-18 items-center gap-2 md:gap-8">
-        <Logo tone="inherit" className="max-[359px]:[&>span]:sr-only" />
+      <div className="site-container flex h-18 items-center gap-2 lg:gap-8">
+        <Logo tone="inherit" className="max-[371px]:[&>span]:sr-only" />
         <nav
           className="hidden items-center gap-1 md:flex"
           aria-label="Main"

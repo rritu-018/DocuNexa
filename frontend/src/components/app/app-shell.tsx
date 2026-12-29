@@ -439,7 +439,7 @@ function Topbar({
             {active?.is_demo ? <Badge variant="accent" className="ml-1 py-0 text-[12px]">Demo data</Badge> : null}
           </div>
           <span className="sm:hidden">
-            <LogoMark className="size-7" />
+            <LogoMark />
           </span>
         </div>
 

@@ -46,6 +46,7 @@
   --success-soft: oklch(93.5% 0.035 155);
   --info: oklch(44% 0.08 235);
   --info-soft: oklch(94% 0.025 235);
+  --logo-cell: var(--logo-day);
   --shadow-soft: 0 1px 2px oklch(21% 0.016 268 / 0.06);
   --shadow-lift: 0 2px 4px oklch(21% 0.016 268 / 0.06), 0 18px 40px -18px oklch(21% 0.016 268 / 0.28);
 
@@ -55,6 +56,7 @@
 
   /* The same in both themes: text over the dusk photograph, glass and bone. */
   --logo-line: oklch(77% 0.1 274);
+  --logo-day: #5468c4;
   --day-ink: oklch(22% 0.022 268);
   --day-soft: oklch(30% 0.022 266);
   --fog: oklch(94% 0.012 70);
@@ -70,6 +72,7 @@
 
 :root.dark {
   color-scheme: dark;
+  --logo-cell: var(--logo-line);
   --paper: oklch(16.5% 0.018 270);
   --paper-deep: oklch(28% 0.026 271);
   --surface: oklch(21.5% 0.022 270);
@@ -280,6 +283,7 @@
 
 /* Text sits on the palest part of the photograph, over a veil of fog. */
 .over-photo {
+  --logo-cell: var(--logo-day);
   --focus: var(--day-ink);
 }
 
