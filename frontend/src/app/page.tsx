@@ -65,10 +65,10 @@ export default function HomePage() {
           <div className="site-container relative grid min-h-svh items-center gap-10 pb-16 pt-28 lg:grid-cols-2 lg:gap-16 lg:pb-14 lg:pt-24">
             <div>
               <h1 className="hero-head max-w-[12ch] font-display text-day-ink">
-                Financial data, out of any document
+                Your documents, minus&nbsp;the retyping
               </h1>
               <p className="lead mt-6 max-w-[29rem] font-medium text-day-soft">
-                OCR reads invoices, receipts and EMI statements. AI extracts the fields you name.
+                Upload a document, say what you need, and get it back in the format you want.
               </p>
               <DemoButton variant="on-photo" label="Open a demo workspace" className="mt-8" />
             </div>

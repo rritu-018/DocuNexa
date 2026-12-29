@@ -154,7 +154,7 @@ export function SiteFooter() {
     <footer className="border-t border-line bg-surface">
       <div className="site-container pb-10 pt-16 sm:pt-24">
         <p className="hero-head max-w-[15ch] font-display text-ink">
-          Upload a file. Say what you need.
+          There’s a spreadsheet in that scan.
         </p>
         <ul className="mt-14 flex flex-wrap gap-x-7 gap-y-1 border-t border-line pt-6 text-[15px]">
           {footerLinks.map((link) => (

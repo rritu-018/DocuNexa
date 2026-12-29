@@ -5,7 +5,7 @@
 <h1 align="center">DocuNexa</h1>
 
 <p align="center">
-  <strong>Financial data, out of any document.</strong><br />
+  <strong>Your documents, minus the retyping.</strong><br />
   <a href="https://docunexa.io">docunexa.io</a>
 </p>
 
@@ -17,7 +17,7 @@
   <img src="https://img.shields.io/badge/PostgreSQL-16-5468c4?logo=postgresql&logoColor=white" alt="PostgreSQL 16" />
 </p>
 
-DocuNexa is for finance teams that pull data out of invoices, receipts and EMI or loan statements. Upload a file and say what data you need, such as "borrower, loan account, and a table of every EMI with principal and interest". OCR reads scans and photos, AI extracts what you asked for, and you get it back as values, lists or tables. Check it beside the file, then download it as Excel, CSV, PDF, Word, JSON, XML, HTML, Markdown or plain text.
+DocuNexa gets the data you need out of your documents. It works best today with invoices, receipts and EMI or loan statements. Upload a file and say what data you need, such as "borrower, loan account, and a table of every EMI with principal and interest". OCR reads scans and photos, AI extracts what you asked for, and you get it back as values, lists or tables. Check it beside the file, then download it as Excel, CSV, PDF, Word, JSON, XML, HTML, Markdown or plain text.
 
 - **Almost any file.** PDFs, scans, images, iPhone photos, Word, Excel, PowerPoint, OpenDocument, Rich Text and plain text.
 - **In the form you need.** Ask in your own words, name the file type you want ("as an Excel file"), and change the request later without uploading again.

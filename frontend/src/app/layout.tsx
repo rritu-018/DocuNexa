@@ -9,11 +9,11 @@ import { ThemeToggle } from "@/components/theme-toggle";
 export const metadata: Metadata = {
   metadataBase: new URL("https://docunexa.io"),
   title: {
-    default: "DocuNexa: financial data, out of any document",
+    default: "DocuNexa: your documents, minus the retyping",
     template: "%s | DocuNexa",
   },
   description:
-    "Data extraction for finance teams. OCR reads invoices, receipts and EMI statements, AI extracts the fields you name, and you get values, lists, tables or a spreadsheet.",
+    "Upload a document, say what you need, and get it back in the format you want. OCR reads scans and photos, and AI finds the data you ask for.",
   applicationName: "DocuNexa",
   robots: { index: false, follow: false },
   // The picture is opengraph-image.jpg in this folder.
