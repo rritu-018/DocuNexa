@@ -256,7 +256,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
                       <td className="px-3 py-3">
                         <Link
                           href={`/app/documents/${document.id}`}
-                          className="focus-ring inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-ink"
+                          className="focus-ring inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
                           aria-label={`Open ${document.filename}`}
                         >
                           <ChevronRight className="size-3.5" />

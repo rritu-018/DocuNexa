@@ -5,17 +5,17 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "focus-ring inline-flex max-w-full select-none items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "focus-ring inline-flex max-w-full select-none items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px motion-reduce:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-brand font-semibold text-brand-ink hover:bg-brand-hover active:bg-brand",
-        secondary: "border border-line-strong bg-surface text-ink hover:bg-surface-muted active:bg-paper-deep",
-        subtle: "bg-paper-deep text-ink hover:bg-line",
+        primary: "bg-brand font-semibold text-brand-ink shadow-primary hover:bg-brand-hover active:bg-brand active:shadow-none",
+        secondary: "border border-raised-line bg-raised text-ink shadow-raised hover:bg-raised-hover active:shadow-none",
+        tonal: "bg-accent/15 font-semibold text-accent hover:bg-accent/25",
         ghost: "text-ink-soft hover:bg-paper-deep hover:text-ink",
-        outline: "border border-line-strong bg-transparent text-ink hover:bg-surface-muted",
+        outline: "border border-line-strong/70 bg-transparent text-ink-soft hover:border-line-strong hover:bg-surface-muted hover:text-ink",
         danger: "bg-danger-fill text-danger-ink hover:opacity-90",
-        "danger-soft": "bg-danger-soft text-danger hover:bg-danger/15",
+        "danger-soft": "bg-danger-soft text-danger hover:bg-danger/25",
         "on-photo": "border border-day-ink/50 text-day-ink hover:bg-day-ink/10 active:bg-day-ink/15",
         link: "text-accent underline-offset-4 hover:underline",
       },

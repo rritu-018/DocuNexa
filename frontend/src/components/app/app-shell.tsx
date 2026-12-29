@@ -188,10 +188,10 @@ function SidebarContent({
                       : "font-medium text-light/70 hover:bg-light/[0.08] hover:text-light",
                   )}
                 >
-                  <item.icon className={cn("size-4", active ? "text-marker" : "text-light/55")} />
+                  <item.icon className={cn("size-4", active ? "text-logo-line" : "text-light/55")} />
                   <span className="flex-1">{item.label}</span>
                   {count > 0 ? (
-                    <span className="min-w-5 rounded-full bg-light/20 px-1.5 py-0.5 text-center text-[12px] font-semibold text-light">
+                    <span className="min-w-5 rounded-full bg-light/20 px-1.5 py-0.5 text-center text-[12px] font-semibold text-light numeric">
                       {count}
                     </span>
                   ) : null}
@@ -220,7 +220,7 @@ function SidebarContent({
                       : "font-medium text-light/70 hover:bg-light/[0.08] hover:text-light",
                   )}
                 >
-                  <item.icon className={cn("size-4", active ? "text-marker" : "text-light/55")} />
+                  <item.icon className={cn("size-4", active ? "text-logo-line" : "text-light/55")} />
                   {item.label}
                 </Link>
               </li>
@@ -500,17 +500,17 @@ function DemoBanner() {
   if (!active?.is_demo) return null;
 
   return (
-    <div className="mb-5 flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-5 flex flex-col gap-2 rounded-lg bg-accent/10 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-2.5">
-        <Activity className="mt-0.5 size-3.5 shrink-0 text-warning" />
-        <p className="text-[13px] leading-relaxed text-warning">
-          <span className="font-semibold">Demo workspace.</span> Every document, vendor and amount
+        <Activity className="mt-0.5 size-3.5 shrink-0 text-accent" />
+        <p className="text-[13px] leading-relaxed text-ink-soft">
+          <span className="font-semibold text-ink">Demo workspace.</span> Every document, vendor and amount
           here is fictional and generated for this visit.
         </p>
       </div>
       <Link
         href="/signup"
-        className="shrink-0 text-[13px] font-medium text-warning underline decoration-warning/60 underline-offset-2 transition-opacity hover:opacity-75"
+        className="shrink-0 text-[13px] font-semibold text-accent underline-offset-4 hover:underline"
       >
         Create your own workspace
       </Link>

@@ -195,7 +195,8 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
             {detail.next_review_id ? (
               <Button asChild variant="ghost" size="sm">
                 <Link href={`/app/documents/${detail.next_review_id}`}>
-                  Next in queue <ArrowRight />
+                  <span className="sm:hidden">Next</span>
+                  <span className="hidden sm:inline">Next in queue</span> <ArrowRight />
                 </Link>
               </Button>
             ) : null}

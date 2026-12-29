@@ -5,7 +5,7 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-lg border border-line bg-surface",
+        "relative overflow-hidden rounded-xl border border-line bg-surface shadow-card",
         className,
       )}
       {...props}
