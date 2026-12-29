@@ -325,7 +325,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
                         <td className="px-3 py-3">
                           <Link
                             href={`/app/documents/${item.id}`}
-                            className="focus-ring inline-flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-paper-deep hover:text-ink"
+                            className="focus-ring inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-paper-deep hover:text-ink"
                             aria-label={`Review ${item.filename}`}
                           >
                             <ChevronRight className="size-3.5" />

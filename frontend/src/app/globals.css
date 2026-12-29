@@ -23,6 +23,11 @@
   --brand-ink: oklch(98% 0.006 274);
   --accent: oklch(44% 0.13 274);
   --rail: oklch(21% 0.016 268);
+  --raised: oklch(99.5% 0.003 75);
+  --raised-hover: oklch(96% 0.008 75);
+  --raised-line: oklch(78% 0.012 75);
+  --chart-1: oklch(50% 0.17 276);
+  --chart-2: oklch(62% 0.12 165);
   --signal: oklch(83% 0.095 62);
   --marker: oklch(91% 0.038 274);
   --marker-ink: oklch(21% 0.016 268);
@@ -39,6 +44,10 @@
   --info-soft: oklch(94% 0.025 235);
   --shadow-soft: 0 1px 2px oklch(21% 0.016 268 / 0.06);
   --shadow-lift: 0 2px 4px oklch(21% 0.016 268 / 0.06), 0 18px 40px -18px oklch(21% 0.016 268 / 0.28);
+
+  --shadow-card: 0 1px 2px oklch(21% 0.016 268 / 0.05), 0 8px 24px -18px oklch(21% 0.016 268 / 0.25);
+  --shadow-primary: inset 0 1px 0 oklch(100% 0 0 / 0.2), 0 1px 2px oklch(21% 0.06 274 / 0.3);
+  --shadow-raised: 0 1px 2px oklch(21% 0.016 268 / 0.08);
 
   /* The same in both themes: text over the dusk photograph, glass and bone. */
   --logo-line: oklch(77% 0.1 274);
@@ -57,24 +66,29 @@
 
 :root.dark {
   color-scheme: dark;
-  --paper: oklch(17.5% 0.014 268);
-  --paper-deep: oklch(27% 0.018 268);
-  --surface: oklch(21% 0.016 268);
-  --surface-muted: oklch(24% 0.017 268);
+  --paper: oklch(16.5% 0.018 270);
+  --paper-deep: oklch(28% 0.026 271);
+  --surface: oklch(21.5% 0.022 270);
+  --surface-muted: oklch(25% 0.025 271);
   --ink: oklch(96% 0.006 75);
   --ink-soft: oklch(85% 0.01 262);
   --muted: oklch(72% 0.016 262);
-  --line: oklch(30% 0.016 266);
+  --line: oklch(30% 0.024 270);
   --line-strong: oklch(52% 0.02 266);
   --brand: oklch(77% 0.1 274);
   --brand-hover: oklch(84% 0.085 274);
   --brand-ink: oklch(19% 0.035 274);
   --accent: oklch(80% 0.1 274);
-  --rail: oklch(14.5% 0.014 268);
+  --rail: oklch(14% 0.018 270);
+  --raised: oklch(28.5% 0.028 271);
+  --raised-hover: oklch(33.5% 0.032 272);
+  --raised-line: oklch(39% 0.032 271);
+  --chart-1: oklch(66% 0.15 276);
+  --chart-2: oklch(65.5% 0.12 165);
   --danger: oklch(78% 0.12 22);
   --danger-soft: oklch(29% 0.05 20);
   --warning: oklch(83% 0.095 62);
-  --warning-soft: oklch(28% 0.03 62);
+  --warning-soft: oklch(27% 0.026 62);
   --warning-fill: oklch(80% 0.11 60);
   --success: oklch(82% 0.09 158);
   --success-soft: oklch(28% 0.035 160);
@@ -82,6 +96,9 @@
   --info-soft: oklch(28% 0.03 235);
   --shadow-soft: 0 1px 2px oklch(8% 0.02 268 / 0.35);
   --shadow-lift: 0 1px 0 oklch(100% 0 0 / 0.05) inset, 0 24px 48px -20px oklch(8% 0.02 268 / 0.7);
+  --shadow-card: inset 0 1px 0 oklch(100% 0 0 / 0.04), 0 12px 28px -20px oklch(8% 0.02 268 / 0.8);
+  --shadow-primary: inset 0 1px 0 oklch(100% 0 0 / 0.35), 0 6px 16px -8px oklch(66% 0.15 276 / 0.55);
+  --shadow-raised: inset 0 1px 0 oklch(100% 0 0 / 0.07), 0 1px 2px oklch(8% 0.02 268 / 0.4);
 }
 
 /* Map palette onto Tailwind utilities (bg-brand, text-ink, shadow-lift, ...) */
@@ -99,6 +116,12 @@
   --color-brand-hover: var(--brand-hover);
   --color-accent: var(--accent);
   --color-rail: var(--rail);
+  --color-logo-line: var(--logo-line);
+  --color-raised: var(--raised);
+  --color-raised-hover: var(--raised-hover);
+  --color-raised-line: var(--raised-line);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
   --color-brand-ink: var(--brand-ink);
   --color-danger-fill: var(--danger-fill);
   --color-danger-ink: var(--danger-ink);
@@ -132,6 +155,9 @@
   --radius-2xl: 1.125rem;
   --shadow-soft: var(--shadow-soft);
   --shadow-lift: var(--shadow-lift);
+  --shadow-card: var(--shadow-card);
+  --shadow-primary: var(--shadow-primary);
+  --shadow-raised: var(--shadow-raised);
 }
 
 /* Core base styles */

@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ArrowRight,
-  ArrowUpRight,
   CheckCircle2,
   Clock3,
   CopyCheck,
@@ -13,13 +12,14 @@ import {
   ListChecks,
   Plus,
   ScanLine,
+  ThumbsUp,
   Timer,
   Upload,
 } from "lucide-react";
 import { PageHeader, SectionHeading, Stat } from "@/components/app/page-header";
 import { ProcessingBadge } from "@/components/app/status-badges";
 import { TrendChart } from "@/components/app/trend-chart";
-import { Badge } from "@/components/ui/badge";
+import { Badge, processingTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/primitives";
@@ -28,6 +28,17 @@ import type { DashboardResponse } from "@/lib/api/types";
 import { formatMoney, humanizeAction, percent } from "@/lib/utils";
 
 export const metadata = { title: "Overview" };
+
+const STATUS_FILL: Partial<Record<ReturnType<typeof processingTone>, string>> = {
+  success: "bg-chart-2",
+  warning: "bg-warning-fill",
+  danger: "bg-danger",
+  info: "bg-chart-1",
+};
+
+function statusFill(status: string) {
+  return STATUS_FILL[processingTone(status)] ?? "bg-muted";
+}
 
 export default async function DashboardPage() {
   let dashboard: DashboardResponse | null = null;
@@ -95,35 +106,33 @@ export default async function DashboardPage() {
       ) : (
         <>
           {needsAttention > 0 ? (
-            <div className="relative flex flex-col gap-3 rounded-lg border border-warning/25 bg-warning-soft px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3 sm:items-center">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-warning/25 bg-warning-soft text-warning">
-                  <ListChecks className="size-4" />
+            <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface px-5 py-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3.5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-warning-fill text-day-ink">
+                  <ListChecks className="size-[18px]" />
                 </span>
                 <div>
-                  <p className="text-[14px] font-semibold text-ink">
-                    {needsAttention} item{needsAttention === 1 ? "" : "s"} need attention
+                  <p className="text-[15px] font-semibold text-ink">
+                    {needsAttention} item{needsAttention === 1 ? "" : "s"} need{needsAttention === 1 ? "s" : ""} attention
                   </p>
-                  <p className="mt-0.5 text-[13px] text-muted">
-                    {metrics.pending_review} awaiting review · {metrics.pending_duplicates} duplicate
-                    {metrics.pending_duplicates === 1 ? "" : "s"} open · {metrics.failed_processing} failed
+                  <p className="mt-0.5 text-[13.5px] text-muted">
+                    {metrics.pending_review} to review, {metrics.pending_duplicates} possible duplicate
+                    {metrics.pending_duplicates === 1 ? "" : "s"}, {metrics.failed_processing} failed
                   </p>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2 pl-12 sm:pl-0">
-                <Button asChild variant="secondary" size="sm">
+              <div className="flex shrink-0 flex-row-reverse items-center justify-end gap-2 pl-[54px] sm:flex-row sm:pl-0">
+                <Button asChild variant="ghost" size="sm">
                   <Link href="/app/duplicates">Duplicates</Link>
                 </Button>
-                <Button asChild size="sm">
-                  <Link href="/app/review">
-                    Open review <ArrowRight />
-                  </Link>
+                <Button asChild variant="tonal" size="sm">
+                  <Link href="/app/review">Open review</Link>
                 </Button>
               </div>
             </div>
           ) : null}
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <Stat
               label="Awaiting review"
               value={metrics.pending_review}
@@ -133,6 +142,7 @@ export default async function DashboardPage() {
                   : "No duplicate candidates open"
               }
               icon={<Clock3 />}
+              href="/app/review"
               tone={metrics.pending_review > 0 ? "warn" : "good"}
             />
             <Stat
@@ -146,7 +156,7 @@ export default async function DashboardPage() {
               label="Approved"
               value={metrics.approved_documents}
               hint={`${percent(metrics.approved_documents, Math.max(metrics.processed_documents, 1))}% of processed documents`}
-              icon={<CheckCircle2 />}
+              icon={<ThumbsUp />}
             />
             <Stat
               label="Processing failed"
@@ -157,26 +167,26 @@ export default async function DashboardPage() {
                   : "No failed runs in this workspace"
               }
               icon={<AlertTriangle />}
+              href="/app/documents?processing=failed"
               tone={metrics.failed_processing > 0 ? "bad" : "default"}
             />
           </div>
 
           <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
             <Card>
-              <CardHeader>
+              <CardHeader className="flex-col gap-3 sm:flex-row sm:gap-4">
                 <div>
                   <CardTitle>Intake and approvals</CardTitle>
                   <p className="mt-1 text-[13.5px] text-muted">
                     Uploaded versus approved documents, last {days} days
                   </p>
                 </div>
-                <div className="flex items-center gap-2 rounded-full border border-line bg-paper-deep/40 px-2.5 py-1 text-[12.5px] text-muted">
+                <div className="flex shrink-0 items-center gap-4 pt-0.5 text-[13px] text-ink-soft">
                   <span className="flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-accent" /> Uploaded
+                    <span className="size-2.5 rounded-[3px] bg-chart-1" /> Uploaded
                   </span>
-                  <span className="h-3 w-px bg-line" />
                   <span className="flex items-center gap-1.5">
-                    <span className="size-1.5 rounded-full bg-success" /> Approved
+                    <span className="size-2.5 rounded-[3px] bg-chart-2" /> Approved
                   </span>
                 </div>
               </CardHeader>
@@ -205,26 +215,19 @@ export default async function DashboardPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div
-                  className="flex h-2.5 w-full overflow-hidden rounded-full bg-paper-deep"
+                  className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full"
                   role="img"
                   aria-label="Document status distribution"
                 >
                   {status_distribution.map((status) => {
                     const width = totalStatusCount ? (status.count / totalStatusCount) * 100 : 0;
-                    const tone =
-                      status.status === "approved"
-                        ? "bg-success"
-                        : status.status === "review_required" || status.status === "in_review"
-                          ? "bg-warning-fill"
-                          : status.status === "failed" || status.status === "rejected"
-                            ? "bg-danger"
-                            : "bg-muted";
+                    const tone = statusFill(status.status);
                     if (width <= 0) return null;
                     return (
                       <span
                         key={status.status}
                         title={`${status.label}: ${status.count}`}
-                        className={`h-full ${tone} border-r border-surface/60 last:border-r-0`}
+                        className={`h-full ${tone}`}
                         style={{ width: `${width}%` }}
                       />
                     );
@@ -232,14 +235,7 @@ export default async function DashboardPage() {
                 </div>
                 <div className="space-y-1">
                   {status_distribution.map((status) => {
-                    const tone =
-                      status.status === "approved"
-                        ? "bg-success"
-                        : status.status === "review_required" || status.status === "in_review"
-                          ? "bg-warning-fill"
-                          : status.status === "failed" || status.status === "rejected"
-                            ? "bg-danger"
-                            : "bg-muted";
+                    const tone = statusFill(status.status);
                     return (
                       <div
                         key={status.status}
@@ -256,11 +252,7 @@ export default async function DashboardPage() {
                   })}
                 </div>
                 <div
-                  className={
-                    openItems > 0
-                      ? "rounded-lg border border-warning/25 bg-warning-soft/50 p-3"
-                      : "rounded-lg border border-line bg-paper-deep/40 p-3"
-                  }
+                  className="border-t border-line pt-4"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-[13px] text-muted">Waiting on a person</span>
@@ -287,7 +279,7 @@ export default async function DashboardPage() {
                   action={
                     <Button asChild variant="ghost" size="sm">
                       <Link href="/app/documents">
-                        View all <ArrowRight />
+                        View all
                       </Link>
                     </Button>
                   }
@@ -300,7 +292,7 @@ export default async function DashboardPage() {
                     href={`/app/documents/${document.id}`}
                     className="flex min-w-0 items-center gap-3 px-4 py-3"
                   >
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-accent">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/12 text-accent">
                       <FileText className="size-3.5" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -336,7 +328,7 @@ export default async function DashboardPage() {
                       <tr key={document.id} className="group transition-colors hover:bg-paper-deep/30">
                         <td className="px-5 py-3">
                           <Link href={`/app/documents/${document.id}`} className="flex min-w-0 items-center gap-3">
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-muted text-accent">
+                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/12 text-accent">
                               <FileText className="size-3.5" />
                             </span>
                             <span className="min-w-0">
@@ -377,7 +369,7 @@ export default async function DashboardPage() {
                   action={
                     <Button asChild variant="ghost" size="sm">
                       <Link href="/app/activity">
-                        All <ArrowUpRight />
+                        View all
                       </Link>
                     </Button>
                   }
@@ -453,9 +445,9 @@ function QuickAction({
   return (
     <Link
       href={href}
-      className="group relative flex items-center gap-4 overflow-hidden rounded-xl border border-line bg-surface p-4"
+      className="focus-ring group flex items-center gap-4 rounded-xl border border-line bg-surface p-5 shadow-card transition-colors duration-150 hover:border-raised-line hover:bg-surface-muted"
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-line bg-paper text-accent">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/12 text-accent [&_svg]:size-[18px]">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
@@ -469,7 +461,7 @@ function QuickAction({
         </span>
         <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted">{description}</span>
       </span>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-paper text-muted">
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-raised-line bg-raised text-ink-soft shadow-raised transition-colors group-hover:border-transparent group-hover:bg-brand group-hover:text-brand-ink">
         <ArrowRight className="size-3.5" />
       </span>
     </Link>

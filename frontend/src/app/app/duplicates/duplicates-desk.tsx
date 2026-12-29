@@ -208,7 +208,7 @@ export function DuplicatesDesk({ candidates }: { candidates: DuplicateCandidate[
                         {busy ? <Loader2 className="animate-spin" /> : <ShieldQuestion />} Defer
                       </Button>
                       <Button
-                        variant="danger-soft"
+                        variant="outline"
                         size="sm"
                         onClick={() => setConfirmation({ candidate, resolution: "not_duplicate" })}
                         disabled={busy}
