@@ -20,9 +20,8 @@ export const metadata: Metadata = {
   // The picture is opengraph-image.jpg in this folder.
   openGraph: { type: "website", siteName: "DocuNexa", url: "./" },
   twitter: { card: "summary_large_image" },
-  icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-  },
+  // Tab icons are icon.svg, favicon.ico and apple-icon.png in this folder; Next.js
+  // versions their addresses, so browsers fetch them again when they change.
 };
 
 export const viewport: Viewport = {

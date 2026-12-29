@@ -7,6 +7,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 /* Set on <html> by lib/session-hint.ts. */
 @custom-variant signed-in (&:where([data-signed-in] *));
+/* Set on <html> by lib/sidebar.ts. Only the fixed desktop sidebar collapses. */
+@custom-variant collapsed (&:where([data-sidebar="collapsed"] .app-sidebar *));
 
 /*
  * Dusk: slate for the page, periwinkle for actions and finished work, apricot
@@ -27,6 +29,8 @@
   --brand-ink: oklch(98% 0.006 274);
   --accent: oklch(44% 0.13 274);
   --rail: oklch(21% 0.016 268);
+  --sidebar: oklch(99.5% 0.003 75);
+  --sidebar-width: 244px;
   --raised: oklch(99.5% 0.003 75);
   --raised-hover: oklch(96% 0.008 75);
   --raised-line: oklch(78% 0.012 75);
@@ -70,6 +74,10 @@
   --glass-drop: 0 40px 80px -32px oklch(8% 0.02 268 / 0.7);
 }
 
+:root[data-sidebar="collapsed"] {
+  --sidebar-width: 68px;
+}
+
 :root.dark {
   color-scheme: dark;
   --logo-cell: var(--logo-line);
@@ -87,6 +95,7 @@
   --brand-ink: oklch(19% 0.035 274);
   --accent: oklch(80% 0.1 274);
   --rail: oklch(14% 0.018 270);
+  --sidebar: var(--rail);
   --raised: oklch(28.5% 0.028 271);
   --raised-hover: oklch(33.5% 0.032 272);
   --raised-line: oklch(39% 0.032 271);
@@ -123,6 +132,7 @@
   --color-brand-hover: var(--brand-hover);
   --color-accent: var(--accent);
   --color-rail: var(--rail);
+  --color-sidebar: var(--sidebar);
   --color-logo-line: var(--logo-line);
   --color-raised: var(--raised);
   --color-raised-hover: var(--raised-hover);
@@ -378,8 +388,8 @@
 
 /* Sidebar nav: active item is marked by background only, no movement */
 .side-link[aria-current="page"] {
-  background: color-mix(in oklab, var(--light) 10%, transparent);
-  color: var(--light);
+  background: color-mix(in oklab, var(--ink) 10%, transparent);
+  color: var(--ink);
 }
 
 @media print {

@@ -21,12 +21,16 @@ import {
   Settings,
   ShieldCheck,
   Users,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import type { MeResponse } from "@/lib/api/types";
 import { markSignedIn } from "@/lib/session-hint";
+import { toggleSidebar, useSidebarCollapsed } from "@/lib/sidebar";
 import { cn, initials } from "@/lib/utils";
 import { Logo, LogoMark } from "@/components/brand";
 import { PinnedThemeToggle } from "@/components/theme-toggle";
@@ -49,6 +53,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip } from "@/components/ui/feedback";
 import { Input, Label } from "@/components/ui/input";
 import { SessionProvider, useSession } from "./session-provider";
 
@@ -81,6 +86,7 @@ export function AppShell({
   counts: QueueCounts;
   children: React.ReactNode;
 }) {
+  const collapsed = useSidebarCollapsed();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [topbarVisible, setTopbarVisible] = useState(true);
   const lastScrollY = useRef(0);
@@ -113,8 +119,8 @@ export function AppShell({
     <SessionProvider session={session}>
       <div className="min-h-screen bg-paper">
         <PinnedThemeToggle />
-        <aside className="fixed inset-y-0 left-0 z-40 hidden w-[244px] flex-col border-r border-light/10 bg-rail text-light/75 lg:flex">
-          <SidebarContent counts={counts} />
+        <aside className="fixed inset-y-0 left-0 z-40 app-sidebar hidden w-(--sidebar-width) flex-col border-r border-line bg-sidebar text-ink/75 transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex">
+          <SidebarContent counts={counts} collapsed={collapsed} />
         </aside>
 
         {mobileOpen ? (
@@ -125,11 +131,11 @@ export function AppShell({
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
             />
-            <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col bg-rail text-light/75 shadow-lift">
+            <aside className="absolute inset-y-0 left-0 flex w-[280px] flex-col bg-sidebar text-ink/75 shadow-lift">
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
-                className="absolute right-3 top-3 rounded p-2 text-muted hover:bg-light/10 hover:text-light"
+                className="absolute right-3 top-3 rounded p-2 text-muted hover:bg-ink/10 hover:text-ink"
                 aria-label="Close menu"
               >
                 <X className="size-4" />
@@ -139,7 +145,7 @@ export function AppShell({
           </div>
         ) : null}
 
-        <div className="lg:pl-[244px]">
+        <div className="transition-[padding] duration-200 ease-out motion-reduce:transition-none lg:pl-(--sidebar-width)">
           <Topbar
             onOpenMenu={() => setMobileOpen(true)}
             onInteract={() => setTopbarVisible(true)}
@@ -155,98 +161,117 @@ export function AppShell({
   );
 }
 
-function SidebarContent({
-  counts,
+interface NavEntry {
+  label: string;
+  href: string;
+  icon: LucideIcon;
+  exact?: boolean;
+}
+
+function NavItem({
+  item,
+  count = 0,
+  collapsed,
   onNavigate,
 }: {
-  counts: QueueCounts;
+  item: NavEntry;
+  count?: number;
+  collapsed: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
+  const link = (
+    <Link
+      href={item.href}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "focus-ring side-link relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] collapsed:h-10 collapsed:justify-center collapsed:px-0",
+        active
+          ? "font-semibold text-ink"
+          : "font-medium text-ink/75 hover:bg-ink/[0.08] hover:text-ink",
+      )}
+    >
+      <item.icon className={cn("size-4 shrink-0", active ? "text-accent" : "text-muted")} />
+      <span className="flex-1 whitespace-nowrap collapsed:sr-only">{item.label}</span>
+      {count > 0 ? (
+        <span className="numeric min-w-5 rounded-full bg-ink/15 px-1.5 py-0.5 text-center text-[12px] font-semibold text-ink collapsed:absolute collapsed:right-0 collapsed:top-0 collapsed:min-w-4 collapsed:bg-brand collapsed:px-1 collapsed:py-0 collapsed:text-[11px] collapsed:text-brand-ink">
+          {count}
+        </span>
+      ) : null}
+    </Link>
+  );
+  return (
+    <li>
+      {collapsed ? (
+        <Tooltip content={item.label} side="right">
+          {link}
+        </Tooltip>
+      ) : (
+        link
+      )}
+    </li>
+  );
+}
+
+function SidebarContent({
+  counts,
+  collapsed = false,
+  onNavigate,
+}: {
+  counts: QueueCounts;
+  collapsed?: boolean;
+  onNavigate?: () => void;
+}) {
   return (
     <>
-      <div className="flex h-16 items-center border-b border-light/10 px-5">
-        <Logo href="/app" tone="light" />
+      <div className="flex h-16 items-center border-b border-line px-5 collapsed:justify-center collapsed:px-0">
+        <Logo href="/app" className="collapsed:[&>span]:sr-only" />
       </div>
       <div className="px-3 pt-4">
         <WorkspaceSwitcher />
       </div>
 
-      <nav className="scrollbar-thin mt-5 flex-1 overflow-y-auto px-3 pb-4" aria-label="Workspace">
-        <p className="px-2 pb-2 text-[12px] font-semibold text-light/55">
+      <nav className="scrollbar-thin mt-5 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 collapsed:pt-1" aria-label="Workspace">
+        <p className="px-2 pb-2 text-[12px] font-semibold text-muted collapsed:hidden">
           Workspace
         </p>
         <ul className="space-y-0.5">
-          {primaryNav.map((item) => {
-            const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-            const count = item.countKey ? counts[item.countKey] : 0;
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "group side-link flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px]",
-                    active
-                      ? "font-semibold text-light"
-                      : "font-medium text-light/70 hover:bg-light/[0.08] hover:text-light",
-                  )}
-                >
-                  <item.icon className={cn("size-4", active ? "text-logo-line" : "text-light/55")} />
-                  <span className="flex-1">{item.label}</span>
-                  {count > 0 ? (
-                    <span className="min-w-5 rounded-full bg-light/20 px-1.5 py-0.5 text-center text-[12px] font-semibold text-light numeric">
-                      {count}
-                    </span>
-                  ) : null}
-                </Link>
-              </li>
-            );
-          })}
+          {primaryNav.map((item) => (
+            <NavItem
+              key={item.href}
+              item={item}
+              count={item.countKey ? counts[item.countKey] : 0}
+              collapsed={collapsed}
+              onNavigate={onNavigate}
+            />
+          ))}
         </ul>
 
-        <p className="mt-6 px-2 pb-2 text-[12px] font-semibold text-light/55">
+        <p className="mt-6 px-2 pb-2 text-[12px] font-semibold text-muted collapsed:hidden">
           Manage
         </p>
-        <ul className="space-y-0.5">
-          {manageNav.map((item) => {
-            const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
-            return (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  onClick={onNavigate}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "side-link flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px]",
-                    active
-                      ? "font-semibold text-light"
-                      : "font-medium text-light/70 hover:bg-light/[0.08] hover:text-light",
-                  )}
-                >
-                  <item.icon className={cn("size-4", active ? "text-logo-line" : "text-light/55")} />
-                  {item.label}
-                </Link>
-              </li>
-            );
-          })}
+        <ul className="space-y-0.5 collapsed:mt-3 collapsed:border-t collapsed:border-line collapsed:pt-3">
+          {manageNav.map((item) => (
+            <NavItem key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
+          ))}
         </ul>
       </nav>
 
-      <div className="border-t border-light/10 p-3">
-        <div className="rounded-lg bg-light/[0.035] p-3">
+      <div className="border-t border-line p-3 collapsed:hidden">
+        <div className="rounded-lg bg-ink/[0.035] p-3">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="size-3.5 text-light/75" />
-            <p className="text-[12.5px] font-medium text-light">You have the last word</p>
+            <ShieldCheck className="size-3.5 text-ink/75" />
+            <p className="text-[12.5px] font-medium text-ink">You have the last word</p>
           </div>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-light/65">
+          <p className="mt-1.5 text-[12px] leading-relaxed text-ink/65">
             If the numbers don&apos;t add up, a document can&apos;t be approved without a written reason.
           </p>
           <Link
             href="/privacy#security"
             onClick={onNavigate}
-            className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] text-light/85 underline underline-offset-2 hover:text-light"
+            className="mt-2.5 inline-flex items-center gap-1 text-[12.5px] text-ink/85 underline underline-offset-2 hover:text-ink"
           >
             How your files are protected <ArrowUpRight className="size-2.5" />
           </Link>
@@ -308,21 +333,22 @@ function WorkspaceSwitcher() {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-light/10 bg-light/[0.045] px-2.5 py-2 text-left transition-colors hover:bg-light/[0.075]"
+            className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-line bg-ink/[0.045] px-2.5 py-2 text-left transition-colors hover:bg-ink/[0.075] collapsed:justify-center collapsed:px-0"
+            title={active?.workspace_name}
             disabled={switching}
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-light/15 text-[12px] font-semibold text-light">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-ink/15 text-[12px] font-semibold text-ink">
               {initials(active?.workspace_name ?? "Workspace")}
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-medium text-light">
+            <span className="min-w-0 flex-1 collapsed:sr-only">
+              <span className="block truncate text-[13px] font-medium text-ink">
                 {active?.workspace_name ?? "No workspace"}
               </span>
-              <span className="block text-[12px] capitalize text-light/70">
+              <span className="block text-[12px] capitalize text-ink/70">
                 {active?.role ?? "member"}{active?.is_demo ? ", demo" : ""}
               </span>
             </span>
-            <ChevronsUpDown className="size-3 shrink-0 text-muted" />
+            <ChevronsUpDown className="size-3 shrink-0 text-muted collapsed:hidden" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent side="bottom" align="start" className="w-[232px]">
@@ -395,6 +421,7 @@ function Topbar({
 }) {
   const session = useSession();
   const router = useRouter();
+  const collapsed = useSidebarCollapsed();
   const [signingOut, setSigningOut] = useState(false);
   const active =
     session.memberships.find((m) => m.workspace_id === session.active_workspace_id) ??
@@ -433,6 +460,15 @@ function Topbar({
             aria-label="Open navigation"
           >
             <Menu className="size-4.5" />
+          </button>
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            className="focus-ring -ml-2 hidden rounded-md p-2 text-muted transition-colors hover:bg-paper-deep hover:text-ink lg:block"
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <PanelLeftOpen className="size-4.5" /> : <PanelLeftClose className="size-4.5" />}
           </button>
           <div className="hidden items-center gap-2 text-[13px] text-muted sm:flex">
             <span className="font-medium text-ink-soft">{active?.workspace_name ?? "Workspace"}</span>

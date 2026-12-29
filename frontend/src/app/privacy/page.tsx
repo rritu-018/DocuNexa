@@ -225,8 +225,8 @@ const sections: LegalSection[] = [
           </li>
         </ul>
         <p>
-          Your browser&apos;s local storage also keeps your light or dark choice and whether you are signed
-          in, so pages show the right colours and links straight away.
+          Your browser&apos;s local storage also keeps your light or dark choice, whether the sidebar is
+          collapsed and whether you are signed in, so pages show the right colours and links straight away.
         </p>
       </>
     ),

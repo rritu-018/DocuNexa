@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * A table in the shape of a D, with one cell picked out: the data you asked for.
- * The table takes the text colour around it; public/icon.svg is the same drawing.
+ * The table takes the text colour around it; app/icon.svg is the same drawing.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
