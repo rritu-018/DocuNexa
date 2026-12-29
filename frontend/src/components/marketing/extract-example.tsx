@@ -5,21 +5,22 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 /*
- * One scanned delivery note, asked for in three ways. The note is made up; its
- * text is what the app's OCR reads from the picture (see OCR_TEXT).
+ * One scanned EMI statement, asked for in three ways. The lender and borrower
+ * are made up; the figures are a worked-out loan schedule and match what the
+ * app's OCR reads from the picture (see OCR_TEXT).
  */
-const items = [
-  ["Olive oil, 5 L", "6", "41.50"],
-  ["Plain flour, 16 kg", "4", "18.20"],
-  ["Sea salt, 1 kg", "12", "2.10"],
-  ["Tinned tomatoes, case", "10", "14.75"],
-  ["Basmati rice, 10 kg", "3", "22.40"],
+const instalments = [
+  ["05 Aug 2026", "80,896.22", "42,000.00"],
+  ["05 Sep 2026", "81,604.06", "41,292.16"],
+  ["05 Oct 2026", "82,318.10", "40,578.12"],
+  ["05 Nov 2026", "83,038.38", "39,857.84"],
+  ["05 Dec 2026", "83,764.97", "39,131.25"],
 ] as const;
 
 const requests = [
-  { id: "table", ask: "A table of every item, with quantity and price" },
-  { id: "details", ask: "The supplier, the date and the total" },
-  { id: "list", ask: "The three biggest costs, as a list" },
+  { id: "table", ask: "Every EMI, split into principal and interest" },
+  { id: "details", ask: "Borrower, loan account and outstanding balance" },
+  { id: "list", ask: "Totals paid in this period, as a list" },
 ] as const;
 
 type RequestId = (typeof requests)[number]["id"];
@@ -30,12 +31,12 @@ export function ExtractExample() {
   return (
     <div className="glass overflow-hidden text-light">
       <Image
-        src="/sample-scan.webp"
-        alt="The top of a scanned delivery note from Orchard Lane Foods, a made-up supplier"
+        src="/emi-statement.webp"
+        alt="The top of a scanned EMI statement from Calder Ridge Capital Limited, a made-up lender"
         width={1100}
         height={1274}
         priority
-        className="aspect-[1100/178] h-auto w-full object-cover object-top"
+        className="aspect-[1100/146] h-auto w-full object-cover object-top"
       />
       <div role="group" aria-label="Pick a request" className="px-3 pt-3">
         {requests.map((request) => {
@@ -70,17 +71,17 @@ export function ExtractExample() {
             <table className="w-full text-[15px]">
               <thead>
                 <tr className="text-left text-[14px] text-light/70">
-                  <th className="pb-2 font-medium">Item</th>
-                  <th className="pb-2 pl-4 text-right font-medium">Quantity</th>
-                  <th className="pb-2 pl-4 text-right font-medium">Price</th>
+                  <th className="pb-2 font-medium">Due date</th>
+                  <th className="pb-2 pl-4 text-right font-medium">Principal</th>
+                  <th className="pb-2 pl-4 text-right font-medium">Interest</th>
                 </tr>
               </thead>
               <tbody className="numeric">
-                {items.map(([name, quantity, price]) => (
-                  <tr key={name} className="border-t border-light/10">
-                    <td className="py-2 pr-3">{name}</td>
-                    <td className="py-2 pl-4 text-right">{quantity}</td>
-                    <td className="py-2 pl-4 text-right">{price}</td>
+                {instalments.map(([due, principal, interest]) => (
+                  <tr key={due} className="border-t border-light/10">
+                    <td className="py-2 pr-3">{due}</td>
+                    <td className="py-2 pl-4 text-right">{principal}</td>
+                    <td className="py-2 pl-4 text-right">{interest}</td>
                   </tr>
                 ))}
               </tbody>
@@ -89,9 +90,9 @@ export function ExtractExample() {
           {picked === "details" ? (
             <dl className="divide-y divide-light/10">
               {[
-                ["Supplier", "Orchard Lane Foods"],
-                ["Delivery date", "12 March 2027"],
-                ["Total", "GBP 561.70"],
+                ["Borrower", "Example Logistics Private Limited"],
+                ["Loan account", "TL-4407-219356"],
+                ["Outstanding balance", "INR 43,88,378.27"],
               ].map(([label, value]) => (
                 <div key={label} className="py-3 first:pt-0">
                   <dt className="text-[14px] text-light/70">{label}</dt>
@@ -103,9 +104,9 @@ export function ExtractExample() {
           {picked === "list" ? (
             <ol className="divide-y divide-light/10">
               {[
-                ["Olive oil, 5 L", "249.00"],
-                ["Tinned tomatoes, case", "147.50"],
-                ["Plain flour, 16 kg", "72.80"],
+                ["Principal repaid", "4,11,621.73"],
+                ["Interest paid", "2,02,859.37"],
+                ["Total EMI paid", "6,14,481.10"],
               ].map(([name, amount], index) => (
                 <li key={name} className="numeric flex items-baseline gap-4 py-3.5 text-[18px] first:pt-1">
                   <span className="text-light/70">{index + 1}</span>

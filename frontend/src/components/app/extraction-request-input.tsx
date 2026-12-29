@@ -23,7 +23,7 @@ export function ExtractionRequestInput({
         maxLength={MAX_INSTRUCTIONS}
         disabled={disabled}
         rows={4}
-        placeholder="e.g. Employee name, joining date, monthly salary, and a list of all allowances"
+        placeholder="e.g. Borrower, loan account, monthly EMI, and a table of every payment"
       />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">

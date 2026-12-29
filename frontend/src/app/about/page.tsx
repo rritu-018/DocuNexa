@@ -5,7 +5,7 @@ import { MarketingPage, PageIntro } from "@/components/marketing/content";
 export const metadata: Metadata = {
   title: "About",
   description:
-    "DocuNexa gets the data you need out of any document with OCR and AI. Why it exists, and what it does not do yet.",
+    "DocuNexa gets the data finance teams need out of their documents with OCR and AI. Why it exists, and what it does not do yet.",
 };
 
 const limits = [
@@ -20,7 +20,7 @@ export default function AboutPage() {
   return (
     <MarketingPage>
       <PageIntro
-        title="Nobody should retype a document"
+        title="Nobody should retype a statement"
         intro="The name joins “document” and “nexus”, a link: between the file you have and the data you need."
       />
       <section className="site-container grid gap-14 pb-24 pt-10 sm:pb-36 lg:grid-cols-2 lg:gap-20">
@@ -30,9 +30,9 @@ export default function AboutPage() {
           </h2>
           <div className="mt-5 max-w-[34rem] space-y-4 text-[17px] leading-[1.65] text-ink-soft">
             <p>
-              Someone has to get the dates out of the contract, the totals out of the invoices and
-              the names out of the forms. Copying them by hand is slow, and
-              every business wants them laid out differently.
+              Someone has to get the totals out of the invoices, the tax out of the receipts and the
+              principal and interest out of every EMI statement. Copying them by hand is slow, and
+              every finance team wants them laid out differently.
             </p>
             <p>
               DocuNexa lets you say what you need in plain words. OCR reads the page, AI extracts the
