@@ -358,10 +358,7 @@ deploy/
   docker-compose.prod.yml        whole stack on one server
   docker-compose.vps.yml         backend only, for a VPS with the website on Vercel
 docs/
-  deployment.md                  server setup, step by step
   docker.md                      how the images and containers fit together
-  architecture-proposal.md       possible future design, not built yet
-  marketing/                     launch texts
   screenshots/                   README screenshots (fictional demo workspace)
 .github/workflows/               CI checks, and image builds after CI passes on main
 docker-compose.yml               local stack: db, api, worker, web, optional seed

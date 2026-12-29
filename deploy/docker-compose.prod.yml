@@ -5,7 +5,7 @@
 #
 # Coolify / other Docker PaaS:
 #   Create a "Docker Compose" resource pointing at this file and provide the
-#   variables from docs/deployment.md as environment variables/secrets.
+#   variables from docs/docker.md (section 4) as environment variables/secrets.
 #
 # The API and worker are not published on the host. Browser traffic only
 # reaches `web`; the Next.js server proxies /api/* to `api` over the compose

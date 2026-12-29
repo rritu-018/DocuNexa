@@ -35,3 +35,5 @@ data/
 
 # Internal notes, kept on our own computers
 docs/marketing/
+docs/architecture-proposal.md
+docs/deployment.md

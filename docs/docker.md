@@ -1,6 +1,6 @@
 # Backend Dockerization — Implementation Guide
 
-This document explains how the DocuNexa backend is containerised, which containers make up the production stack, and how to build and run them. For the step-by-step server rollout, see [`deployment.md`](deployment.md).
+This document explains how the DocuNexa backend is containerised, which containers make up the production stack, and how to build and run them.
 
 > Status: `deploy/docker-compose.prod.yml` has been validated with `docker compose config`. No live Hostinger deployment was performed as part of writing this guide.
 
