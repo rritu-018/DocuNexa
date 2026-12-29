@@ -388,7 +388,7 @@
 
 /* Sidebar nav: active item is marked by background only, no movement */
 .side-link[aria-current="page"] {
-  background: color-mix(in oklab, var(--ink) 10%, transparent);
+  background: color-mix(in oklab, var(--accent) 16%, transparent);
   color: var(--ink);
 }
 

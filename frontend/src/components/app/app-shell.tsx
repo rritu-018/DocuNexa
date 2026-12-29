@@ -5,13 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
-  ArrowUpRight,
   Building2,
   Check,
   ChevronsUpDown,
   CircleHelp,
   CopyCheck,
   CreditCard,
+  FileOutput,
   FileStack,
   History,
   LayoutDashboard,
@@ -68,7 +68,7 @@ const primaryNav = [
   { label: "Documents", href: "/app/documents", icon: FileStack },
   { label: "Review", href: "/app/review", icon: ShieldCheck, countKey: "pending_review" as const },
   { label: "Duplicates", href: "/app/duplicates", icon: CopyCheck, countKey: "pending_duplicates" as const },
-  { label: "Exports", href: "/app/exports", icon: ArrowUpRight },
+  { label: "Exports", href: "/app/exports", icon: FileOutput },
   { label: "Activity", href: "/app/activity", icon: History },
 ];
 
@@ -188,16 +188,19 @@ function NavItem({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "focus-ring side-link relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[14px] collapsed:h-10 collapsed:justify-center collapsed:px-0",
+        "focus-ring side-link relative flex items-center h-10 gap-3 rounded-[10px] px-3 text-[14.5px] transition-colors active:bg-ink/[0.12] collapsed:h-11 collapsed:justify-center collapsed:px-0",
         active
-          ? "font-semibold text-ink"
-          : "font-medium text-ink/75 hover:bg-ink/[0.08] hover:text-ink",
+          ? "font-semibold"
+          : "group font-medium text-ink/75 hover:bg-ink/[0.07] hover:text-ink",
       )}
     >
-      <item.icon className={cn("size-4 shrink-0", active ? "text-accent" : "text-muted")} />
+      <item.icon className={cn(
+          "size-[18px] shrink-0 transition-colors collapsed:size-[22px]",
+          active ? "text-accent" : "text-muted group-hover:text-ink",
+        )} />
       <span className="flex-1 whitespace-nowrap collapsed:sr-only">{item.label}</span>
       {count > 0 ? (
-        <span className="numeric min-w-5 rounded-full bg-ink/15 px-1.5 py-0.5 text-center text-[12px] font-semibold text-ink collapsed:absolute collapsed:right-0 collapsed:top-0 collapsed:min-w-4 collapsed:bg-brand collapsed:px-1 collapsed:py-0 collapsed:text-[11px] collapsed:text-brand-ink">
+        <span className="numeric min-w-5 rounded-full bg-ink/15 px-1.5 py-0.5 text-center text-[12px] font-semibold text-ink collapsed:absolute collapsed:right-0.5 collapsed:top-0.5 collapsed:min-w-4 collapsed:bg-brand collapsed:px-1 collapsed:py-0 collapsed:text-[11px] collapsed:text-brand-ink">
           {count}
         </span>
       ) : null}
@@ -228,7 +231,7 @@ function SidebarContent({
   return (
     <>
       <div className="flex h-16 items-center border-b border-line px-5 collapsed:justify-center collapsed:px-0">
-        <Logo href="/app" className="collapsed:[&>span]:sr-only" />
+        <Logo href="/app" className="collapsed:[&>span]:sr-only collapsed:[&>svg]:h-10" />
       </div>
       <div className="px-3 pt-4">
         <WorkspaceSwitcher />
@@ -238,7 +241,7 @@ function SidebarContent({
         <p className="px-2 pb-2 text-[12px] font-semibold text-muted collapsed:hidden">
           Workspace
         </p>
-        <ul className="space-y-0.5">
+        <ul className="space-y-1">
           {primaryNav.map((item) => (
             <NavItem
               key={item.href}
@@ -253,7 +256,7 @@ function SidebarContent({
         <p className="mt-6 px-2 pb-2 text-[12px] font-semibold text-muted collapsed:hidden">
           Manage
         </p>
-        <ul className="space-y-0.5 collapsed:mt-3 collapsed:border-t collapsed:border-line collapsed:pt-3">
+        <ul className="space-y-1 collapsed:mt-3 collapsed:border-t collapsed:border-line collapsed:pt-3">
           {manageNav.map((item) => (
             <NavItem key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
           ))}
@@ -317,11 +320,11 @@ function WorkspaceSwitcher() {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-line bg-ink/[0.045] px-2.5 py-2 text-left transition-colors hover:bg-ink/[0.075] collapsed:justify-center collapsed:px-0"
+            className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-line bg-ink/[0.045] px-2.5 py-2 text-left transition-colors hover:bg-ink/[0.075] collapsed:justify-center collapsed:border-0 collapsed:bg-transparent collapsed:p-0"
             title={active?.workspace_name}
             disabled={switching}
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-ink/15 text-[12px] font-semibold text-ink">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-ink/15 text-[12px] font-semibold text-ink collapsed:size-11 collapsed:rounded-[10px] collapsed:text-[14px]">
               {initials(active?.workspace_name ?? "Workspace")}
             </span>
             <span className="min-w-0 flex-1 collapsed:sr-only">
