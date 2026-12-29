@@ -26,7 +26,6 @@ data/
 .claude/settings.local.json
 .agents/
 .cursor/
-.freebuff/
 .worktrees/
 
 # Editor settings
