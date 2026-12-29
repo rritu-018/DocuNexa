@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/feedback";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://docunexa.io"),
   title: {
     default: "DocuNexa: financial data, out of any document",
     template: "%s | DocuNexa",
@@ -15,6 +16,9 @@ export const metadata: Metadata = {
     "Data extraction for finance teams. OCR reads invoices, receipts and EMI statements, AI extracts the fields you name, and you get values, lists, tables or a spreadsheet.",
   applicationName: "DocuNexa",
   robots: { index: false, follow: false },
+  // The picture is opengraph-image.jpg in this folder.
+  openGraph: { type: "website", siteName: "DocuNexa", url: "./" },
+  twitter: { card: "summary_large_image" },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
   },
