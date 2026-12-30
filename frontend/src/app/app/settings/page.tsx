@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Alert } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { WorkspaceSettings } from "@/lib/api/types";
+import { PasswordForm } from "./password-form";
 import { SettingsForm } from "./settings-form";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,10 @@ export default async function SettingsPage() {
         </Alert>
       ) : null}
 
-      {settings ? <SettingsForm settings={settings} /> : null}
+      {/* A new key after each save shows the values as the server stored them. */}
+      {settings ? <SettingsForm key={JSON.stringify(settings)} settings={settings} /> : null}
+      {/* Demo visitors have no password to change. */}
+      {settings && !settings.is_demo ? <PasswordForm /> : null}
     </div>
   );
 }

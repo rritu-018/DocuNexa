@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { ArrowRight, Check, Eye, EyeOff } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, X } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ const schema = z
     new_password: z
       .string()
       .min(10, "Use at least 10 characters.")
+      .max(200, "Use fewer than 200 characters.")
       .regex(/[A-Za-z]/, "Include at least one letter.")
       .regex(/[0-9]/, "Include at least one number."),
     confirm: z.string(),
@@ -180,7 +181,7 @@ function ResetFormInner() {
             />
             <div className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
               {errors.confirm ? (
-                <Check className="size-4 text-danger" />
+                <X className="size-4 text-danger" />
               ) : password.length > 0 && password === confirmValue ? (
                 <Check className="size-4 text-success" />
               ) : null}

@@ -14,7 +14,8 @@ use docunexa_core::custom::{
     is_custom_key, validate_document,
 };
 use docunexa_core::models::{
-    ConfidenceBasis, Extraction, FieldValue, ProcessingStatus, Severity, ValidationSettings,
+    ConfidenceBasis, DuplicateFingerprint, Extraction, FieldValue, ProcessingStatus, Severity,
+    ValidationSettings,
 };
 use docunexa_core::output::OutputFormat;
 use docunexa_core::validation::ValidationContext;
@@ -781,6 +782,17 @@ async fn apply_corrections_and_validate(
             "Wait for the current processing run to finish before editing.".into(),
         ));
     }
+    if doc.processing_status == ProcessingStatus::Failed.as_str() {
+        return Err(ApiError::Conflict(
+            "The last processing run failed. Retry processing first.".into(),
+        ));
+    }
+    // Checking again would bring back failures an admin has waived.
+    if !reset_review && doc.review_status == "approved" {
+        return Err(ApiError::Conflict(
+            "This document is approved. Correct a field to reopen its review.".into(),
+        ));
+    }
     let Some(mut extraction) = doc
         .extracted_data
         .as_ref()
@@ -850,6 +862,12 @@ async fn apply_corrections_and_validate(
         applied.map_err(|message| {
             ApiError::Validation(vec![FieldError::new(correction.field_key.clone(), message)])
         })?;
+        // Saved the way it was understood, so "12€" is stored and exported as 12.00.
+        let value = if is_custom_key(&correction.field_key) {
+            correction.value.clone()
+        } else {
+            docunexa_core::extraction::field_to_string(&extraction, &correction.field_key)
+        };
         let previous_value = previous_values
             .get(correction.field_key.as_str())
             .cloned()
@@ -858,12 +876,12 @@ async fn apply_corrections_and_validate(
             .iter_mut()
             .find(|f| f.field_key == correction.field_key)
         {
-            field.current_value = correction.value.clone();
+            field.current_value = value.clone();
         } else {
             field_map.push(FieldValue {
                 field_key: correction.field_key.clone(),
                 original_value: None,
-                current_value: correction.value.clone(),
+                current_value: value.clone(),
                 confidence: None,
                 confidence_basis: ConfidenceBasis::Unavailable,
                 source_page: None,
@@ -885,7 +903,7 @@ async fn apply_corrections_and_validate(
         .bind(Uuid::new_v4())
         .bind(document_id)
         .bind(&correction.field_key)
-        .bind(&correction.value)
+        .bind(&value)
         .bind(ctx.user.id)
         .execute(&mut *tx)
         .await?;
@@ -898,7 +916,7 @@ async fn apply_corrections_and_validate(
         .bind(document_id)
         .bind(&correction.field_key)
         .bind(&previous_value)
-        .bind(&correction.value)
+        .bind(&value)
         .bind(correction_note)
         .bind(ctx.user.id)
         .execute(&mut *tx)
@@ -906,7 +924,7 @@ async fn apply_corrections_and_validate(
         changes.push(json!({
             "field_key": correction.field_key,
             "previous_value": previous_value,
-            "new_value": correction.value,
+            "new_value": value,
         }));
     }
 
@@ -937,7 +955,9 @@ async fn apply_corrections_and_validate(
     } else {
         "valid"
     };
-    let new_processing_status = if report.has_failures() {
+    // The review queue lists `review_required`, so a corrected document has to
+    // return there even when every check passes.
+    let new_processing_status = if reset_review || report.has_failures() {
         "review_required"
     } else {
         doc.processing_status.as_str()
@@ -1009,6 +1029,27 @@ async fn apply_corrections_and_validate(
         .bind(&issue.rule_version)
         .execute(&mut *tx)
         .await?;
+    }
+
+    // A corrected number or vendor can reveal, or clear, a duplicate.
+    if !corrections.is_empty() && settings.duplicate_detection_enabled {
+        let fingerprint = DuplicateFingerprint {
+            document_id,
+            sha256: doc.sha256.clone(),
+            vendor_name: extraction.vendor.name.clone(),
+            document_number: extraction.document_number.clone(),
+            document_date: extraction.document_date,
+            currency: extraction.currency.clone(),
+            total_amount: extraction.total_amount,
+        };
+        let candidates =
+            documents::possible_duplicates(&mut *tx, workspace.workspace_id, &fingerprint).await?;
+        let matches = docunexa_core::duplicates::find_duplicates(
+            &fingerprint,
+            &candidates,
+            settings.duplicate_min_score,
+        );
+        documents::save_duplicates(&mut tx, workspace.workspace_id, document_id, &matches).await?;
     }
 
     let failing = report.failing_fields();
@@ -1191,10 +1232,14 @@ async fn approve_document(
             "You do not have permission to approve documents.".into(),
         ));
     }
-    let doc = documents::fetch_document(&state.pool, workspace.workspace_id, id)
+    // Locked, so a correction made at the same moment cannot slip in between
+    // these checks and the approval.
+    let mut tx = state.pool.begin().await?;
+    let doc = documents::fetch_document_for_update(&mut tx, workspace.workspace_id, id)
         .await?
         .ok_or_else(|| ApiError::NotFound("Document not found.".into()))?;
     if doc.review_status == "approved" {
+        tx.rollback().await?;
         return Ok(Json(build_detail(&state, &ctx, id).await?));
     }
     if !matches!(
@@ -1205,7 +1250,7 @@ async fn approve_document(
             "This document cannot be approved until processing has completed.".into(),
         ));
     }
-    let validations = documents::validations(&state.pool, id).await?;
+    let validations = documents::validations(&mut *tx, id).await?;
     let blockers = report_has_blockers(&docunexa_core::validation::ValidationReport {
         issues: validations
             .iter()
@@ -1250,7 +1295,6 @@ async fn approve_document(
         }
         waived = blockers.len();
     }
-    let mut tx = state.pool.begin().await?;
     if waived > 0 {
         let updated = sqlx::query(
             "UPDATE validation_results SET status = 'waived'
@@ -1330,7 +1374,8 @@ async fn reject_document(
             "Provide a reason between 3 and 500 characters.",
         )]));
     }
-    let doc = documents::fetch_document(&state.pool, workspace.workspace_id, id)
+    let mut tx = state.pool.begin().await?;
+    let doc = documents::fetch_document_for_update(&mut tx, workspace.workspace_id, id)
         .await?
         .ok_or_else(|| ApiError::NotFound("Document not found.".into()))?;
     if !matches!(
@@ -1341,7 +1386,6 @@ async fn reject_document(
             "This document cannot be rejected yet.".into(),
         ));
     }
-    let mut tx = state.pool.begin().await?;
     sqlx::query(
         "UPDATE documents SET review_status = 'rejected', rejection_reason = $1,
             approved_at = NULL, approved_by = NULL, updated_at = now()
@@ -1407,11 +1451,14 @@ async fn delete_document(
         .await?
         .ok_or_else(|| ApiError::NotFound("Document not found.".into()))?;
     let mut tx = state.pool.begin().await?;
-    sqlx::query("DELETE FROM documents WHERE id = $1 AND workspace_id = $2")
+    let deleted = sqlx::query("DELETE FROM documents WHERE id = $1 AND workspace_id = $2")
         .bind(id)
         .bind(workspace.workspace_id)
         .execute(&mut *tx)
         .await?;
+    if deleted.rows_affected() == 0 {
+        return Err(ApiError::NotFound("Document not found.".into()));
+    }
     audit::record(
         &mut *tx,
         workspace.workspace_id,

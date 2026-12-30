@@ -73,7 +73,6 @@ pub struct Config {
     /// Shared with the website. Requests carrying it may state the visitor's
     /// address, which rate limits then use instead of the connection's.
     pub proxy_secret: Option<String>,
-    pub log_json: bool,
 }
 
 impl std::fmt::Debug for Config {
@@ -94,13 +93,14 @@ impl std::fmt::Debug for Config {
 
 impl Config {
     pub fn from_env() -> Result<Self> {
-        let env = match env::var("DOCUNEXA_ENV")
-            .unwrap_or_else(|_| "development".into())
-            .as_str()
-        {
+        let env = match env::var("DOCUNEXA_ENV").unwrap_or_default().trim() {
             "production" | "prod" => AppEnv::Production,
             "test" => AppEnv::Test,
-            _ => AppEnv::Development,
+            "" | "development" | "dev" => AppEnv::Development,
+            // A typo must not quietly switch production safeguards off.
+            other => {
+                bail!("DOCUNEXA_ENV must be development, test or production (got {other})")
+            }
         };
         let database_url =
             env::var("DATABASE_URL").context("DATABASE_URL must be set (see .env.example)")?;
@@ -120,6 +120,9 @@ impl Config {
             .collect();
 
         let signing_secret = match env::var("DOCUNEXA_SIGNING_SECRET") {
+            Ok(secret) if env == AppEnv::Production && secret.starts_with("replace-with") => {
+                bail!("DOCUNEXA_SIGNING_SECRET is still the example value")
+            }
             Ok(secret) if secret.len() >= 32 => secret.into_bytes(),
             Ok(_) => bail!("DOCUNEXA_SIGNING_SECRET must be at least 32 characters"),
             Err(_) if env == AppEnv::Production => {
@@ -230,9 +233,9 @@ impl Config {
                 .clamp(1, 20),
             provider_mode,
             openai_api_key,
-            openai_base_url: env::var("OPENAI_BASE_URL")
-                .unwrap_or_else(|_| "https://api.openai.com/v1".into()),
-            openai_model: env::var("OPENAI_MODEL").unwrap_or_else(|_| "gpt-4o-mini".into()),
+            openai_base_url: non_blank("OPENAI_BASE_URL")
+                .unwrap_or_else(|| "https://api.openai.com/v1".into()),
+            openai_model: non_blank("OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".into()),
             shadow_model: shadow_model_config(
                 env::var("SHADOW_MODEL_BASE_URL").ok(),
                 env::var("SHADOW_MODEL_NAME").ok(),
@@ -282,9 +285,6 @@ impl Config {
                 Ok(v) => Some(v),
                 Err(_) => None,
             },
-            log_json: env::var("DOCUNEXA_LOG_FORMAT")
-                .map(|v| v == "json")
-                .unwrap_or(env == AppEnv::Production),
         })
     }
 
@@ -305,6 +305,14 @@ impl Config {
             ProviderMode::Auto => self.openai_api_key.is_some(),
         }
     }
+}
+
+/// A variable that is set but empty counts as absent.
+fn non_blank(name: &str) -> Option<String> {
+    env::var(name)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
 }
 
 fn shadow_model_config(
@@ -461,7 +469,6 @@ pub mod tests {
             dev_expose_reset_token: true,
             metrics_token: None,
             proxy_secret: None,
-            log_json: false,
         }
     }
 }

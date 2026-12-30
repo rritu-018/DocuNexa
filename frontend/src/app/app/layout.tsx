@@ -3,6 +3,7 @@ import { WifiOff } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
 import { PinnedThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api/client";
 import { ServiceUnavailableError, requireSession, serverApi } from "@/lib/api/server";
 import type { DashboardResponse } from "@/lib/api/types";
 
@@ -13,7 +14,10 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   try {
     session = await requireSession();
   } catch (error) {
-    if (error instanceof ServiceUnavailableError) {
+    if (
+      error instanceof ServiceUnavailableError ||
+      (error instanceof ApiError && (error.status >= 500 || error.status === 429))
+    ) {
       return <ServiceUnavailable />;
     }
     throw error;

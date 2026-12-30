@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { api, errorMessage } from "@/lib/api/client";
+import { api, ApiError, errorMessage } from "@/lib/api/client";
 import type { InvitePreview } from "@/lib/api/types";
 import { forgetInvite, pendingInvite, rememberInvite } from "@/lib/pending-invite";
+import { markSignedIn } from "@/lib/session-hint";
 import { Button } from "@/components/ui/button";
 import { Alert, Spinner } from "@/components/ui/primitives";
 
@@ -14,6 +15,7 @@ export function InviteView({ signedInAs }: { signedInAs: string | null }) {
   const router = useRouter();
   const [invite, setInvite] = useState<InvitePreview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -34,7 +36,11 @@ export function InviteView({ signedInAs }: { signedInAs: string | null }) {
         const preview = await api.post<InvitePreview>("/api/v1/invites/preview", { token });
         if (active) setInvite(preview);
       } catch (caught) {
-        forgetInvite();
+        // Only a definite answer discards the link. After a server or network
+        // error the same invitation can still work.
+        const final = caught instanceof ApiError && [400, 404, 422].includes(caught.status);
+        if (final) forgetInvite();
+        if (active) setCanRetry(!final);
         if (active) setError(errorMessage(caught, "Could not open the invitation."));
       }
     }
@@ -53,6 +59,7 @@ export function InviteView({ signedInAs }: { signedInAs: string | null }) {
       router.push("/app");
       router.refresh();
     } catch (caught) {
+      setCanRetry(!(caught instanceof ApiError && caught.status < 500 && caught.status !== 429));
       setError(errorMessage(caught, "Could not accept the invitation."));
       setBusy(false);
     }
@@ -62,9 +69,11 @@ export function InviteView({ signedInAs }: { signedInAs: string | null }) {
     setBusy(true);
     try {
       await api.post("/api/v1/auth/logout");
+      markSignedIn(false);
       router.push("/login");
       router.refresh();
     } catch (caught) {
+      setCanRetry(true);
       setError(errorMessage(caught, "Could not sign out."));
       setBusy(false);
     }
@@ -73,10 +82,11 @@ export function InviteView({ signedInAs }: { signedInAs: string | null }) {
   if (error) {
     return (
       <div className="space-y-5">
-        <Alert tone="danger" title="This invitation cannot be used">
+        <Alert tone="danger" title={canRetry ? "That did not work" : "This invitation cannot be used"}>
           {error}
         </Alert>
-        <Button asChild variant="secondary">
+        {canRetry ? <Button onClick={() => window.location.reload()}>Try again</Button> : null}
+        <Button asChild variant="secondary" className={canRetry ? "ml-2" : undefined}>
           <Link href={signedInAs ? "/app" : "/login"}>{signedInAs ? "Go to your workspace" : "Sign in"}</Link>
         </Button>
       </div>

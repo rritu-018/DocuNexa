@@ -128,7 +128,8 @@ DOCUNEXA_DEMO_ENABLED=false
 # SUPABASE_URL=https://your-project-ref.supabase.co
 # SUPABASE_SECRET_KEY=...
 
-# Use Supabase or another managed PostgreSQL instead of the bundled db
+# Use Supabase or another managed PostgreSQL instead of the bundled db.
+# The bundled db still starts, so keep POSTGRES_PASSWORD set.
 # DOCUNEXA_DATABASE_URL=postgres://...?sslmode=require
 ```
 
@@ -137,7 +138,7 @@ Important production invariants enforced in `backend/crates/docunexa-server/src/
 | Variable | Production behaviour |
 | --- | --- |
 | `DOCUNEXA_ENV=production` | Enables production checks and JSON log defaults. Set by Compose. |
-| `DOCUNEXA_SIGNING_SECRET` | Required, at least 32 characters. |
+| `DOCUNEXA_SIGNING_SECRET` | Required, at least 32 characters. Example values starting with `replace-with` are refused. |
 | `DOCUNEXA_COOKIE_SECURE` | Must be `true`; Compose sets this. |
 | `DATABASE_URL` | Built by Compose from `POSTGRES_*`; if your password contains characters such as `@ : / # ? %`, URL-encode it or use a hex password. |
 | `DOCUNEXA_PUBLIC_ORIGIN` | Used for origin/CSRF checks; must be the exact HTTPS origin users visit. |
@@ -238,7 +239,7 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 
 - `GET /health` — process liveness (JSON, version, uptime).
 - `GET /health/ready` — checks PostgreSQL and the storage objects directory; returns `503` when degraded. Used by the Compose API healthcheck.
-- `GET /metrics` — bearer token via `DOCUNEXA_METRICS_TOKEN`, 404 in production until it is set; includes queue depth/running jobs and processing counters. Since the API is internal-only, scrape it from the compose network (or publish it behind the proxy only if protected).
+- `GET /metrics` — bearer token via `DOCUNEXA_METRICS_TOKEN`, 404 in production until it is set; includes queue depth and running jobs. The job, OCR, AI and export counters belong to the worker process, which has no endpoint, so the API reports them as 0. Since the API is internal-only, scrape it from the compose network (or publish it behind the proxy only if protected).
 - Logs use JSON (`DOCUNEXA_LOG_FORMAT=json`) in production; Docker rotates them with `max-size: 10m`, `max-file: 3`.
 - Worker liveness: watch container status/logs and the `/metrics` queue gauges. A crashed worker container is restarted by `restart: unless-stopped`; jobs left in `running` after a crash are reclaimed by the stale-lease recovery after the 30-minute lease, so expect a delay rather than instant failover.
 

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, X } from "lucide-react";
+import { filterKeys } from "./filter-keys";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,7 +19,7 @@ const processingOptions = [
   { value: "review_required", label: "Review required" },
   { value: "completed", label: "Completed" },
   { value: "failed", label: "Failed" },
-  { value: "queued", label: "Queued" },
+  { value: "uploaded,queued,extracting,validating", label: "In progress" },
 ];
 
 const reviewOptions = [
@@ -44,6 +45,7 @@ const typeOptions = [
   { value: "credit_note", label: "Credit note" },
   { value: "purchase_order", label: "Purchase order" },
   { value: "other", label: "Other" },
+  { value: "unknown", label: "Unknown" },
 ];
 
 const sortOptions = [
@@ -83,10 +85,7 @@ function DocumentFiltersPanel({ total }: { total: number }) {
     startTransition(() => router.push(query ? `${pathname}?${query}` : pathname));
   }
 
-  const hasFilters =
-    ["search", "processing", "review", "validation", "document_type", "from", "to", "approved_only", "has_duplicates"].some(
-      (key) => searchParams.has(key),
-    );
+  const hasFilters = filterKeys.some((key) => searchParams.has(key));
 
   return (
     <div className="rounded-xl border border-line bg-surface p-3">
@@ -169,7 +168,16 @@ function DocumentFiltersPanel({ total }: { total: number }) {
           <span className="font-medium text-ink-soft">{total}</span> document{total === 1 ? "" : "s"} match
           {hasFilters ? " the current filters" : " in this workspace"}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted">
+            <input
+              type="checkbox"
+              checked={searchParams.get("needs_review") === "true"}
+              onChange={(event) => update({ needs_review: event.target.checked ? "true" : null })}
+              className="size-3.5 rounded border-line-strong accent-accent"
+            />
+            Needs review
+          </label>
           <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted">
             <input
               type="checkbox"

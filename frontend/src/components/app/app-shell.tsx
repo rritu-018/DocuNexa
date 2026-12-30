@@ -112,6 +112,15 @@ export function AppShell({
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMobileOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen]);
+
   // Scrolling up (or reaching the top) always brings the bar back, which
   // also covers arriving on a new page, since Next scrolls to the top there.
   void pathname;
@@ -152,9 +161,11 @@ export function AppShell({
             onInteract={() => setTopbarVisible(true)}
             visible={topbarVisible}
           />
-          <main className="mx-auto w-full max-w-[1480px] px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+          <main id="main-content" tabIndex={-1} className="mx-auto outline-none w-full max-w-[1480px] px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
             <DemoBanner />
-            <div key={pathname}>{children}</div>
+            {/* The workspace is part of the key, so a form filled in for one
+                workspace cannot be saved into another after switching. */}
+            <div key={`${session.active_workspace_id}:${pathname}`}>{children}</div>
           </main>
         </div>
       </div>
@@ -271,6 +282,7 @@ function SidebarContent({
 function WorkspaceSwitcher() {
   const session = useSession();
   const router = useRouter();
+  const pathname = usePathname();
   const [switching, setSwitching] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
@@ -280,11 +292,17 @@ function WorkspaceSwitcher() {
     session.memberships.find((m) => m.workspace_id === session.active_workspace_id) ??
     session.memberships[0];
 
+  /** A document belongs to one workspace, so its page is not found in another. */
+  function leaveDocument() {
+    if (/^\/app\/documents\/(?!upload)/.test(pathname)) router.push("/app/documents");
+  }
+
   async function switchWorkspace(workspaceId: string) {
     if (workspaceId === active?.workspace_id) return;
     setSwitching(true);
     try {
       await api.post("/api/v1/auth/active-workspace", { workspace_id: workspaceId });
+      leaveDocument();
       router.refresh();
       toast.success("Workspace switched");
     } catch (error) {
@@ -306,6 +324,7 @@ function WorkspaceSwitcher() {
       toast.success("Workspace created");
       setCreateOpen(false);
       setName("");
+      leaveDocument();
       router.refresh();
     } catch (error) {
       toast.error("Could not create workspace", { description: errorMessage(error) });
@@ -432,7 +451,6 @@ function Topbar({
       data-topbar="app"
       onFocus={onInteract}
       onPointerEnter={onInteract}
-      aria-hidden={!visible}
       className={cn(
         "sticky top-0 z-30 border-b border-line bg-paper transition-transform duration-300 ease-out motion-reduce:transition-none",
         !visible && "-translate-y-full",

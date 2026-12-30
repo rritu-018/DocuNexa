@@ -22,8 +22,7 @@ const schema = z
       .string()
       .trim()
       .min(2, "Use at least 2 characters.")
-      .max(120, "Keep your name under 120 characters.")
-      .optional(),
+      .max(120, "Keep your name under 120 characters."),
     email: z.string().trim().min(1, "Enter your email address.").email("Enter a valid email address."),
     workspace_name: z
       .string()
@@ -79,7 +78,7 @@ export function SignupForm() {
     setFormError(null);
     try {
       await api.post<MeResponse>("/api/v1/auth/signup", {
-        display_name: values.display_name?.trim(),
+        display_name: values.display_name.trim(),
         email: values.email.trim(),
         workspace_name: values.workspace_name?.trim() || undefined,
         password: values.password,

@@ -144,6 +144,12 @@ impl From<sqlx::Error> for ApiError {
             sqlx::Error::Database(db) if db.is_foreign_key_violation() => {
                 Self::Conflict("A referenced record does not exist or is still in use.".into())
             }
+            // A NUL character in text (22021) or JSON (22P05).
+            sqlx::Error::Database(db)
+                if matches!(db.code().as_deref(), Some("22021" | "22P05")) =>
+            {
+                Self::BadRequest("The text contains a character that cannot be stored.".into())
+            }
             _ => Self::Internal(anyhow::Error::new(err)),
         }
     }

@@ -96,7 +96,7 @@ export interface FieldRecord {
   source_page: number | null;
   evidence: string | null;
   validation_status: string;
-  validation_messages: string[];
+  validation_messages: { rule_id: string; severity: string; message: string }[];
   human_modified: boolean;
   modified_at: string | null;
 }
@@ -308,6 +308,8 @@ export interface WorkspaceSettings {
   training_scope: TrainingScope;
   provider: ProviderStatus;
   storage_backend: string;
+  max_upload_mb: number;
+  max_files_per_upload: number;
   document_types: { value: string; label: string }[];
 }
 

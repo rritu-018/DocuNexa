@@ -49,6 +49,8 @@ pub struct SettingsResponse {
     pub training_scope: String,
     pub provider: ProviderStatus,
     pub storage_backend: String,
+    pub max_upload_mb: usize,
+    pub max_files_per_upload: usize,
     pub document_types: Vec<DocumentTypeOption>,
 }
 
@@ -114,6 +116,8 @@ async fn build_settings_response(
         training_scope: ai_consent.training_scope.as_str().into(),
         provider,
         storage_backend: state.storage.backend_name().to_string(),
+        max_upload_mb: state.config.max_upload_bytes / (1024 * 1024),
+        max_files_per_upload: state.config.max_files_per_upload,
         document_types: DocumentType::ALL
             .iter()
             .map(|t| DocumentTypeOption {
@@ -174,6 +178,18 @@ async fn update_settings(
         return Err(ApiError::Validation(vec![FieldError::new(
             "default_currency",
             "Use a three-letter ISO currency code.",
+        )]));
+    }
+    if let Some(locale) = &body.locale
+        && (locale.is_empty()
+            || locale.len() > 35
+            || !locale
+                .split('-')
+                .all(|part| !part.is_empty() && part.chars().all(|c| c.is_ascii_alphanumeric())))
+    {
+        return Err(ApiError::Validation(vec![FieldError::new(
+            "locale",
+            "Use a language tag such as en-US.",
         )]));
     }
     if let Some(threshold) = body.review_confidence_threshold
