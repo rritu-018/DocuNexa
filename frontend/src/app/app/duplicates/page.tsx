@@ -1,7 +1,4 @@
-import { FileStack } from "lucide-react";
-import Link from "next/link";
 import { PageHeader } from "@/components/app/page-header";
-import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { DuplicateCandidate } from "@/lib/api/types";
@@ -24,14 +21,7 @@ export default async function DuplicatesPage() {
     <div className="space-y-5">
       <PageHeader
         title="Duplicates"
-        description="Files that look like the same document. Compare each pair and decide; nothing is deleted or merged for you."
-        actions={
-          <Button asChild variant="secondary">
-            <Link href="/app/documents">
-              <FileStack /> Document library
-            </Link>
-          </Button>
-        }
+        description="Files that look like the same document. Deciding never deletes, merges or locks either one."
       />
 
       {error ? (

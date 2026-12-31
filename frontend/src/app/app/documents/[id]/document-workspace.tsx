@@ -213,9 +213,9 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
               <span className="text-[12px] text-muted">Received <LocalTime value={document.created_at} /></span>
             </div>
             <div className="mt-2.5 flex items-start gap-3">
-              <FileTypeIcon filename={document.filename} className="mt-1 size-9" />
+              <FileTypeIcon filename={document.filename} className="mt-1.5 h-11 w-9.5" />
               <div className="min-w-0">
-                <h1 className="max-w-[720px] truncate font-display text-[clamp(1.5rem,2.6vw,2rem)] font-semibold leading-tight tracking-[-0.03em] text-ink">
+                <h1 className="max-w-[720px] truncate font-display text-[1.625rem] font-semibold! leading-9 text-ink">
                   {document.filename}
                 </h1>
                 <p className="mt-1 text-[13.5px] text-muted">

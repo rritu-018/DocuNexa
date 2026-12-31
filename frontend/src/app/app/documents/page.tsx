@@ -2,25 +2,22 @@ import { LocalTime } from "@/components/local-time";
 import { Suspense } from "react";
 import Link from "next/link";
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  ArrowUpRight,
-  ChevronRight,
   CopyCheck,
   FileStack,
   Plus,
   Upload,
 } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
-import { ProcessingBadge, ReviewBadge, ValidationBadge, FileTypeIcon } from "@/components/app/status-badges";
+import { DocumentChecks, DocumentStatus, FileTypeIcon } from "@/components/app/status-badges";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Alert } from "@/components/ui/primitives";
 import { DocumentFilters } from "./document-filters";
 import { filterKeys } from "./filter-keys";
 import { serverApi } from "@/lib/api/server";
 import type { PaginatedDocuments } from "@/lib/api/types";
-import { formatDate, formatMoney, shortId } from "@/lib/utils";
+import { formatDate, formatMoney } from "@/lib/utils";
 
 export const metadata = { title: "Documents" };
 
@@ -69,18 +66,17 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
     <div className="space-y-5">
       <PageHeader
         title="Documents"
-        description="Every file in this workspace and where it is in the process."
         actions={
           <Button asChild>
             <Link href="/app/documents/upload">
-              <Plus /> Upload documents
+              <Plus /> Upload
             </Link>
           </Button>
         }
       />
 
-      <Suspense fallback={<div className="skeleton h-[92px] rounded-xl" />}>
-        <DocumentFilters total={data?.total ?? 0} />
+      <Suspense fallback={<div className="skeleton h-[88px] rounded-xl" />}>
+        <DocumentFilters />
       </Suspense>
 
       {error ? (
@@ -129,155 +125,96 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
       ) : null}
 
       {data && data.items.length > 0 ? (
-        <>
           <div className="overflow-hidden rounded-xl border border-line bg-surface">
-            <div className="divide-y divide-line/80 sm:hidden">
+            <ul className="divide-y divide-line md:hidden">
               {data.items.map((document) => (
-                <Link key={document.id} href={`/app/documents/${document.id}`} className="block min-w-0 px-4 py-3.5">
-                  <div className="flex items-start gap-2.5">
-                    <FileTypeIcon filename={document.filename} />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[14px] font-medium text-ink">{document.filename}</p>
-                      <p className="mt-0.5 truncate text-[13px] text-muted">
-                        {document.vendor_name ?? "—"} · {document.document_number ?? "No number"} ·{" "}
-                        {formatDate(document.document_date)}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-[14px] font-medium numeric text-ink">
+                <li key={document.id} className="row-link flex items-start gap-3 px-4 py-3.5">
+                  <FileTypeIcon filename={document.filename} />
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <Link
+                        href={`/app/documents/${document.id}`}
+                        className="row-target truncate text-[14px] font-medium text-ink"
+                      >
+                        {document.filename}
+                      </Link>
+                      <span className="numeric shrink-0 text-[14px] font-medium text-ink">
                         {formatMoney(document.total_amount, document.currency)}
                       </span>
-                      <span className="block text-[12px] text-muted">{document.document_type_label}</span>
-                    </span>
+                    </div>
+                    <p className="truncate text-[13px] text-muted">
+                      {document.vendor_name ?? document.document_type_label}
+                      {document.document_number ? `, ${document.document_number}` : ""}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <DocumentStatus document={document} />
+                      <DocumentChecks document={document} />
+                      <Duplicates count={document.duplicate_count} />
+                    </div>
                   </div>
-                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                    <ProcessingBadge status={document.processing_status} label={document.processing_status_label} />
-                    <ReviewBadge status={document.review_status} label={document.review_status_label} />
-                    <ValidationBadge status={document.validation_status} label={document.validation_status_label} />
-                    {document.issue_count > 0 ? (
-                      <span
-                        className={`inline-flex items-center gap-1 text-[12px] ${document.critical_count > 0 ? "text-danger" : "text-warning"}`}
-                      >
-                        {document.critical_count > 0 ? <AlertTriangle className="size-2.5" /> : null}
-                        {document.issue_count} issue{document.issue_count === 1 ? "" : "s"}
-                        {document.critical_count > 0 ? ` · ${document.critical_count} critical` : ""}
-                      </span>
-                    ) : null}
-                    {document.duplicate_count > 0 ? (
-                      <span className="inline-flex items-center gap-0.5 text-[12px] text-warning">
-                        <CopyCheck className="size-2.5" /> {document.duplicate_count} duplicate
-                        {document.duplicate_count === 1 ? "" : "s"}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-2 text-[12.5px] text-muted">
-                    Received <LocalTime value={document.created_at} /> · <span className="font-mono">{shortId(document.id, 6)}</span>
-                  </p>
-                </Link>
+                </li>
               ))}
-            </div>
-            <div className="hidden overflow-x-auto sm:block">
-              <table className="w-full min-w-[1040px] border-collapse text-left">
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[700px] border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-line bg-paper-deep/35 text-[12px] text-muted">
-                    <th className="px-4 py-2.5 font-semibold">Document</th>
-                    <th className="px-3 py-2.5 font-semibold">Vendor / number</th>
-                    <th className="px-3 py-2.5 font-semibold">Document date</th>
-                    <th className="px-3 py-2.5 text-right font-semibold">Total</th>
-                    <th className="px-3 py-2.5 font-semibold">Processing</th>
-                    <th className="px-3 py-2.5 font-semibold">Review</th>
-                    <th className="px-3 py-2.5 font-semibold">Validation</th>
-                    <th className="px-3 py-2.5 text-right font-semibold">Received</th>
-                    <th className="w-10 px-3 py-2.5" />
+                  <tr className="border-b border-line text-[12.5px] text-muted">
+                    <th className="py-2.5 pl-5 pr-3 font-medium">Document</th>
+                    <th className="hidden px-3 py-2.5 font-medium xl:table-cell">Type</th>
+                    <th className="hidden px-3 py-2.5 font-medium xl:table-cell">Dated</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Total</th>
+                    <th className="py-2.5 pl-6 pr-3 font-medium">Status</th>
+                    <th className="px-3 py-2.5 font-medium">Checks</th>
+                    <th className="py-2.5 pl-3 pr-5 text-right font-medium">Received</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line/80">
+                <tbody className="divide-y divide-line">
                   {data.items.map((document) => (
-                    <tr key={document.id} className="group transition-colors hover:bg-surface/30">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5">
+                    <tr key={document.id} className="row-link transition-colors hover:bg-surface-muted">
+                      <td className="w-full max-w-0 py-2.5 pl-5 pr-3">
+                        <div className="flex items-center gap-3">
                           <FileTypeIcon filename={document.filename} />
                           <div className="min-w-0">
                             <Link
                               href={`/app/documents/${document.id}`}
-                              className="block max-w-[210px] truncate text-[13.5px] font-medium text-ink group-hover:text-accent"
+                              className="row-target block truncate text-[14px] font-medium text-ink"
                             >
                               {document.filename}
                             </Link>
-                            <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
-                              <span className="rounded bg-paper-deep px-1 py-0.5 font-mono text-[11.5px]">
-                                {shortId(document.id, 6)}
-                              </span>
-                              {document.duplicate_count > 0 ? (
-                                <span className="inline-flex items-center gap-0.5 text-warning">
-                                  <CopyCheck className="size-2.5" /> {document.duplicate_count}
-                                </span>
-                              ) : null}
-                            </span>
+                            <p className="truncate text-[12.5px] text-muted">
+                              {document.vendor_name ?? "Vendor not found"}
+                              {document.document_number ? `, ${document.document_number}` : ""}
+                            </p>
                           </div>
                         </div>
                       </td>
-                      <td className="px-3 py-3">
-                        <p className="max-w-[180px] truncate text-[13px] text-ink-soft">
-                          {document.vendor_name ?? "—"}
-                        </p>
-                        <p className="mt-0.5 max-w-[180px] truncate font-mono text-[12px] text-muted">
-                          {document.document_number ?? "No number"}
-                        </p>
+                      <td className="hidden whitespace-nowrap px-3 py-2.5 text-[13px] text-muted xl:table-cell">
+                        {document.document_type_label}
                       </td>
-                      <td className="px-3 py-3 text-[13px] text-muted">{formatDate(document.document_date)}</td>
-                      <td className="px-3 py-3 text-right">
-                        <p className="text-[13px] font-medium numeric text-ink">
-                          {formatMoney(document.total_amount, document.currency)}
-                        </p>
-                        <p className="text-[12px] text-muted">{document.document_type_label}</p>
+                      <td className="numeric hidden whitespace-nowrap px-3 py-2.5 text-[13px] text-muted xl:table-cell">
+                        {formatDate(document.document_date)}
                       </td>
-                      <td className="px-3 py-3">
-                        <ProcessingBadge
-                          status={document.processing_status}
-                          label={document.processing_status_label}
-                        />
+                      <td className="numeric whitespace-nowrap px-3 py-2.5 text-right text-[13.5px] font-medium text-ink">
+                        {formatMoney(document.total_amount, document.currency)}
                       </td>
-                      <td className="px-3 py-3">
-                        <ReviewBadge status={document.review_status} label={document.review_status_label} />
+                      <td className="py-2.5 pl-6 pr-3">
+                        <DocumentStatus document={document} />
                       </td>
-                      <td className="px-3 py-3">
-                        <div className="flex flex-col items-start gap-1">
-                          <ValidationBadge
-                            status={document.validation_status}
-                            label={document.validation_status_label}
-                          />
-                          {document.issue_count > 0 ? (
-                            <span
-                              className={`inline-flex items-center gap-1 text-[12px] ${document.critical_count > 0 ? "text-danger" : "text-warning"}`}
-                            >
-                              {document.critical_count > 0 ? (
-                                <AlertTriangle className="size-2.5" />
-                              ) : null}
-                              {document.issue_count} issue{document.issue_count === 1 ? "" : "s"}
-                              {document.critical_count > 0 ? ` · ${document.critical_count} critical` : ""}
-                            </span>
-                          ) : null}
-                        </div>
+                      <td className="px-3 py-2.5">
+                        <span className="flex items-center gap-3">
+                          <DocumentChecks document={document} />
+                          <Duplicates count={document.duplicate_count} />
+                        </span>
                       </td>
-                      <td className="px-3 py-3 text-right text-[12.5px] text-muted">
+                      <td className="whitespace-nowrap py-2.5 pl-3 pr-5 text-right text-[12.5px] text-muted">
                         <LocalTime value={document.created_at} />
-                      </td>
-                      <td className="px-3 py-3">
-                        <Link
-                          href={`/app/documents/${document.id}`}
-                          className="focus-ring inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
-                          aria-label={`Open ${document.filename}`}
-                        >
-                          <ChevronRight className="size-3.5" />
-                        </Link>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="flex flex-col gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 border-t border-line px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-[12.5px] text-muted">
                 Showing{" "}
                 <span className="font-medium text-ink-soft">
@@ -288,26 +225,20 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
               <Pagination page={data.page} totalPages={data.total_pages} params={params} />
             </div>
           </div>
-
-          {data.items.some((item) => item.processing_status === "failed") ? (
-            <Alert
-              tone="warning"
-              icon={<AlertTriangle />}
-              title="Some processing runs failed"
-              action={
-                <Button asChild size="sm" variant="secondary">
-                  <Link href="/app/documents?processing=failed">
-                    Open failures <ArrowUpRight />
-                  </Link>
-                </Button>
-              }
-            >
-              Open a failed document to see why, and try again from there.
-            </Alert>
-          ) : null}
-        </>
       ) : null}
     </div>
+  );
+}
+
+function Duplicates({ count }: { count: number }) {
+  if (count === 0) return null;
+  const label = `${count} possible duplicate${count === 1 ? "" : "s"}`;
+  return (
+    <span className="inline-flex items-center gap-1 text-[13px] text-warning" title={label}>
+      <CopyCheck className="size-3.5" aria-hidden />
+      <span aria-hidden>{count}</span>
+      <span className="sr-only">{label}</span>
+    </span>
   );
 }
 

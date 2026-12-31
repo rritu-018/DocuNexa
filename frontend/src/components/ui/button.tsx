@@ -5,7 +5,7 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "focus-ring inline-flex max-w-full select-none items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px motion-reduce:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "focus-ring inline-flex max-w-full select-none items-center justify-center gap-2 whitespace-nowrap rounded-(--radius-control) text-sm font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 active:translate-y-px motion-reduce:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0 [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -23,8 +23,8 @@ const buttonVariants = cva(
         sm: "h-9 px-3 text-[14px] sm:h-8 [&_svg]:size-3.5",
         md: "h-10 px-4 [&_svg]:size-4",
         lg: "h-12 px-6 text-[16px] [&_svg]:size-4",
-        icon: "size-9 rounded-full [&_svg]:size-4",
-        "icon-sm": "size-9 rounded-full sm:size-8 [&_svg]:size-3.5",
+        icon: "size-9 [&_svg]:size-4",
+        "icon-sm": "size-9 sm:size-8 [&_svg]:size-3.5",
       },
     },
     defaultVariants: {

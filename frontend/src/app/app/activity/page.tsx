@@ -22,15 +22,14 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import { PageHeader, SectionHeading, Stat } from "@/components/app/page-header";
-import { ReviewBadge } from "@/components/app/status-badges";
+import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { ActivityResponse, AuditEvent } from "@/lib/api/types";
-import { humanizeAction } from "@/lib/utils";
+import { cn, humanizeAction } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -60,8 +59,6 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
   }
 
   const events = activity?.items ?? [];
-  const actors = new Set(events.map((event) => event.actor_name ?? "System")).size;
-  const entityTypes = new Set(events.map((event) => event.entity_type)).size;
   const hasMore = events.length === PAGE_SIZE;
   const groups = groupByDay(events);
 
@@ -69,7 +66,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
     <div className="space-y-5">
       <PageHeader
         title="Activity"
-        description="Every sign-in, upload, correction, approval, export and membership change is recorded. Events cannot be edited or deleted."
+        description="Everything people and DocuNexa did here. Events cannot be edited or deleted."
       />
 
       {error ? (
@@ -80,18 +77,6 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
 
       {activity ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Stat label="Events on this page" value={events.length} hint={`Page ${page} · ${PAGE_SIZE} per page`} icon={<History />} />
-            <Stat label="People involved" value={actors} hint="Distinct actors in this window" icon={<Users />} />
-            <Stat label="Record types" value={entityTypes} hint="Distinct entity kinds touched" icon={<Building2 />} />
-          </div>
-
-          <Alert tone="neutral" title="Audit integrity">
-            Audit rows are written inside the same database transaction as the change they describe,
-            and a database trigger rejects updates and deletes. Metadata such as override reasons and
-            waived counts is preserved with the acting user.
-          </Alert>
-
           {events.length === 0 ? (
             <EmptyState
               icon={<History />}
@@ -116,36 +101,20 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
               }
             />
           ) : (
-            <Card className="overflow-hidden">
-              <CardHeader className="border-b border-line pb-3">
-                <SectionHeading
-                  title="Event stream"
-                  description="Newest first. Times are shown in your local timezone."
-                />
-              </CardHeader>
-              <CardContent className="space-y-6 p-0">
-                {groups.map((group) => (
-                  <div key={group.day} className="px-5 pt-5 first:pt-4">
-                    <div className="sticky top-16 z-10 -mx-5 mb-3 flex items-center gap-2 bg-surface px-5 py-1.5">
-                      <span className="text-[12px] font-semibold text-muted">
-                        {group.label}
-                      </span>
-                      <span className="h-px flex-1 bg-line" />
-                      <span className="text-[12px] text-muted">{group.events.length} event{group.events.length === 1 ? "" : "s"}</span>
-                    </div>
-                    <ol className="relative space-y-0">
-                      {group.events.map((event, index) => (
-                        <ActivityRow
-                          key={event.id}
-                          event={event}
-                          isLast={index === group.events.length - 1}
-                        />
+            <div className="space-y-6">
+              {groups.map((group) => (
+                <section key={group.day}>
+                  <h2 className="mb-2 text-[13.5px] font-semibold text-ink">{group.label}</h2>
+                  <Card>
+                    <ol className="divide-y divide-line">
+                      {group.events.map((event) => (
+                        <ActivityRow key={event.id} event={event} />
                       ))}
                     </ol>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
+                  </Card>
+                </section>
+              ))}
+            </div>
           )}
 
           {events.length > 0 ? (
@@ -185,7 +154,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
   );
 }
 
-function ActivityRow({ event, isLast }: { event: AuditEvent; isLast: boolean }) {
+function ActivityRow({ event }: { event: AuditEvent }) {
   const href = entityHref(event);
   const reason =
     typeof event.metadata?.reason === "string"
@@ -196,42 +165,35 @@ function ActivityRow({ event, isLast }: { event: AuditEvent; isLast: boolean }) 
   const detail = detailLine(event);
 
   return (
-    <li className="group relative flex gap-3 rounded-lg pb-5 transition-colors last:pb-0 hover:bg-paper-deep/20">
-      {!isLast ? <span className="absolute left-[13px] top-8 h-full w-px bg-line" aria-hidden /> : null}
-      <span className="relative z-10 mt-0.5 flex size-[27px] shrink-0 items-center justify-center rounded-full border border-line bg-paper text-muted [&_svg]:size-3">
+    <li
+      className={cn(
+        "flex items-start gap-3 px-5 py-2.5 text-[13px]",
+        href && "row-link transition-colors hover:bg-surface-muted",
+      )}
+    >
+      <span className="mt-0.5 shrink-0 text-muted [&_svg]:size-4" aria-hidden>
         {actionIcon(event.action)}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[14px] font-medium text-ink-soft">{humanizeAction(event.action)}</p>
-          <span className="text-[12px] text-muted">
-            <LocalTime value={event.created_at} />
-          </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {href ? (
+            <Link href={href} className="row-target text-[14px] font-medium text-ink">
+              {humanizeAction(event.action)}
+            </Link>
+          ) : (
+            <span className="text-[14px] font-medium text-ink">{humanizeAction(event.action)}</span>
+          )}
+          {detail}
         </div>
-        <p className="mt-0.5 text-[12.5px] text-muted">
-          {event.actor_name ?? "System"} · <span className="font-mono text-[12px]">{event.action}</span>
-          <span className="text-line-strong"> · </span>
-          <span className="capitalize">{event.entity_type}</span>
+        {reason ? <p className="mt-1 leading-relaxed text-ink-soft">“{reason}”</p> : null}
+        <p className="text-muted sm:hidden">
+          {event.actor_name ?? "System"}, <LocalTime value={event.created_at} />
         </p>
-        {detail ? (
-          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-ink-soft">
-            {detail}
-          </p>
-        ) : null}
-        {reason ? (
-          <p className="mt-1.5 rounded border border-line bg-paper-deep/40 px-2 py-1.5 text-[12.5px] italic leading-relaxed text-ink-soft">
-            “{reason}”
-          </p>
-        ) : null}
-        {href ? (
-          <Link
-            href={href}
-            className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
-          >
-            Open record <ArrowRight className="size-2.5" />
-          </Link>
-        ) : null}
       </div>
+      <span className="hidden w-40 shrink-0 truncate pt-px text-muted sm:block">{event.actor_name ?? "System"}</span>
+      <span className="hidden w-32 shrink-0 pt-px text-right text-muted sm:block">
+        <LocalTime value={event.created_at} />
+      </span>
     </li>
   );
 }
@@ -242,7 +204,7 @@ function detailLine(event: AuditEvent) {
 
   if (typeof metadata.waived_count === "number" && metadata.waived_count > 0) {
     pieces.push(
-      <Badge key="waived" variant="warning" className="py-0 text-[11.5px]">
+      <Badge key="waived" variant="warning">
         {metadata.waived_count} critical waived
       </Badge>,
     );
@@ -250,29 +212,29 @@ function detailLine(event: AuditEvent) {
   if (typeof metadata.from === "string" && typeof metadata.to === "string") {
     pieces.push(
       <span key="role" className="inline-flex items-center gap-1">
-        <ReviewBadge status="in_review" label={String(metadata.from)} />
-        <ArrowRight className="size-2.5 text-muted" />
-        <ReviewBadge status="approved" label={String(metadata.to)} />
+        <Badge variant="outline" className="capitalize">{metadata.from}</Badge>
+        <ArrowRight className="size-3 text-muted" />
+        <Badge variant="outline" className="capitalize">{metadata.to}</Badge>
       </span>,
     );
   }
   if (typeof metadata.status === "string") {
     pieces.push(
-      <Badge key="status" variant="outline" className="py-0 text-[11.5px] capitalize">
+      <Badge key="status" variant="outline" className="capitalize">
         {metadata.status.replace(/_/g, " ")}
       </Badge>,
     );
   }
   if (typeof metadata.format === "string") {
     pieces.push(
-      <Badge key="format" variant="outline" className="py-0 text-[11.5px] uppercase">
+      <Badge key="format" variant="outline" className="uppercase">
         {metadata.format}
       </Badge>,
     );
   }
   if (typeof metadata.role === "string" && typeof metadata.to !== "string") {
     pieces.push(
-      <Badge key="member-role" variant="outline" className="py-0 text-[11.5px] capitalize">
+      <Badge key="member-role" variant="outline" className="capitalize">
         {metadata.role}
       </Badge>,
     );
@@ -293,7 +255,7 @@ function detailLine(event: AuditEvent) {
   }
   if (typeof metadata.override === "boolean" && metadata.override === true) {
     pieces.push(
-      <Badge key="override" variant="danger" className="py-0 text-[11.5px]">
+      <Badge key="override" variant="danger">
         override
       </Badge>,
     );

@@ -1,24 +1,16 @@
 "use client";
 
 import { LocalTime } from "@/components/local-time";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock3,
-  Download,
-  FileSpreadsheet,
-  RefreshCw,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { Download, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, api, errorMessage } from "@/lib/api/client";
 import type { ExportRecord } from "@/lib/api/types";
 import { documentTypeOptions } from "@/lib/document-fields";
 import { outputFormatLabel, outputFormats } from "@/lib/output-formats";
+import { Status } from "@/components/app/status-badges";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -120,23 +112,6 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
     const timer = window.setInterval(() => router.refresh(), 4000);
     return () => window.clearInterval(timer);
   }, [hasActive, router]);
-
-  const stats = useMemo(() => {
-    return exports.reduce(
-      (accumulator, record) => {
-        if (record.status === "completed") {
-          accumulator.completed += 1;
-          accumulator.rows += record.row_count ?? 0;
-        } else if (record.status === "failed") {
-          accumulator.failed += 1;
-        } else {
-          accumulator.active += 1;
-        }
-        return accumulator;
-      },
-      { completed: 0, failed: 0, active: 0, rows: 0 },
-    );
-  }, [exports]);
 
   function currentFilters(): FiltersPayload | null {
     if (from && to && from > to) {
@@ -240,30 +215,21 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
         ) : null}
       </Dialog>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Completed" value={stats.completed} icon={<CheckCircle2 />} tone="good" />
-        <SummaryCard label="In progress" value={stats.active} icon={<Clock3 />} tone={stats.active > 0 ? "warn" : "default"} />
-        <SummaryCard label="Failed" value={stats.failed} icon={<AlertTriangle />} tone={stats.failed > 0 ? "bad" : "default"} />
-        <SummaryCard label="Documents exported" value={stats.rows} icon={<FileSpreadsheet />} />
-      </div>
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.15fr)] xl:items-start">
+      <div className="grid gap-4 lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)] lg:items-start">
         <Card>
           <CardHeader>
             <div>
               <CardTitle>New export</CardTitle>
-              <p className="mt-1 text-[13.5px] text-muted">Choose the file type and what to include.</p>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-start justify-between gap-4 rounded-lg border border-line bg-paper-deep/30 px-3.5 py-3">
+            <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
               <div>
                 <p className="text-[13.5px] font-medium text-ink">
-                  Approved only{approvedOnly ? "" : " — off"}
+                  Approved only
                 </p>
                 <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
-                  Include only documents with an approved review status. Turning this off includes
-                  unapproved, rejected and still-in-review records.
+                  Leave out documents that nobody has approved yet, or that were rejected.
                 </p>
               </div>
               <Switch
@@ -360,7 +326,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
             </div>
             {hasActive ? (
               <Badge variant="info" dot>
-                worker running
+                In progress
               </Badge>
             ) : null}
           </CardHeader>
@@ -429,7 +395,7 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
                         </Button>
                       ) : null}
                       {ready ? (
-                        <Button asChild size="sm">
+                        <Button asChild size="sm" variant="secondary">
                           <a href={`/api/v1/exports/${record.id}/download`}>
                             <Download /> Download
                           </a>
@@ -455,39 +421,11 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
         </Card>
       </div>
 
-      <Alert tone="neutral" icon={<Sparkles />} title="What is in the file">
+      <Alert tone="neutral" title="What is in the file">
         Documents with a request give exactly the values and tables you asked for. The others give the
         standard fields and line items. Your corrections are included. CSV puts each document on one
         row; Excel gives every kind of table its own sheet.
       </Alert>
-    </div>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  icon,
-  tone = "default",
-}: {
-  label: string;
-  value: number;
-  icon: ReactNode;
-  tone?: "default" | "good" | "warn" | "bad";
-}) {
-  const tones = {
-    default: "text-muted",
-    good: "text-success",
-    warn: "text-warning",
-    bad: "text-danger",
-  };
-  return (
-    <div className="rounded-xl border border-line bg-surface p-4">
-      <div className="flex items-center justify-between">
-        <p className="text-[12.5px] font-semibold text-muted">{label}</p>
-        <span className={`[&_svg]:size-4 ${tones[tone]}`}>{icon}</span>
-      </div>
-      <p className="mt-3 font-display text-[1.6rem] font-semibold leading-none numeric text-ink">{value}</p>
     </div>
   );
 }
@@ -501,8 +439,6 @@ function ExportStatus({ status }: { status: ExportRecord["status"] }) {
   };
   const entry = map[status];
   return (
-    <Badge variant={entry.variant} dot>
-      {entry.label}
-    </Badge>
+    <Status tone={entry.variant}>{entry.label}</Status>
   );
 }

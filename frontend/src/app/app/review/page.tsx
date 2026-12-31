@@ -1,26 +1,15 @@
 import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  ChevronRight,
-  CopyCheck,
-  FileStack,
-  Search,
-  ShieldCheck,
-  Upload,
-} from "lucide-react";
-import { PageHeader, SectionHeading, Stat } from "@/components/app/page-header";
-import { ProcessingBadge, ReviewBadge, ValidationBadge } from "@/components/app/status-badges";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight, CheckCircle2, FileStack, Search } from "lucide-react";
+import { PageHeader, SectionHeading } from "@/components/app/page-header";
+import { DocumentChecks, DocumentStatus, FileTypeIcon } from "@/components/app/status-badges";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { ReviewQueue } from "@/lib/api/types";
-import { formatDate, formatMoney, shortId } from "@/lib/utils";
+import { formatDate, formatMoney } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -52,44 +41,29 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Review queue"
-        description="Documents with data that needs checking. Open one to compare it with the file, fix values, and approve or reject it."
+        title="Review"
+        description="Compare each document with its data, fix what is wrong, then approve or reject it."
         actions={
-          <>
-            <Button asChild variant="secondary">
-              <Link href="/app/documents?processing=failed">
-                <AlertTriangle /> Failed runs
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link href="/app/documents/upload">
-                <Upload /> Upload
-              </Link>
-            </Button>
-          </>
+          <form action="/app/review" method="get" role="search" className="flex items-center gap-2 sm:w-80">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
+              <Input
+                name="search"
+                defaultValue={search}
+                placeholder="Search the queue"
+                className="h-10 border-line pl-9 text-[13.5px]"
+                aria-label="Search the review queue"
+                enterKeyHint="search"
+              />
+            </div>
+            {search ? (
+              <Button asChild variant="ghost">
+                <Link href="/app/review">Clear</Link>
+              </Button>
+            ) : null}
+          </form>
         }
       />
-
-      <form action="/app/review" method="get" className="flex items-center gap-2">
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-          <Input
-            name="search"
-            defaultValue={search}
-            placeholder="Filter this queue by vendor, number or filename…"
-            className="h-9 pl-9 text-[14px]"
-            aria-label="Search the review queue"
-          />
-        </div>
-        <Button type="submit" size="sm" variant="secondary">
-          Search
-        </Button>
-        {search ? (
-          <Button asChild size="sm" variant="ghost">
-            <Link href="/app/review">Clear</Link>
-          </Button>
-        ) : null}
-      </form>
 
       {error ? (
         <Alert tone="danger" title="Could not load the queue">
@@ -99,105 +73,51 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
 
       {queue ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat
-              label="Awaiting review"
-              value={queue.pending}
-              hint="Review required and not yet decided"
-              icon={<ShieldCheck />}
-              tone={queue.pending > 0 ? "warn" : "good"}
-            />
-            <Stat
-              label="In review"
-              value={queue.in_review}
-              hint="A correction has started the review"
-              icon={<ChevronRight />}
-            />
-            <Stat
-              label="Failed processing"
-              value={queue.failed}
-              hint="Retry from the document view"
-              icon={<AlertTriangle />}
-              tone={queue.failed > 0 ? "bad" : "default"}
-            />
-            <Stat
-              label="In this queue"
-              value={queue.total}
-              hint={search ? "Matching the current search" : "All open review cases"}
-              icon={<FileStack />}
-            />
-          </div>
-
           {focus ? (
-            <Card className="overflow-hidden border-line-strong/80">
-              <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant="accent" dot>
-                      Next case
-                    </Badge>
-                    <ProcessingBadge
-                      status={focus.processing_status}
-                      label={focus.processing_status_label}
-                    />
-                    <ReviewBadge status={focus.review_status} label={focus.review_status_label} />
-                    <ValidationBadge
-                      status={focus.validation_status}
-                      label={focus.validation_status_label}
-                    />
+            <Card>
+              <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-start gap-4">
+                  <FileTypeIcon filename={focus.filename} className="h-12 w-10.5 text-[12px]" />
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium text-warning">Next to review</p>
+                    <h2 className="mt-0.5 truncate font-display text-[1.375rem] font-semibold! leading-8 text-ink">
+                      {focus.vendor_name ?? focus.filename}
+                    </h2>
+                    <p className="text-[13.5px] text-muted">
+                      {[
+                        focus.document_type_label,
+                        focus.document_number,
+                        focus.document_date ? formatDate(focus.document_date) : null,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
                   </div>
-                  <h2 className="mt-3 max-w-2xl truncate font-display text-2xl font-semibold tracking-[-0.025em] text-ink">
-                    {focus.vendor_name ?? focus.filename}
-                  </h2>
-                  <p className="mt-1.5 text-[13.5px] text-muted">
-                    {focus.document_type_label}
-                    {focus.document_number ? ` · ${focus.document_number}` : ""}
-                    {focus.document_date ? ` · ${formatDate(focus.document_date)}` : ""}
-                  </p>
-                  <p className="mt-3 text-[22px] font-medium numeric tracking-[-0.02em] text-ink">
-                    {formatMoney(focus.total_amount, focus.currency)}
-                  </p>
-                  <p className="mt-1 max-w-lg text-[12.5px] leading-relaxed text-muted">
-                    Received <LocalTime value={focus.created_at} />
-                    {focus.uploaded_by_name ? ` from ${focus.uploaded_by_name}` : ""} · ref{" "}
-                    <span className="font-mono">{shortId(focus.id)}</span>
-                  </p>
                 </div>
-                <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
+                <div className="flex shrink-0 items-center justify-between gap-6">
+                  <span className="numeric font-display text-[1.375rem] text-ink">
+                    {formatMoney(focus.total_amount, focus.currency)}
+                  </span>
                   <Button asChild>
-                    <Link href={`/app/documents/${focus.id}`}>
-                      Open review <ArrowRight />
-                    </Link>
+                    <Link href={`/app/documents/${focus.id}`}>Open</Link>
                   </Button>
-                  {focus.duplicate_count > 0 ? (
-                    <span className="inline-flex items-center justify-center gap-1 text-[12.5px] text-warning">
-                      <CopyCheck className="size-3" /> {focus.duplicate_count} duplicate candidate
-                      {focus.duplicate_count === 1 ? "" : "s"}
-                    </span>
-                  ) : null}
                 </div>
               </div>
-              <div className="grid gap-px border-t border-line bg-line sm:grid-cols-3">
-                <QueueFact
-                  label="Validation issues"
-                  value={focus.issue_count === 0 ? "None open" : String(focus.issue_count)}
-                  danger={focus.critical_count > 0}
-                  hint={
-                    focus.critical_count > 0
-                      ? `${focus.critical_count} critical · blocks approval`
-                      : "Correct fields and re-run validation"
-                  }
-                />
-                <QueueFact
-                  label="Duplicates"
-                  value={focus.duplicate_count === 0 ? "None" : String(focus.duplicate_count)}
-                  hint="Decide under Duplicates"
-                />
-                <QueueFact
-                  label="Processing"
-                  value={focus.processing_status_label}
-                  hint={<>Updated <LocalTime value={focus.created_at} /></>}
-                />
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line px-5 py-3">
+                <DocumentStatus document={focus} />
+                <DocumentChecks document={focus} />
+                {focus.critical_count > 0 ? (
+                  <span className="text-[13px] text-muted">Critical issues block approval</span>
+                ) : null}
+                {focus.duplicate_count > 0 ? (
+                  <Link href="/app/duplicates" className="text-[13px] text-warning hover:underline">
+                    {focus.duplicate_count} possible duplicate{focus.duplicate_count === 1 ? "" : "s"}
+                  </Link>
+                ) : null}
+                <span className="text-[13px] text-muted sm:ml-auto">
+                  Received <LocalTime value={focus.created_at} />
+                  {focus.uploaded_by_name ? ` from ${focus.uploaded_by_name}` : ""}
+                </span>
               </div>
             </Card>
           ) : (
@@ -206,7 +126,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
               title={search ? "No cases match this search" : "The queue is clear"}
               description={
                 search
-                  ? "Try a different vendor, document number or filename. Search is applied by the API."
+                  ? "Try a different vendor, document number or filename."
                   : "Every processed document has a decision, or nothing needs review right now. New uploads land here automatically."
               }
               action={
@@ -226,159 +146,72 @@ export default async function ReviewPage({ searchParams }: { searchParams: Searc
           )}
 
           {remaining.length > 0 ? (
-            <Card className="overflow-hidden">
-              <CardHeader className="pb-3">
+            <Card>
+              <div className="px-5 pb-3 pt-4">
                 <SectionHeading
-                  title="Also waiting"
-                  description={`${remaining.length} more case${remaining.length === 1 ? "" : "s"} in this view`}
+                  title={`${remaining.length} more waiting`}
                   action={
-                    <Button asChild variant="ghost" size="sm">
-                      <Link href="/app/documents?needs_review=true">
-                        Full library <ArrowRight />
-                      </Link>
-                    </Button>
+                    <Link
+                      href="/app/documents?needs_review=true"
+                      className="focus-ring rounded text-[13px] font-medium text-accent hover:underline"
+                    >
+                      See in Documents
+                    </Link>
                   }
                 />
-              </CardHeader>
-              <div className="divide-y divide-line/80 sm:hidden">
+              </div>
+              <ul className="divide-y divide-line border-t border-line">
                 {remaining.map((item) => (
-                  <Link key={item.id} href={`/app/documents/${item.id}`} className="block min-w-0 px-4 py-3.5">
-                    <div className="flex items-start justify-between gap-3">
+                  <li
+                    key={item.id}
+                    className="row-link grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-2.5 transition-colors hover:bg-surface-muted md:grid-cols-[minmax(0,1fr)_auto_150px_130px_110px]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <FileTypeIcon filename={item.filename} />
                       <div className="min-w-0">
-                        <p className="truncate text-[14px] font-medium text-ink">{item.vendor_name ?? item.filename}</p>
-                        <p className="mt-0.5 truncate text-[13px] text-muted">
-                          {item.document_number ?? item.filename} · {item.document_type_label}
+                        <Link
+                          href={`/app/documents/${item.id}`}
+                          className="row-target block truncate text-[14px] font-medium text-ink"
+                        >
+                          {item.vendor_name ?? item.filename}
+                        </Link>
+                        <p className="truncate text-[12.5px] text-muted">
+                          {item.document_type_label}
+                          {item.document_number ? `, ${item.document_number}` : ""}
                         </p>
                       </div>
-                      <span className="shrink-0 text-right text-[14px] font-medium numeric text-ink">
-                        {formatMoney(item.total_amount, item.currency)}
-                      </span>
                     </div>
-                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                      <ReviewBadge status={item.review_status} label={item.review_status_label} />
-                      {item.issue_count > 0 ? (
-                        <span
-                          className={`inline-flex items-center gap-1 text-[12.5px] ${item.critical_count > 0 ? "text-danger" : "text-warning"}`}
-                        >
-                          {item.critical_count > 0 ? <AlertTriangle className="size-3" /> : null}
-                          {item.issue_count} issue{item.issue_count === 1 ? "" : "s"}
-                          {item.critical_count > 0 ? ` · ${item.critical_count} critical` : ""}
-                        </span>
-                      ) : (
-                        <span className="text-[12.5px] text-muted">No issues</span>
-                      )}
-                      <span className="text-[12.5px] text-muted"><LocalTime value={item.created_at} /></span>
-                    </div>
-                  </Link>
+                    <span className="numeric text-right text-[13.5px] font-medium text-ink">
+                      {formatMoney(item.total_amount, item.currency)}
+                    </span>
+                    <span className="pl-11 md:pl-4">
+                      <DocumentStatus document={item} />
+                    </span>
+                    <span className="text-right md:text-left">
+                      <DocumentChecks document={item} />
+                    </span>
+                    <span className="hidden text-right text-[12.5px] text-muted md:block">
+                      <LocalTime value={item.created_at} />
+                    </span>
+                  </li>
                 ))}
-              </div>
-              <div className="hidden overflow-x-auto sm:block">
-                <table className="w-full min-w-[760px] border-collapse text-left">
-                  <thead>
-                    <tr className="border-y border-line bg-paper-deep/30 text-[12px] text-muted">
-                      <th className="px-4 py-2.5 font-semibold">Document</th>
-                      <th className="px-3 py-2.5 font-semibold">Type</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">Total</th>
-                      <th className="px-3 py-2.5 font-semibold">Issues</th>
-                      <th className="px-3 py-2.5 font-semibold">State</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Received</th>
-                      <th className="w-10 px-3 py-2.5" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line/80">
-                    {remaining.map((item) => (
-                      <tr key={item.id} className="group transition-colors hover:bg-paper-deep/25">
-                        <td className="px-4 py-3">
-                          <Link
-                            href={`/app/documents/${item.id}`}
-                            className="block max-w-[260px] truncate text-[13.5px] font-medium text-ink group-hover:text-accent"
-                          >
-                            {item.vendor_name ?? item.filename}
-                          </Link>
-                          <p className="mt-0.5 max-w-[260px] truncate text-[12px] text-muted">
-                            {item.document_number ?? item.filename}
-                          </p>
-                        </td>
-                        <td className="px-3 py-3 text-[13px] text-muted">{item.document_type_label}</td>
-                        <td className="px-3 py-3 text-right text-[13px] font-medium numeric text-ink-soft">
-                          {formatMoney(item.total_amount, item.currency)}
-                        </td>
-                        <td className="px-3 py-3">
-                          {item.issue_count > 0 ? (
-                            <span
-                              className={`inline-flex items-center gap-1 text-[12.5px] ${item.critical_count > 0 ? "text-danger" : "text-warning"}`}
-                            >
-                              {item.critical_count > 0 ? <AlertTriangle className="size-3" /> : null}
-                              {item.issue_count}
-                              {item.critical_count > 0 ? ` · ${item.critical_count} critical` : ""}
-                            </span>
-                          ) : (
-                            <span className="text-[12.5px] text-muted">None</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-3">
-                          <ReviewBadge status={item.review_status} label={item.review_status_label} />
-                        </td>
-                        <td className="px-4 py-3 text-right text-[12.5px] text-muted">
-                          <LocalTime value={item.created_at} />
-                        </td>
-                        <td className="px-3 py-3">
-                          <Link
-                            href={`/app/documents/${item.id}`}
-                            className="focus-ring inline-flex size-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-paper-deep hover:text-ink"
-                            aria-label={`Review ${item.filename}`}
-                          >
-                            <ChevronRight className="size-3.5" />
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              </ul>
             </Card>
           ) : null}
 
           {queue.failed > 0 ? (
-            <Alert
-              tone="warning"
-              icon={<AlertTriangle />}
-              title="Failed runs are not in this queue"
-              action={
-                <Button asChild size="sm" variant="secondary">
-                  <Link href="/app/documents?processing=failed">
-                    Open failures <ArrowRight />
-                  </Link>
-                </Button>
-              }
-            >
-              These files couldn’t be read, so there is nothing to review. Open one to try again.
-            </Alert>
+            <p className="px-1 text-[13px] text-muted">
+              {queue.failed} file{queue.failed === 1 ? "" : "s"} could not be read, so there is nothing to review.{" "}
+              <Link
+                href="/app/documents?processing=failed"
+                className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+              >
+                Open to try again <ArrowRight className="size-3" />
+              </Link>
+            </p>
           ) : null}
         </>
       ) : null}
-    </div>
-  );
-}
-
-function QueueFact({
-  label,
-  value,
-  hint,
-  danger = false,
-}: {
-  label: string;
-  value: string;
-  hint: React.ReactNode;
-  danger?: boolean;
-}) {
-  return (
-    <div className="bg-surface px-5 py-3.5">
-      <p className="text-[12px] font-semibold text-muted">{label}</p>
-      <p className={`mt-1.5 text-[14px] font-medium ${danger ? "text-danger" : "text-ink"}`}>
-        {value}
-      </p>
-      <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{hint}</p>
     </div>
   );
 }

@@ -8,7 +8,6 @@ import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import type { Invite, Member, WorkspaceRole } from "@/lib/api/types";
 import { Avatar } from "@/components/ui/primitives";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -99,21 +98,8 @@ export function MembersManager({
     }
   }
 
-  const counts = members.reduce<Record<string, number>>((accumulator, member) => {
-    accumulator[member.role] = (accumulator[member.role] ?? 0) + 1;
-    return accumulator;
-  }, {});
-
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="dark">{counts.owner ?? 0} owner</Badge>
-        <Badge variant="info">{counts.admin ?? 0} admin{counts.admin === 1 ? "" : "s"}</Badge>
-        <Badge variant="neutral">{counts.member ?? 0} member{counts.member === 1 ? "" : "s"}</Badge>
-        <Badge variant="outline">{counts.reviewer ?? 0} reviewer{counts.reviewer === 1 ? "" : "s"}</Badge>
-        <span className="text-[13px] text-muted">Viewing as {viewerRole}</span>
-      </div>
-
       {invites ? <InvitePanel invites={invites} roles={assignableRoles} /> : null}
 
       <div className="overflow-hidden rounded-xl border border-line bg-surface">

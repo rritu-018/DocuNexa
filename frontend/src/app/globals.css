@@ -30,7 +30,9 @@
   --accent: oklch(44% 0.13 274);
   --rail: oklch(21% 0.016 268);
   --sidebar: oklch(99.5% 0.003 75);
-  --sidebar-width: 244px;
+  --sidebar-width: 232px;
+  --radius-control: 999px;
+  --radius-badge: 999px;
   --raised: oklch(99.5% 0.003 75);
   --raised-hover: oklch(96% 0.008 75);
   --raised-line: oklch(78% 0.012 75);
@@ -115,6 +117,18 @@
   --shadow-card: inset 0 1px 0 oklch(100% 0 0 / 0.04), 0 12px 28px -20px oklch(8% 0.02 268 / 0.8);
   --shadow-primary: inset 0 1px 0 oklch(100% 0 0 / 0.35), 0 6px 16px -8px oklch(66% 0.15 276 / 0.55);
   --shadow-raised: inset 0 1px 0 oklch(100% 0 0 / 0.07), 0 1px 2px oklch(8% 0.02 268 / 0.4);
+}
+
+/*
+ * Inside the app, surfaces are flat and controls have tight corners; the public
+ * pages keep their pills. Set on the root so dialogs and menus follow too.
+ */
+:root:has([data-app]) {
+  --radius-control: 0.5rem;
+  --radius-badge: 0.375rem;
+  --shadow-card: none;
+  --shadow-raised: none;
+  --shadow-primary: none;
 }
 
 /* Map palette onto Tailwind utilities (bg-brand, text-ink, shadow-lift, ...) */
@@ -388,8 +402,29 @@
 
 /* Sidebar nav: active item is marked by background only, no movement */
 .side-link[aria-current="page"] {
-  background: color-mix(in oklab, var(--accent) 16%, transparent);
+  --glyph-cell: var(--accent);
+  background: color-mix(in oklab, var(--ink) 9%, transparent);
   color: var(--ink);
+}
+
+/* A row whose first link covers all of it, so anywhere on the row opens it. */
+.row-link {
+  position: relative;
+}
+
+.row-target::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.row-target:focus-visible {
+  outline: none;
+}
+
+.row-link:has(.row-target:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 @media print {
