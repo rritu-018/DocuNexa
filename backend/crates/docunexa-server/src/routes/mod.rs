@@ -5,6 +5,7 @@ use axum::body::Body;
 use axum::http::{HeaderValue, header};
 use axum::response::Response;
 use chrono::{DateTime, Utc};
+use docunexa_core::extraction::money_text;
 use docunexa_core::models::{DocumentType, ProcessingStatus, ReviewStatus, Severity};
 use docunexa_core::validation::ValidationReport;
 use rust_decimal::Decimal;
@@ -38,7 +39,7 @@ pub fn api_router(config: &Config) -> Router<Arc<AppState>> {
 }
 
 pub fn money(value: Option<Decimal>) -> Option<String> {
-    value.map(|v| format!("{v:.2}"))
+    value.map(money_text)
 }
 
 pub fn processing_label(value: &str) -> String {
@@ -265,9 +266,9 @@ impl From<LineItemRow> for LineItemDto {
             position: l.position,
             description: l.description,
             quantity: l.quantity.map(|v| v.normalize().to_string()),
-            unit_price: l.unit_price.map(|v| format!("{v:.2}")),
+            unit_price: l.unit_price.map(money_text),
             tax_rate: l.tax_rate.map(|v| v.normalize().to_string()),
-            line_total: l.line_total.map(|v| format!("{v:.2}")),
+            line_total: l.line_total.map(money_text),
         }
     }
 }

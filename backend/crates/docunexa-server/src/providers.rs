@@ -446,10 +446,10 @@ impl DocumentExtractor for DeterministicExtractor {
             fields.retain(|f| f.field_key != "vendor_name");
         }
         for field in &mut fields {
-            if field.source_page.is_none() {
+            // Name a page only when the value is found on it, or there is just one.
+            if field.source_page.is_none() && pages.len() <= 1 {
                 field.source_page = Some(1);
             }
-            // Attach real page evidence when the value appears on a later page.
             if let (Some(value), Some(page)) = (
                 field.current_value.as_deref(),
                 pages.iter().find(|p| {

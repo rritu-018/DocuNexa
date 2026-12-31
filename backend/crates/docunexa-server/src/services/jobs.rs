@@ -87,30 +87,63 @@ pub async fn claim_job(pool: &PgPool, worker_id: &str) -> Result<Option<JobRow>,
     .await
 }
 
-/// Returns `true` when the job will be retried, `false` when it is terminal.
+/// Returns whether the job will be retried, or `None` when it is no longer this
+/// worker's to fail: it already finished, or its lease ran out and another
+/// worker has it. Its document or export is left alone then.
 pub async fn fail_job(
     pool: &PgPool,
     job: &JobRow,
     error_message: &str,
     retryable: bool,
-) -> Result<bool, ApiError> {
+) -> Result<Option<bool>, ApiError> {
     let mut tx = pool.begin().await?;
     let retry = retryable && job.attempt_count < job.max_attempts;
     let safe_error: String = error_message.chars().take(500).collect();
     let backoff_seconds = (5i64 * 2i64.pow((job.attempt_count.max(1) - 1) as u32)).min(300);
 
-    if retry {
+    let held = if retry {
         sqlx::query(
             "UPDATE processing_jobs
              SET status = 'queued', locked_at = NULL, locked_by = NULL, lease_expires_at = NULL,
                  available_at = now() + ($1 || ' seconds')::interval, last_error = $2
-             WHERE id = $3 AND status = 'running'",
+             WHERE id = $3 AND status = 'running' AND attempt_count = $4",
         )
         .bind(backoff_seconds.to_string())
         .bind(&safe_error)
         .bind(job.id)
+        .bind(job.attempt_count)
+        .execute(&mut *tx)
+        .await?
+    } else {
+        sqlx::query(
+            "UPDATE processing_jobs
+             SET status = 'failed', locked_at = NULL, locked_by = NULL, lease_expires_at = NULL,
+                 last_error = $1, completed_at = now()
+             WHERE id = $2 AND status = 'running' AND attempt_count = $3",
+        )
+        .bind(&safe_error)
+        .bind(job.id)
+        .bind(job.attempt_count)
+        .execute(&mut *tx)
+        .await?
+    };
+    if held.rows_affected() == 0 {
+        tx.rollback().await?;
+        return Ok(None);
+    }
+    if let Some(doc_id) = job.document_id {
+        // A crash can leave the run open.
+        sqlx::query(
+            "UPDATE extraction_runs
+             SET status = 'failed', completed_at = now(), safe_error_message = $1
+             WHERE document_id = $2 AND status = 'running' AND NOT is_shadow",
+        )
+        .bind(&safe_error)
+        .bind(doc_id)
         .execute(&mut *tx)
         .await?;
+    }
+    if retry {
         if let Some(doc_id) = job.document_id {
             sqlx::query(
                 "UPDATE documents SET processing_status = 'queued', processing_error = $1, updated_at = now()
@@ -135,16 +168,6 @@ pub async fn fail_job(
             .await?;
         }
     } else {
-        sqlx::query(
-            "UPDATE processing_jobs
-             SET status = 'failed', locked_at = NULL, locked_by = NULL, lease_expires_at = NULL,
-                 last_error = $1, completed_at = now()
-             WHERE id = $2",
-        )
-        .bind(&safe_error)
-        .bind(job.id)
-        .execute(&mut *tx)
-        .await?;
         if let Some(doc_id) = job.document_id {
             sqlx::query(
                 "UPDATE documents SET processing_status = 'failed', processing_error = $1, updated_at = now()
@@ -169,7 +192,7 @@ pub async fn fail_job(
         }
     }
     tx.commit().await?;
-    Ok(retry)
+    Ok(Some(retry))
 }
 
 pub async fn complete_job(conn: &mut PgConnection, job_id: Uuid) -> Result<(), sqlx::Error> {

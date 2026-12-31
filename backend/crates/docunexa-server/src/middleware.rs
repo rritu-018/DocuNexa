@@ -27,9 +27,9 @@ pub async fn request_context(mut request: Request, next: Next) -> Response {
 
     let start = Instant::now();
     metrics::HTTP_REQUESTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    metrics::HTTP_IN_FLIGHT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let in_flight = metrics::InFlight::start();
     let mut response = next.run(request).await;
-    metrics::HTTP_IN_FLIGHT.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+    drop(in_flight);
     let elapsed = start.elapsed().as_secs_f64() * 1000.0;
     metrics::observe_http_latency(elapsed);
     if response.status().is_server_error() || response.status() == StatusCode::TOO_MANY_REQUESTS {

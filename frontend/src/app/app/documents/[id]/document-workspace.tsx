@@ -33,11 +33,12 @@ import {
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import type { AuditEvent, DocumentDetail, FieldRecord } from "@/lib/api/types";
-import { fieldLabel, isEditableField, isRequestedField } from "@/lib/document-fields";
+import { documentTypeOptions, fieldLabel, isEditableField, isRequestedField } from "@/lib/document-fields";
 import { outputFormatLabel, outputFormats } from "@/lib/output-formats";
 import { parseRequestedValue } from "@/lib/extraction-request";
 import {
   formatDate,
+  formatFileSize,
   formatMoney,
   humanizeAction,
   shortId,
@@ -122,7 +123,12 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
     document.processing_status,
   );
   const isFailed = document.processing_status === "failed";
+  // Also when fields can be corrected: not while a run is active or has failed.
   const canDecide = ["completed", "review_required"].includes(document.processing_status);
+  const canValidate = canDecide && !isApproved;
+  // Every refresh signs a new link. Keeping the first one stops the preview from
+  // reloading, and losing its page, each time something is saved.
+  const [previewUrl] = useState(detail.file_url);
 
   useEffect(() => {
     if (!isProcessing) return;
@@ -140,6 +146,25 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
       toast.error("Action failed", { description: errorMessage(caught) });
     } finally {
       setAction(null);
+    }
+  }
+
+  /** Links expire after five minutes, so opening the file asks for a fresh one. */
+  async function openOriginal(event: React.MouseEvent) {
+    event.preventDefault();
+    // Opened before waiting, or the browser would block it as a pop-up.
+    const tab = window.open("", "_blank");
+    try {
+      const { url } = await api.get<{ url: string }>(`/api/v1/documents/${document.id}/file-url`);
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = url;
+      } else {
+        window.location.href = url;
+      }
+    } catch (caught) {
+      tab?.close();
+      toast.error("Could not open the file", { description: errorMessage(caught) });
     }
   }
 
@@ -257,7 +282,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 variant="secondary"
                 size="sm"
                 onClick={() => setRejectOpen(true)}
-                disabled={!detail.can_approve && document.review_status !== "rejected"}
+                disabled={!detail.can_approve}
                 title={!detail.can_approve ? "Your role cannot reject documents" : undefined}
               >
                 Reject
@@ -292,7 +317,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuItem asChild>
-                  <a href={detail.file_url} target="_blank" rel="noreferrer">
+                  <a href={detail.file_url} onClick={openOriginal} target="_blank" rel="noreferrer">
                     <ExternalLink /> Open file in new tab
                   </a>
                 </DropdownMenuItem>
@@ -304,7 +329,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                       "Validation re-run",
                     )
                   }
-                  disabled={isProcessing || action === "validate"}
+                  disabled={!canValidate || action === "validate"}
                 >
                   <RefreshCw /> Re-run validation
                 </DropdownMenuItem>
@@ -399,10 +424,10 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
               </div>
               <div className="flex items-center gap-1">
                 <span className="mr-1 hidden text-[12px] text-muted sm:inline">
-                  {(document.file_size_bytes / 1024).toFixed(0)} KB
+                  {formatFileSize(document.file_size_bytes)}
                 </span>
                 <Button asChild variant="ghost" size="icon-sm" aria-label="Open file in a new tab">
-                  <a href={detail.file_url} target="_blank" rel="noreferrer">
+                  <a href={detail.file_url} onClick={openOriginal} target="_blank" rel="noreferrer">
                     <ExternalLink className="size-3.5" />
                   </a>
                 </Button>
@@ -412,7 +437,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
               {isImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={detail.file_url}
+                  src={previewUrl}
                   alt={`Scanned document ${document.filename}`}
                   className="mx-auto h-full max-w-full rounded-sm bg-light object-contain shadow-sm"
                 />
@@ -425,7 +450,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                 />
               ) : (
                 <iframe
-                  src={`${detail.file_url}#navpanes=0`}
+                  src={`${previewUrl}#navpanes=0`}
                   title={`Preview of ${document.filename}`}
                   className="h-full w-full rounded-sm border-0 bg-light shadow-sm"
                 />
@@ -433,7 +458,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
             </div>
             <div className="flex items-center justify-between border-t border-line/80 bg-surface px-3 py-2 text-[12px] text-muted">
               <span>Private preview · signed link expires in minutes</span>
-              <a href={detail.file_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
+              <a href={detail.file_url} onClick={openOriginal} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
                 <Download className="size-3" /> Open original
               </a>
             </div>
@@ -489,7 +514,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                       key={field.id}
                       field={field}
                       onEdit={() => setEditField(field)}
-                      editable
+                      editable={canDecide}
                       currency={null}
                     />
                   ))}
@@ -509,7 +534,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                     key={field.id}
                     field={field}
                     onEdit={() => setEditField(field)}
-                    editable={isEditableField(field.field_key)}
+                    editable={canDecide && isEditableField(field.field_key)}
                     currency={document.currency}
                   />
                 ))}
@@ -557,7 +582,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                       "Validation re-run",
                     )
                   }
-                  disabled={isProcessing}
+                  disabled={!canValidate}
                 >
                   <RefreshCw /> Re-run
                 </Button>
@@ -627,7 +652,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    if (field && isEditableField(field.field_key)) setEditField(field);
+                                    if (field && canDecide && isEditableField(field.field_key)) setEditField(field);
                                     else setTab("fields");
                                   }}
                                   className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
@@ -742,7 +767,8 @@ function FieldRow({
   currency: string | null;
 }) {
   const confidence = field.confidence;
-  const lowConfidence = confidence !== null && confidence < 0.65;
+  // Decided by the server, which knows the threshold set for this workspace.
+  const lowConfidence = field.validation_messages.some((issue) => issue.rule_id === "CONF_LOW");
   const requestedValue =
     isRequestedField(field.field_key) && field.current_value
       ? parseRequestedValue(field.current_value)
@@ -750,7 +776,10 @@ function FieldRow({
   const isAmount = ["subtotal", "tax_amount", "total_amount"].includes(field.field_key);
   const displayValue = isAmount && field.current_value
     ? formatMoney(field.current_value, currency)
-    : field.current_value;
+    : field.field_key === "document_type"
+      ? (documentTypeOptions.find((option) => option.value === field.current_value)?.label ??
+        field.current_value)
+      : field.current_value;
 
   return (
     <div className="group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-4 py-2.5 transition-colors hover:bg-paper-deep/20">
@@ -764,8 +793,8 @@ function FieldRow({
               human edit
             </span>
           ) : null}
-          {field.validation_status === "invalid" ? (
-            <span className="text-[11px] text-danger">invalid</span>
+          {["error", "critical"].includes(field.validation_status) ? (
+            <span className="text-[11px] text-danger">needs correction</span>
           ) : null}
         </div>
         {requestedValue?.kind === "table" ? (
@@ -829,7 +858,7 @@ function FieldRow({
           <button
             type="button"
             onClick={onEdit}
-            className="rounded p-1 text-muted opacity-0 transition-opacity hover:bg-paper-deep hover:text-ink group-hover:opacity-100 focus:opacity-100"
+            className="rounded p-1 text-muted opacity-0 transition-opacity hover:bg-paper-deep hover:text-ink group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
             aria-label={`Correct ${fieldLabel(field.field_key, field.label)}`}
           >
             <Pencil className="size-3" />
@@ -895,7 +924,7 @@ function DocumentDetails({ detail }: { detail: DocumentDetail }) {
     ["Purchase order", document.purchase_order_number ?? "—"],
     ["Payment terms", document.payment_terms ?? "—"],
     ["MIME type", document.mime_type],
-    ["File size", `${(document.file_size_bytes / 1024).toFixed(1)} KB`],
+    ["File size", formatFileSize(document.file_size_bytes)],
     ["Provider", document.provider ?? "—"],
     ["Provider model", document.provider_model ?? "—"],
     ["Read on", <LocalTime key="processed" value={document.processed_at} exact />],

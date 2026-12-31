@@ -21,7 +21,10 @@ export async function serverApi<T>(path: string, init: RequestInit = {}): Promis
 
   let response: Response;
   try {
-    const apiBase = process.env.DOCUNEXA_API_URL ?? "http://127.0.0.1:8080";
+    const apiBase = (process.env.DOCUNEXA_API_URL || "http://127.0.0.1:8080").replace(
+      /\/+$/,
+      "",
+    );
     response = await fetch(`${apiBase}${path}`, {
       ...init,
       headers: {

@@ -7,39 +7,62 @@ use serde_json::Value;
 
 use crate::models::{ConfidenceBasis, DocumentType, Extraction, FieldValue, LineItem, Party};
 
+/// Goes by the document's title: the type named first wins, so an invoice that
+/// mentions a purchase order or a receipt further down is still an invoice.
+/// "Purchase order number" is a reference to another document, not a title, and
+/// only counts when nothing else names a type.
 pub fn classify(text: &str) -> DocumentType {
-    let lower = text.to_lowercase();
-    if lower.contains("credit note") || lower.contains("credit memo") {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        Regex::new(
+            r"(?i)(credit\s+(?:note|memo)|purchase\s+order|receipt|invoice)(\s*(?:number|no\b|#|:))?",
+        )
+        .expect("document type regex")
+    });
+    let mut reference = None;
+    let mut title = None;
+    for caps in re.captures_iter(text) {
+        let name = caps[1].to_lowercase();
+        if name.starts_with("purchase") && caps.get(2).is_some() {
+            reference = Some(name);
+            continue;
+        }
+        title = Some(name);
+        break;
+    }
+    let Some(name) = title.or(reference) else {
+        return DocumentType::Unknown;
+    };
+    if name.starts_with("credit") {
         DocumentType::CreditNote
-    } else if lower.contains("purchase order") {
+    } else if name.starts_with("purchase") {
         DocumentType::PurchaseOrder
-    } else if lower.contains("receipt") {
+    } else if name == "receipt" {
         DocumentType::Receipt
-    } else if lower.contains("sales invoice") || lower.contains("tax invoice") {
-        DocumentType::SalesInvoice
-    } else if lower.contains("invoice") {
-        DocumentType::SupplierInvoice
     } else {
-        DocumentType::Unknown
+        let lower = text.to_lowercase();
+        if lower.contains("sales invoice") || lower.contains("tax invoice") {
+            DocumentType::SalesInvoice
+        } else {
+            DocumentType::SupplierInvoice
+        }
     }
 }
 
-/// Currency codes that DocuNexa recognizes as ISO 4217 three-letter codes.
-pub const CURRENCY_CODES: &[&str; 22] = &[
-    "USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF", "JPY", "INR", "SGD", "HKD", "SEK", "NOK",
-    "DKK", "PLN", "ZAR", "AED", "BRL", "MXN", "PLN", "CZK", "TRY",
+/// ISO 4217 codes that DocuNexa recognizes in document text.
+pub const CURRENCY_CODES: [&str; 22] = [
+    "USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF", "JPY", "CNY", "INR", "SGD", "HKD", "SEK",
+    "NOK", "DKK", "PLN", "ZAR", "AED", "BRL", "MXN", "CZK", "TRY",
 ];
-
-/// Regex to match currency codes as whole words in document text.
-/// Generated from `CURRENCY_CODES` above to avoid list divergence.
-pub const CURRENCY_RE: &str = r"\b(USD|EUR|GBP|CAD|AUD|NZD|CHF|JPY|INR|SGD|HKD|SEK|NOK|DKK|PLN|ZAR|AED|BRL|MXN|PLN|CZK|TRY)\b";
 
 /// Regex to parse line item format: "item description | quantity | unit_price | line_total"
 pub const LINE_ITEM_RE: &str = r"^\s*(?:item|line)?\s*[:\-]?\s*(.+?)\s*\|\s*([0-9][0-9.,]*)\s*\|\s*([0-9][0-9.,]*)\s*\|\s*([0-9][0-9.,]*)\s*$";
 
 fn currency_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(CURRENCY_RE).expect("currency regex"))
+    RE.get_or_init(|| {
+        Regex::new(&format!(r"\b({})\b", CURRENCY_CODES.join("|"))).expect("currency regex")
+    })
 }
 
 fn line_item_re() -> &'static Regex {
@@ -47,14 +70,15 @@ fn line_item_re() -> &'static Regex {
     RE.get_or_init(|| Regex::new(LINE_ITEM_RE).expect("line item regex"))
 }
 
+/// At least two decimals, and every further one the document has.
+pub fn money_text(value: Decimal) -> String {
+    let value = value.normalize();
+    format!("{value:.*}", value.scale().max(2) as usize)
+}
+
 /// Parse a money string without ever using floating point. Returns `None`
 /// rather than guessing when the value is not a single well-formed number.
 pub fn parse_amount(input: &str) -> Option<Decimal> {
-    const CURRENCY_CODES: [&str; 21] = [
-        "USD", "EUR", "GBP", "INR", "CAD", "AUD", "JPY", "CHF", "CNY", "SEK", "NOK", "DKK", "NZD",
-        "SGD", "HKD", "ZAR", "BRL", "MXN", "PLN", "CZK", "TRY",
-    ];
-
     let mut s = input.trim().to_string();
     if s.is_empty() {
         return None;
@@ -70,19 +94,17 @@ pub fn parse_amount(input: &str) -> Option<Decimal> {
     }
 
     // Strip a trailing or leading ISO currency code when it is a separate token.
-    for code in CURRENCY_CODES {
-        if s.len() > code.len() {
-            let head = s[..code.len()].to_uppercase();
-            let tail = s[s.len() - code.len()..].to_uppercase();
-            if head == code && s[code.len()..].starts_with(|c: char| c.is_whitespace()) {
-                s = s[code.len()..].trim_start().to_string();
-                break;
-            }
-            if tail == code && s[..s.len() - code.len()].ends_with(|c: char| c.is_whitespace()) {
-                s = s[..s.len() - code.len()].trim_end().to_string();
-                break;
-            }
-        }
+    // Splitting on whitespace keeps this safe for text that is not ASCII.
+    let is_code = |word: &str| CURRENCY_CODES.iter().any(|c| c.eq_ignore_ascii_case(word));
+    let bare = match s.trim().split_once(char::is_whitespace) {
+        Some((head, rest)) if is_code(head) => Some(rest.to_string()),
+        _ => match s.trim().rsplit_once(char::is_whitespace) {
+            Some((rest, tail)) if is_code(tail) => Some(rest.to_string()),
+            _ => None,
+        },
+    };
+    if let Some(bare) = bare {
+        s = bare;
     }
 
     let cleaned: String = s
@@ -120,8 +142,9 @@ pub fn parse_amount(input: &str) -> Option<Decimal> {
         }
     } else if commas > 0 {
         if commas == 1 {
-            let after = cleaned.rsplit(',').next().unwrap_or("");
-            if after.len() <= 2 {
+            let (before, after) = cleaned.split_once(',').unwrap_or((&cleaned, ""));
+            // Nobody groups thousands after a lone zero, so 0,125 is a decimal.
+            if after.len() <= 2 || before == "0" {
                 cleaned = cleaned.replace(',', ".");
             } else if after.len() == 3 {
                 cleaned = cleaned.replace(',', "");
@@ -157,6 +180,10 @@ pub fn parse_amount(input: &str) -> Option<Decimal> {
         return None;
     }
     let value = Decimal::from_str_exact(&cleaned).ok()?;
+    // Amounts are stored as NUMERIC(18,4).
+    if value >= Decimal::from(100_000_000_000_000_i64) {
+        return None;
+    }
     Some(if negative { -value } else { value })
 }
 
@@ -225,7 +252,7 @@ pub fn deterministic_extract(text: &str) -> (Extraction, Vec<FieldValue>) {
                     } else {
                         ConfidenceBasis::Unavailable
                     },
-                    source_page: Some(1),
+                    source_page: None,
                     evidence,
                 });
             }
@@ -314,12 +341,12 @@ pub fn deterministic_extract(text: &str) -> (Extraction, Vec<FieldValue>) {
     let subtotal = find_labeled_amount(&lines, &["subtotal", "sub-total", "net amount"]);
     if let Some(v) = subtotal {
         extraction.subtotal = Some(v);
-        push("subtotal", Some(format!("{v:.2}")), Some(0.85), None);
+        push("subtotal", Some(money_text(v)), Some(0.85), None);
     }
     let tax = find_labeled_amount(&lines, &["sales tax", "tax amount", "vat", "gst", "tax"]);
     if let Some(v) = tax {
         extraction.tax_amount = Some(v);
-        push("tax_amount", Some(format!("{v:.2}")), Some(0.85), None);
+        push("tax_amount", Some(money_text(v)), Some(0.85), None);
     }
     let total = find_labeled_amount(
         &lines,
@@ -334,12 +361,21 @@ pub fn deterministic_extract(text: &str) -> (Extraction, Vec<FieldValue>) {
     );
     if let Some(v) = total {
         extraction.total_amount = Some(v);
-        push("total_amount", Some(format!("{v:.2}")), Some(0.9), None);
+        push("total_amount", Some(money_text(v)), Some(0.9), None);
     }
 
     if let Some((po, _)) = find_labeled_value(
         &lines,
-        &["purchase order", "po number", "po #", "p.o. number"],
+        &[
+            "purchase order number",
+            "purchase order no.",
+            "purchase order no",
+            "purchase order #",
+            "purchase order",
+            "po number",
+            "po #",
+            "p.o. number",
+        ],
     ) {
         extraction.purchase_order_number = Some(po.clone());
         push("purchase_order_number", Some(po), Some(0.8), None);
@@ -428,14 +464,17 @@ fn find_vendor(lines: &[&str]) -> Option<(String, String)> {
 fn find_labeled_value(lines: &[&str], labels: &[&str]) -> Option<(String, usize)> {
     for label in labels {
         let re = Regex::new(&format!(
-            r"(?i)^\s*{}\s*(?:[:#]|no\.?)?\s*(.+?)\s*$",
+            r"(?i)^\s*{}(\s*[:#]\s*|\s*)(\S.*?)\s*$",
             regex::escape(label)
         ))
         .ok()?;
         for (idx, line) in lines.iter().enumerate() {
             if let Some(caps) = re.captures(line) {
-                let value = caps[1].trim();
-                if !value.is_empty() && !value.starts_with(':') {
+                let (gap, value) = (&caps[1], caps[2].trim());
+                let separated = gap.contains([':', '#']);
+                if separated && !value.starts_with([':', '#'])
+                    || !separated && follows_label(label, gap, value)
+                {
                     return Some((value.to_string(), idx));
                 }
             }
@@ -444,10 +483,25 @@ fn find_labeled_value(lines: &[&str], labels: &[&str]) -> Option<(String, usize)
     None
 }
 
+/// Whether text after a label without a colon is its value. "Invoice INV-9" and
+/// "Bill to Fabrikam" are; "Invoice date: 1 May" is another label, and "Terms
+/// and conditions apply" is prose.
+fn follows_label(label: &str, gap: &str, value: &str) -> bool {
+    if value.contains(':') || (gap.is_empty() && !label.ends_with(['#', '.'])) {
+        return false;
+    }
+    let first = value.split_whitespace().next().unwrap_or_default();
+    first.chars().any(|c| c.is_ascii_digit())
+        || first.eq_ignore_ascii_case("net")
+        || ["number", "no", "no.", "#", " to", "payment terms"]
+            .iter()
+            .any(|end| label.ends_with(end))
+}
+
 fn find_labeled_amount(lines: &[&str], labels: &[&str]) -> Option<Decimal> {
     for label in labels {
         let re = Regex::new(&format!(
-            r"(?i)^\s*{}\s*[:#]?\s*(.+?)\s*$",
+            r"(?i)^\s*{}\b\s*[:#]?\s*(.+?)\s*$",
             regex::escape(label)
         ))
         .ok()?;
@@ -470,7 +524,7 @@ fn find_labeled_amount(lines: &[&str], labels: &[&str]) -> Option<Decimal> {
 fn find_labeled_date(lines: &[&str], labels: &[&str]) -> Option<NaiveDate> {
     for label in labels {
         let re = Regex::new(&format!(
-            r"(?i)^\s*{}\s*[:#]?\s*(.+?)\s*$",
+            r"(?i)^\s*{}\b\s*[:#]?\s*(.+?)\s*$",
             regex::escape(label)
         ))
         .ok()?;
@@ -525,7 +579,9 @@ pub fn extraction_from_json(value: &Value) -> Extraction {
                     description: text(&item["description"])?,
                     quantity: amount(&item["quantity"]),
                     unit_price: amount(&item["unit_price"]),
-                    tax_rate: amount(&item["tax_rate"]),
+                    // Stored as NUMERIC(9,4); a larger "rate" is a misread number.
+                    tax_rate: amount(&item["tax_rate"])
+                        .filter(|r| r.abs() < Decimal::from(100_000)),
                     line_total: amount(&item["line_total"]),
                 })
             })
@@ -550,6 +606,8 @@ pub fn normalize_extraction(extraction: &mut Extraction) -> Vec<String> {
     extraction.vendor.address = clean(extraction.vendor.address.take());
     extraction.vendor.tax_id = clean(extraction.vendor.tax_id.take());
     extraction.buyer.name = clean(extraction.buyer.name.take());
+    extraction.buyer.address = clean(extraction.buyer.address.take());
+    extraction.buyer.tax_id = clean(extraction.buyer.tax_id.take());
     extraction.document_number = clean(extraction.document_number.take());
     extraction.purchase_order_number = clean(extraction.purchase_order_number.take());
     extraction.payment_terms = clean(extraction.payment_terms.take());
@@ -617,9 +675,9 @@ pub fn field_to_string(extraction: &Extraction, key: &str) -> Option<String> {
         "document_date" => extraction.document_date.map(|d| d.to_string()),
         "due_date" => extraction.due_date.map(|d| d.to_string()),
         "currency" => extraction.currency.clone(),
-        "subtotal" => extraction.subtotal.map(|v| format!("{v:.2}")),
-        "tax_amount" => extraction.tax_amount.map(|v| format!("{v:.2}")),
-        "total_amount" => extraction.total_amount.map(|v| format!("{v:.2}")),
+        "subtotal" => extraction.subtotal.map(money_text),
+        "tax_amount" => extraction.tax_amount.map(money_text),
+        "total_amount" => extraction.total_amount.map(money_text),
         "purchase_order_number" => extraction.purchase_order_number.clone(),
         "payment_terms" => extraction.payment_terms.clone(),
         "line_items" => serde_json::to_string(&extraction.line_items).ok(),
@@ -785,5 +843,83 @@ mod tests {
         for key in canonical_field_keys() {
             assert!(fields.iter().any(|f| f.field_key == key), "missing {key}");
         }
+    }
+
+    #[test]
+    fn amounts_with_symbols_and_accents_never_panic() {
+        for (input, expected) in [
+            ("€100", "100"),
+            ("₹1,234", "1234"),
+            ("₹ 1,23,456.50", "123456.50"),
+            ("12€", "12"),
+            ("5 €", "5"),
+            ("12,50 €", "12.50"),
+            ("AED 40.00", "40.00"),
+            ("40.00 CNY", "40.00"),
+            ("0,125", "0.125"),
+            ("45.00 CR", "-45.00"),
+        ] {
+            assert_eq!(
+                parse_amount(input).map(|v| v.to_string()).as_deref(),
+                Some(expected),
+                "{input}"
+            );
+        }
+        for input in [
+            "é",
+            "日本語",
+            "€",
+            "(",
+            ")",
+            "()",
+            "(€)",
+            "İ cr",
+            "ß 12 é",
+            "–5",
+            "é€5",
+            "999999999999999",
+        ] {
+            let _ = parse_amount(input);
+        }
+    }
+
+    #[test]
+    fn labels_do_not_swallow_neighbouring_text() {
+        let (e, _) = deterministic_extract(
+            "Northwind Supply\nInvoice date: 2026-09-01\nInvoice to: Fabrikam\nTotal: 10.00",
+        );
+        assert_eq!(e.document_number, None);
+        let (e, _) =
+            deterministic_extract("Contoso\nPurchase Order\nPurchase order number: PO-77\n");
+        assert_eq!(e.purchase_order_number.as_deref(), Some("PO-77"));
+        let (e, _) = deterministic_extract("Contoso\nInvoice INV-9\nCustomer service: 555\n");
+        assert_eq!(e.document_number.as_deref(), Some("INV-9"));
+        assert_eq!(e.buyer.name, None);
+    }
+
+    #[test]
+    fn an_invoice_that_mentions_an_order_is_an_invoice() {
+        assert_eq!(
+            classify("Acme\nINVOICE\nPurchase order number: 7\nPay on receipt"),
+            DocumentType::SupplierInvoice
+        );
+        assert_eq!(
+            classify("Acme\nPURCHASE ORDER\nSend the invoice to accounts"),
+            DocumentType::PurchaseOrder
+        );
+    }
+
+    #[test]
+    fn extra_decimals_are_kept_as_text() {
+        let e = Extraction {
+            total_amount: parse_amount("12.3456"),
+            subtotal: parse_amount("5"),
+            ..Default::default()
+        };
+        assert_eq!(
+            field_to_string(&e, "total_amount").as_deref(),
+            Some("12.3456")
+        );
+        assert_eq!(field_to_string(&e, "subtotal").as_deref(), Some("5.00"));
     }
 }

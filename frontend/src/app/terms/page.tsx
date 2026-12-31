@@ -64,8 +64,8 @@ const sections: LegalSection[] = [
           </li>
         </ul>
         <p>
-          Email invitations are not implemented in this build. Membership is managed by an operator or
-          workspace owner/admin for people who already have accounts.
+          Workspace owners and admins invite people with a link that works once, for one email address,
+          for 7 days. DocuNexa does not send the link by email; the person who invites you does.
         </p>
       </>
     ),

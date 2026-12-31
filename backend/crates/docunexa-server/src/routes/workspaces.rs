@@ -165,14 +165,15 @@ async fn update_member(
             "Only the owner can change another admin.".into(),
         ));
     }
+    let mut tx = state.pool.begin().await?;
     sqlx::query("UPDATE workspace_members SET role = $1 WHERE workspace_id = $2 AND user_id = $3")
         .bind(new_role.as_str())
         .bind(workspace.workspace_id)
         .bind(user_id)
-        .execute(&state.pool)
+        .execute(&mut *tx)
         .await?;
     audit::record(
-        &state.pool,
+        &mut *tx,
         workspace.workspace_id,
         Some(ctx.user.id),
         "member",
@@ -181,6 +182,7 @@ async fn update_member(
         json!({"from": target_role, "to": new_role.as_str()}),
     )
     .await?;
+    tx.commit().await?;
     Ok(Json(json!({"user_id": user_id, "role": new_role.as_str()})))
 }
 

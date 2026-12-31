@@ -18,7 +18,6 @@ import {
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
 import type { TrainingScope, WorkspaceSettings } from "@/lib/api/types";
-import { currencyOptions } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,15 +32,6 @@ import {
 import { Checkbox, Switch } from "@/components/ui/toggle";
 import { Alert } from "@/components/ui/primitives";
 
-const locales = [
-  { value: "en-US", label: "English (United States)" },
-  { value: "en-GB", label: "English (United Kingdom)" },
-  { value: "de-DE", label: "German (Germany)" },
-  { value: "fr-FR", label: "French (France)" },
-  { value: "es-ES", label: "Spanish (Spain)" },
-  { value: "nl-NL", label: "Dutch (Netherlands)" },
-];
-
 const trainingScopes: { value: TrainingScope; label: string }[] = [
   { value: "none", label: "Do not use for training" },
   { value: "own_model_only", label: "Only for a model this workspace uses" },
@@ -53,8 +43,6 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
   const canManage = settings.role === "owner" || settings.role === "admin";
 
   const [name, setName] = useState(settings.workspace_name);
-  const [currency, setCurrency] = useState(settings.default_currency);
-  const [locale, setLocale] = useState(settings.locale);
   const [threshold, setThreshold] = useState(settings.review_confidence_threshold);
   const [rounding, setRounding] = useState(settings.rounding_tolerance);
   const [futureDays, setFutureDays] = useState(String(settings.suspicious_future_days));
@@ -73,20 +61,16 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
     externalApi !== settings.external_api_allowed || trainingScope !== settings.training_scope;
   const dirty =
     name !== settings.workspace_name ||
-    currency !== settings.default_currency ||
-    locale !== settings.locale ||
     threshold !== settings.review_confidence_threshold ||
     rounding !== settings.rounding_tolerance ||
     futureDays !== String(settings.suspicious_future_days) ||
     duplicatesEnabled !== settings.duplicate_detection_enabled ||
     minScore !== settings.duplicate_min_score ||
     consentDirty ||
-    types.join(",") !== settings.enabled_document_types.join(",");
+    [...types].sort().join() !== [...settings.enabled_document_types].sort().join();
 
   function reset() {
     setName(settings.workspace_name);
-    setCurrency(settings.default_currency);
-    setLocale(settings.locale);
     setThreshold(settings.review_confidence_threshold);
     setRounding(settings.rounding_tolerance);
     setFutureDays(String(settings.suspicious_future_days));
@@ -115,8 +99,6 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
     try {
       await api.patch<WorkspaceSettings>("/api/v1/settings", {
         workspace_name: name.trim(),
-        default_currency: currency,
-        locale,
         review_confidence_threshold: threshold,
         rounding_tolerance: rounding,
         suspicious_future_days: days,
@@ -182,36 +164,6 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
                 ) : (
                   <FieldHint>Between 1 and 120 characters.</FieldHint>
                 )}
-              </div>
-              <div>
-                <Label htmlFor="default-currency">Default currency</Label>
-                <Select value={currency} onValueChange={setCurrency} disabled={!canManage}>
-                  <SelectTrigger id="default-currency">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {currencyOptions.map((option) => (
-                      <SelectItem key={option} value={option}>
-                        {option}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="locale">Locale</Label>
-                <Select value={locale} onValueChange={setLocale} disabled={!canManage}>
-                  <SelectTrigger id="locale">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {locales.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </div>
             </CardContent>
           </Card>

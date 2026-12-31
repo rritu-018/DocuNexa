@@ -203,6 +203,18 @@ pub async fn shutdown_signal() {
     tracing::info!("shutdown signal received");
 }
 
+/// Read before the settings, because loading those can already log. Production
+/// writes JSON unless told otherwise.
+pub fn json_logs() -> bool {
+    match std::env::var("DOCUNEXA_LOG_FORMAT").as_deref() {
+        Ok(format) if !format.trim().is_empty() => format.trim() == "json",
+        _ => matches!(
+            std::env::var("DOCUNEXA_ENV").as_deref(),
+            Ok("production" | "prod")
+        ),
+    }
+}
+
 pub fn init_tracing(json: bool) {
     use tracing_subscriber::EnvFilter;
     let filter = EnvFilter::try_from_default_env()

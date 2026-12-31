@@ -1,16 +1,13 @@
 use docunexa_server::config::Config;
 use docunexa_server::services::jobs;
 use docunexa_server::services::worker::run_worker;
-use docunexa_server::{db, init_tracing, shutdown_signal, state};
+use docunexa_server::{db, init_tracing, json_logs, shutdown_signal, state};
 use tokio_util::sync::CancellationToken;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     dotenvy::dotenv().ok();
-    let json_logs = std::env::var("DOCUNEXA_LOG_FORMAT")
-        .map(|v| v == "json")
-        .unwrap_or(false);
-    init_tracing(json_logs);
+    init_tracing(json_logs());
     let config = Config::from_env()?;
     tracing::info!(environment = ?config.env, workspace = "docunexa-worker", "starting DocuNexa worker");
     let pool = db::connect(&config).await?;

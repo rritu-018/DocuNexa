@@ -501,7 +501,7 @@ async fn activity(
     )?;
     let workspace = require_workspace(&ctx)?;
     let limit = query.limit.unwrap_or(50).clamp(1, 100);
-    let offset = query.offset.unwrap_or(0).max(0);
+    let offset = query.offset.unwrap_or(0).clamp(0, 100_000_000);
     let rows = documents::audit_events(
         &state.pool,
         workspace.workspace_id,

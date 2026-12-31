@@ -95,7 +95,6 @@ impl TestApp {
             dev_expose_reset_token: false,
             metrics_token: None,
             proxy_secret: None,
-            log_json: false,
         };
         adjust(&mut config);
         let state = build_state(config)
@@ -642,7 +641,7 @@ async fn job_claim_is_exclusive_and_retries_with_backoff() {
     let retried = docunexa_server::services::jobs::fail_job(&app.state.pool, &first, "boom", true)
         .await
         .unwrap();
-    assert!(retried);
+    assert_eq!(retried, Some(true));
     let row = sqlx::query(
         "SELECT status, last_error, available_at > now() AS delayed
          FROM processing_jobs WHERE id = $1",
@@ -681,7 +680,7 @@ async fn job_claim_is_exclusive_and_retries_with_backoff() {
         docunexa_server::services::jobs::fail_job(&app.state.pool, &second, "still bad", true)
             .await
             .unwrap();
-    assert!(retried);
+    assert_eq!(retried, Some(true));
 
     sqlx::query("UPDATE processing_jobs SET available_at = now() WHERE id = $1")
         .bind(second.id)
@@ -696,7 +695,11 @@ async fn job_claim_is_exclusive_and_retries_with_backoff() {
     let retried = docunexa_server::services::jobs::fail_job(&app.state.pool, &third, "done", true)
         .await
         .unwrap();
-    assert!(!retried, "the third attempt exhausts max_attempts");
+    assert_eq!(
+        retried,
+        Some(false),
+        "the third attempt exhausts max_attempts"
+    );
     let failed: bool = sqlx::query_scalar(
         "SELECT status = 'failed' AND completed_at IS NOT NULL
          FROM processing_jobs WHERE id = $1",
@@ -3049,4 +3052,337 @@ async fn open_endpoints_reveal_little_and_refuse_large_bodies() {
         None,
     );
     assert_eq!(app.send(request).await.0, StatusCode::PAYLOAD_TOO_LARGE);
+}
+
+async fn statuses(app: &TestApp, id: Uuid) -> (String, String) {
+    sqlx::query_as("SELECT processing_status, review_status FROM documents WHERE id = $1")
+        .bind(id)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn correcting_an_approved_document_returns_it_to_the_queue() {
+    let app = TestApp::new().await;
+    let user = app.signup("reopen@example.com", "Owner", "Reopen").await;
+    let id = app
+        .insert_document(user.workspace_id, user.user_id, "a.pdf", "Acme", "approved")
+        .await;
+
+    // Checking an approved document again would undo waived failures.
+    sqlx::query(
+        "INSERT INTO validation_results
+         (id, document_id, rule_id, severity, status, message, rule_version)
+         VALUES ($1, $2, 'X', 'critical', 'waived', 'waived by an admin', '1')",
+    )
+    .bind(Uuid::new_v4())
+    .bind(id)
+    .execute(&app.state.pool)
+    .await
+    .unwrap();
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        format!("/api/v1/documents/{id}/validate"),
+        &user.cookie,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    let waived: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM validation_results WHERE status = 'waived'")
+            .fetch_one(&app.state.pool)
+            .await
+            .unwrap();
+    assert_eq!(waived, 1);
+
+    let (status, body) = call(
+        &app,
+        Method::PATCH,
+        format!("/api/v1/documents/{id}/fields"),
+        &user.cookie,
+        Some(
+            json!({"corrections": [{"field_key": "vendor_name", "value": "Acme Ltd"}],
+                    "note": "Full legal name"}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        statuses(&app, id).await,
+        ("review_required".into(), "in_review".into())
+    );
+    let (_, queue) = call(
+        &app,
+        Method::GET,
+        "/api/v1/review".into(),
+        &user.cookie,
+        None,
+    )
+    .await;
+    assert_eq!(queue["total"], 1);
+}
+
+#[tokio::test]
+async fn a_correction_that_reveals_a_duplicate_creates_the_pair() {
+    let app = TestApp::new().await;
+    let user = app.signup("pair@example.com", "Owner", "Pairs").await;
+    let first = app
+        .insert_document(user.workspace_id, user.user_id, "a.pdf", "Acme", "approved")
+        .await;
+    let second = app
+        .insert_document(
+            user.workspace_id,
+            user.user_id,
+            "b.pdf",
+            "Misread",
+            "not_reviewed",
+        )
+        .await;
+    sqlx::query("UPDATE documents SET document_number = 'OTHER', sha256 = 'b' WHERE id = $1")
+        .bind(second)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let correct = |vendor: &str, number: &str| {
+        call(
+            &app,
+            Method::PATCH,
+            format!("/api/v1/documents/{second}/fields"),
+            &user.cookie,
+            Some(
+                json!({"corrections": [{"field_key": "vendor_name", "value": vendor},
+                                          {"field_key": "document_number", "value": number}],
+                       "note": "Read from the scan"}),
+            ),
+        )
+    };
+    let (status, body) = correct("Acme", "INV-1").await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(
+        body["duplicates"][0]["other_document_id"],
+        first.to_string()
+    );
+    let (_, body) = correct("Someone else", "Z-9").await;
+    assert_eq!(body["duplicates"], json!([]));
+}
+
+#[tokio::test]
+async fn a_finished_or_reassigned_job_cannot_be_failed() {
+    use docunexa_server::services::jobs;
+    let app = TestApp::new().await;
+    let user = app.signup("late@example.com", "Owner", "Late").await;
+    let id = app
+        .insert_document(
+            user.workspace_id,
+            user.user_id,
+            "a.pdf",
+            "Acme",
+            "not_reviewed",
+        )
+        .await;
+    let mut conn = app.state.pool.acquire().await.unwrap();
+    jobs::enqueue_process(&mut conn, user.workspace_id, id)
+        .await
+        .unwrap();
+    let job = jobs::claim_job(&app.state.pool, "w")
+        .await
+        .unwrap()
+        .unwrap();
+    jobs::complete_job(&mut conn, job.id).await.unwrap();
+    let outcome = jobs::fail_job(&app.state.pool, &job, "too late", false)
+        .await
+        .unwrap();
+    assert_eq!(outcome, None);
+    assert_eq!(statuses(&app, id).await.0, "completed");
+}
+
+/// Storage whose reads panic, standing in for a bug triggered by one file.
+struct PanickingStorage;
+
+#[async_trait::async_trait]
+impl docunexa_server::storage::Storage for PanickingStorage {
+    async fn put(&self, _: &str, _: &str, _: &[u8]) -> anyhow::Result<()> {
+        Ok(())
+    }
+    async fn get(&self, _: &str) -> anyhow::Result<Vec<u8>> {
+        panic!("simulated bug")
+    }
+    async fn delete(&self, _: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
+    async fn check(&self) -> anyhow::Result<()> {
+        Ok(())
+    }
+    fn backend_name(&self) -> &'static str {
+        "panicking"
+    }
+}
+
+#[tokio::test]
+async fn a_crash_on_one_file_does_not_stop_the_worker() {
+    let mut app = TestApp::new().await;
+    let user = app.signup("crash@example.com", "Owner", "Crash").await;
+    let mut ids = Vec::new();
+    for name in ["a.txt", "b.txt"] {
+        let (status, body) = app.upload(&user.cookie, name, name.as_bytes()).await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+        ids.push(
+            body["results"][0]["document_id"]
+                .as_str()
+                .unwrap()
+                .parse::<Uuid>()
+                .unwrap(),
+        );
+    }
+    app.state = Arc::new(AppState {
+        pool: app.state.pool.clone(),
+        config: app.state.config.clone(),
+        storage: Arc::new(PanickingStorage),
+        providers: app.state.providers.clone(),
+        limiter: app.state.limiter.clone(),
+        http: app.state.http.clone(),
+        started_at: app.state.started_at,
+    });
+    // One slot handles both files, so it must survive the first crash.
+    for id in &ids {
+        work(&app, *id).await;
+    }
+    for id in ids {
+        assert_eq!(statuses(&app, id).await.0, "queued");
+        let error: String = sqlx::query_scalar(
+            "SELECT last_error FROM processing_jobs WHERE document_id = $1 AND attempt_count = 1",
+        )
+        .bind(id)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+        assert!(!error.contains("simulated"), "{error}");
+        let open: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM extraction_runs WHERE document_id = $1 AND status = 'running'",
+        )
+        .bind(id)
+        .fetch_one(&app.state.pool)
+        .await
+        .unwrap();
+        assert_eq!(open, 0);
+    }
+}
+
+#[tokio::test]
+async fn odd_input_is_refused_instead_of_failing() {
+    let app = TestApp::new().await;
+    let user = app.signup("odd@example.com", "Owner", "Odd").await;
+    let get = |path: &str| call(&app, Method::GET, path.into(), &user.cookie, None);
+    assert_eq!(
+        get("/api/v1/documents?search=a%00b").await.0,
+        StatusCode::BAD_REQUEST
+    );
+    let max = i64::MAX;
+    assert_eq!(
+        get(&format!("/api/v1/documents?page={max}")).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        get(&format!("/api/v1/activity?offset={max}")).await.0,
+        StatusCode::OK
+    );
+    let (status, body) = call(
+        &app,
+        Method::PATCH,
+        "/api/v1/settings".into(),
+        &user.cookie,
+        Some(json!({"locale": "en US<script>"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+
+    // A corrected amount next to its symbol used to split a character.
+    let id = app
+        .insert_document(
+            user.workspace_id,
+            user.user_id,
+            "a.pdf",
+            "Acme",
+            "not_reviewed",
+        )
+        .await;
+    let (status, body) = call(
+        &app,
+        Method::PATCH,
+        format!("/api/v1/documents/{id}/fields"),
+        &user.cookie,
+        Some(
+            json!({"corrections": [{"field_key": "total_amount", "value": "12€"}], "note": "Scan"}),
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["document"]["total_amount"], "12.00");
+    assert_eq!(body["fields"][0]["current_value"], "12.00");
+}
+
+#[tokio::test]
+async fn changing_the_password_ends_other_sessions_and_reset_links() {
+    let app = TestApp::with_config(|c| c.dev_expose_reset_token = true).await;
+    let user = app.signup("change@example.com", "Owner", "Change").await;
+    let (_, forgot) = call(
+        &app,
+        Method::POST,
+        "/api/v1/auth/forgot-password".into(),
+        "",
+        Some(json!({"email": "change@example.com"})),
+    )
+    .await;
+    let change = |current: &str, new: &str| {
+        app.json_request(
+            Method::POST,
+            "/api/v1/auth/change-password",
+            Some(&user.cookie),
+            Some(json!({"current_password": current, "new_password": new})),
+            None,
+        )
+    };
+    let (status, _, body) = app.send(change("integration-test-42", "short")).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body_text(&body).contains("\"new_password\""));
+    let (status, headers, _) = app
+        .send(change("integration-test-42", "another-password-7"))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    let me = "/api/v1/auth/me".to_string();
+    assert_eq!(
+        call(&app, Method::GET, me.clone(), &user.cookie, None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        call(&app, Method::GET, me, &session_cookie(&headers), None)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/v1/auth/reset-password".into(),
+        "",
+        Some(json!({"token": forgot["dev_reset_token"], "new_password": "attacker-pass-1"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Signing out with the session that has just ended still clears cookies.
+    let request = app.json_request(
+        Method::POST,
+        "/api/v1/auth/logout",
+        Some(&user.cookie),
+        None,
+        None,
+    );
+    let (status, headers, _) = app.send(request).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(headers.get_all(header::SET_COOKIE).iter().count(), 2);
 }

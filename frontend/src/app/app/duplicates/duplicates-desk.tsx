@@ -143,7 +143,7 @@ export function DuplicatesDesk({ candidates }: { candidates: DuplicateCandidate[
         <div className="space-y-3">
           {visible.map((candidate) => {
             const busy = resolvingId === candidate.id;
-            const isPending = candidate.status === "pending";
+            const isOpen = candidate.status === "pending" || candidate.status === "deferred";
             return (
               <div
                 key={candidate.id}
@@ -197,16 +197,18 @@ export function DuplicatesDesk({ candidates }: { candidates: DuplicateCandidate[
                     </div>
                   </div>
 
-                  {isPending ? (
+                  {isOpen ? (
                     <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => resolve(candidate, "deferred")}
-                        disabled={busy}
-                      >
-                        {busy ? <Loader2 className="animate-spin" /> : <ShieldQuestion />} Defer
-                      </Button>
+                      {candidate.status === "pending" ? (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => resolve(candidate, "deferred")}
+                          disabled={busy}
+                        >
+                          {busy ? <Loader2 className="animate-spin" /> : <ShieldQuestion />} Defer
+                        </Button>
+                      ) : null}
                       <Button
                         variant="outline"
                         size="sm"

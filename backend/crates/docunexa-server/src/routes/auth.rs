@@ -307,9 +307,20 @@ pub async fn load_memberships(
         .collect())
 }
 
-async fn logout(State(state): State<Arc<AppState>>, ctx: AuthContext) -> ApiResult<Response> {
-    if let Some(token) = &ctx.session_token {
-        auth::revoke_session(&state.pool, token).await?;
+/// Works without a valid session too: someone whose session has expired still
+/// needs the old cookies gone.
+async fn logout(
+    State(state): State<Arc<AppState>>,
+    ctx: Result<AuthContext, ApiError>,
+) -> ApiResult<Response> {
+    match ctx {
+        Ok(ctx) => {
+            if let Some(token) = &ctx.session_token {
+                auth::revoke_session(&state.pool, token).await?;
+            }
+        }
+        Err(ApiError::Unauthorized(_)) => {}
+        Err(err) => return Err(err),
     }
     let mut response = StatusCode::NO_CONTENT.into_response();
     for cookie in [
@@ -453,17 +464,29 @@ async fn change_password(
             "Current password is incorrect.",
         )]));
     }
-    let errors = auth::validate_password(&body.new_password);
+    let mut errors = auth::validate_password(&body.new_password);
     if !errors.is_empty() {
+        for error in &mut errors {
+            error.field = "new_password".into();
+        }
         return Err(ApiError::Validation(errors));
     }
     let new_hash = hash_password(body.new_password).await?;
+    let mut tx = state.pool.begin().await?;
     sqlx::query("UPDATE users SET password_hash = $1, updated_at = now() WHERE id = $2")
         .bind(new_hash)
         .bind(ctx.user.id)
-        .execute(&state.pool)
+        .execute(&mut *tx)
         .await?;
-    auth::revoke_all_sessions(&state.pool, ctx.user.id).await?;
+    // A reset link sent earlier must not undo this change.
+    sqlx::query(
+        "UPDATE password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL",
+    )
+    .bind(ctx.user.id)
+    .execute(&mut *tx)
+    .await?;
+    auth::revoke_all_sessions(&mut *tx, ctx.user.id).await?;
+    tx.commit().await?;
     let session = create_session(
         &state.pool,
         ctx.user.id,

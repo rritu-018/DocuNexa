@@ -1,4 +1,3 @@
-use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -6,7 +5,7 @@ use chrono::Utc;
 use docunexa_core::custom::{
     CustomField, is_custom_key, relevant_canonical_fields, validate_document,
 };
-use docunexa_core::models::{DuplicateFingerprint, ProcessingStatus, Severity, ValidationIssue};
+use docunexa_core::models::{DuplicateFingerprint, ProcessingStatus, Severity};
 use docunexa_core::output::{OutputFormat, requested_format};
 use docunexa_core::validation::ValidationContext;
 use serde_json::json;
@@ -16,6 +15,7 @@ use uuid::Uuid;
 
 use crate::metrics;
 use crate::providers::{DocumentExtractor, OcrOutput, PROMPT_VERSION, TextPage, document_text};
+use crate::routes::field_status;
 use crate::services::cleanup;
 use crate::services::consent::{self, AiConsent, TrainingScope};
 use crate::services::documents::{self, DocumentFilters};
@@ -153,21 +153,45 @@ async fn worker_loop(state: Arc<AppState>, shutdown: CancellationToken, slot: us
                 let job_id = job.id;
                 let job_type = job.job_type.clone();
                 tracing::info!(job_id = %job_id, job_type = %job_type, attempt = job.attempt_count, "job claimed");
-                let result = if job.job_type == "process_document" {
-                    process_document(&state, &job).await
-                } else {
-                    generate_export(&state, &job).await
-                };
+                // A task of its own, so a bug that panics on one file fails that job
+                // instead of taking this worker slot down with it.
+                let result = tokio::spawn({
+                    let (state, job) = (state.clone(), job.clone());
+                    async move {
+                        if job.job_type == "process_document" {
+                            process_document(&state, &job).await
+                        } else {
+                            generate_export(&state, &job).await
+                        }
+                    }
+                })
+                .await
+                .unwrap_or_else(|crash| Err(ProcessFailure::retryable(crash)));
                 match result {
                     Ok(()) => {
                         metrics::JOBS_SUCCEEDED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     }
                     Err(failure) => {
                         tracing::warn!(job_id = %job_id, retryable = failure.retryable, error = %failure.message, "job failed");
-                        let retry =
-                            jobs::fail_job(&state.pool, &job, &failure.message, failure.retryable)
-                                .await
-                                .unwrap_or(false);
+                        let retry = match jobs::fail_job(
+                            &state.pool,
+                            &job,
+                            &failure.message,
+                            failure.retryable,
+                        )
+                        .await
+                        {
+                            Ok(Some(retry)) => retry,
+                            Ok(None) => {
+                                tracing::warn!(job_id = %job_id, "job had already left this worker");
+                                continue;
+                            }
+                            Err(err) => {
+                                // The lease runs out and the job is recovered.
+                                tracing::error!(job_id = %job_id, error = ?err, "job failure was not saved");
+                                continue;
+                            }
+                        };
                         metrics::JOBS_FAILED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                         let (entity, entity_id, action) = match (job.document_id, retry) {
                             (Some(id), true) => {
@@ -870,60 +894,10 @@ async fn persist_extraction(
         .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
     }
 
-    // Replace pending candidates while preserving any resolution a human made.
     if settings.duplicate_detection_enabled {
-        let new_pairs: HashSet<(Uuid, Uuid)> = matches
-            .iter()
-            .map(|m| docunexa_core::duplicates::canonical_pair(doc.id, m.candidate_document_id))
-            .collect();
-        let existing: Vec<(Uuid, Uuid)> = sqlx::query_as(
-            "SELECT document_id, candidate_document_id FROM duplicate_candidates
-             WHERE workspace_id = $1 AND status = 'pending'
-               AND (document_id = $2 OR candidate_document_id = $2)",
-        )
-        .bind(doc.workspace_id)
-        .bind(doc.id)
-        .fetch_all(&mut *tx)
-        .await
-        .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
-        for (left, right) in existing {
-            if !new_pairs.contains(&(left, right)) {
-                sqlx::query(
-                    "DELETE FROM duplicate_candidates
-                     WHERE workspace_id = $1 AND document_id = $2 AND candidate_document_id = $3
-                       AND status = 'pending'",
-                )
-                .bind(doc.workspace_id)
-                .bind(left)
-                .bind(right)
-                .execute(&mut *tx)
-                .await
-                .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
-            }
-        }
-        for m in matches {
-            let (left, right) =
-                docunexa_core::duplicates::canonical_pair(doc.id, m.candidate_document_id);
-            sqlx::query(
-                "INSERT INTO duplicate_candidates
-                 (id, workspace_id, document_id, candidate_document_id, match_score, match_reasons)
-                 VALUES ($1, $2, $3, $4, $5, $6)
-                 ON CONFLICT (document_id, candidate_document_id) DO UPDATE SET
-                    match_score = EXCLUDED.match_score,
-                    match_reasons = EXCLUDED.match_reasons,
-                    updated_at = now()
-                 WHERE duplicate_candidates.status = 'pending'",
-            )
-            .bind(Uuid::new_v4())
-            .bind(doc.workspace_id)
-            .bind(left)
-            .bind(right)
-            .bind(m.score)
-            .bind(json!(m.reasons))
-            .execute(&mut *tx)
+        documents::save_duplicates(&mut tx, doc.workspace_id, doc.id, matches)
             .await
             .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
-        }
     }
 
     jobs::complete_job(&mut tx, job.id)
@@ -933,25 +907,6 @@ async fn persist_extraction(
         .await
         .map_err(|e| ProcessFailure::retryable(e.to_string()))?;
     Ok(())
-}
-
-fn field_status(issues: Option<&[&ValidationIssue]>) -> &'static str {
-    match issues {
-        Some(issues) if !issues.is_empty() => {
-            let highest = issues
-                .iter()
-                .map(|i| i.severity)
-                .max()
-                .unwrap_or(Severity::Info);
-            match highest {
-                Severity::Critical => "critical",
-                Severity::Error => "error",
-                Severity::Warning => "warning",
-                Severity::Info => "valid",
-            }
-        }
-        _ => "valid",
-    }
 }
 
 async fn generate_export(state: &AppState, job: &JobRow) -> Result<(), ProcessFailure> {

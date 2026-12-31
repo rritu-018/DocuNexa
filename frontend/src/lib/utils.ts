@@ -10,16 +10,15 @@ export function formatMoney(value: string | number | null | undefined, currency?
   if (value === null || value === undefined || value === "") return "—";
   const numeric = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(numeric)) return String(value);
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: currency && /^[A-Z]{3}$/.test(currency) ? currency : "USD",
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(numeric);
-  } catch {
-    return `${currency ?? ""} ${numeric.toFixed(2)}`.trim();
+  // Unit prices can have up to four decimals. Rounding them here would show a
+  // value the document does not contain.
+  const digits = { minimumFractionDigits: 2, maximumFractionDigits: 4 };
+  // Without a known currency only the number is shown, never a guessed symbol.
+  if (!currency || !/^[A-Z]{3}$/.test(currency)) {
+    const plain = new Intl.NumberFormat("en-US", digits).format(numeric);
+    return currency ? `${plain} ${currency}` : plain;
   }
+  return new Intl.NumberFormat("en-US", { style: "currency", currency, ...digits }).format(numeric);
 }
 
 export function formatCompact(value: number) {
@@ -86,6 +85,7 @@ export function humanizeAction(action: string) {
     "processing.retry_requested": "Processing retry requested",
     "processing.extraction_requested": "Extraction request changed",
     "processing.ai_fallback": "AI unavailable, rules used",
+    "processing.retry_scheduled": "Processing will be retried",
     "review.approved": "Document approved",
     "review.rejected": "Document rejected",
     "review.in_review": "Review started",
@@ -94,6 +94,7 @@ export function humanizeAction(action: string) {
     "document.validation_rerun": "Validation re-run",
     "document.critical_override": "Critical issue overridden",
     "document.deleted": "Document deleted",
+    "duplicate.detected": "Possible duplicate found",
     "duplicate.confirmed": "Duplicate confirmed",
     "duplicate.dismissed": "Duplicate dismissed",
     "duplicate.deferred": "Duplicate deferred",
@@ -125,8 +126,6 @@ export function truncate(value: string, length = 48) {
   return value.length > length ? `${value.slice(0, length - 1)}…` : value;
 }
 
-export const currencyOptions = ["USD", "EUR", "GBP", "CAD", "AUD", "JPY", "INR", "CHF", "SGD"];
-
 export function initialsColor(seed: string) {
   const palette = [
     "bg-[#dbe2ff] text-[#1a31b0]",
@@ -138,4 +137,10 @@ export function initialsColor(seed: string) {
   let hash = 0;
   for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) % 997;
   return palette[hash % palette.length]!;
+}
+
+export function formatFileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

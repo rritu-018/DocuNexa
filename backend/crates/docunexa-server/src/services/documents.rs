@@ -1,10 +1,12 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::NaiveDate;
-use docunexa_core::models::DuplicateFingerprint;
+use docunexa_core::extraction::money_text;
+use docunexa_core::models::{DuplicateFingerprint, DuplicateMatch};
 use docunexa_core::output::{DocumentResult, Entry, OutputValue, Table, output_value};
 use rust_decimal::Decimal;
-use sqlx::{FromRow, PgConnection, PgPool, Postgres, QueryBuilder};
+use serde_json::json;
+use sqlx::{FromRow, PgConnection, PgExecutor, PgPool, Postgres, QueryBuilder};
 use uuid::Uuid;
 
 use crate::error::ApiError;
@@ -29,7 +31,7 @@ struct FingerprintRow {
 /// left out could not match. The limit only bites for a vendor with a very long
 /// history, and the ordering then drops the weakest candidates.
 pub async fn possible_duplicates(
-    pool: &PgPool,
+    pool: impl PgExecutor<'_>,
     workspace_id: Uuid,
     incoming: &DuplicateFingerprint,
 ) -> Result<Vec<DuplicateFingerprint>, sqlx::Error> {
@@ -69,6 +71,66 @@ pub async fn possible_duplicates(
             total_amount: r.total_amount,
         })
         .collect())
+}
+
+/// Replaces the pending candidates of a document, keeping every pair a person
+/// has already decided on.
+pub async fn save_duplicates(
+    conn: &mut PgConnection,
+    workspace_id: Uuid,
+    document_id: Uuid,
+    matches: &[DuplicateMatch],
+) -> Result<(), sqlx::Error> {
+    let new_pairs: HashSet<(Uuid, Uuid)> = matches
+        .iter()
+        .map(|m| docunexa_core::duplicates::canonical_pair(document_id, m.candidate_document_id))
+        .collect();
+    let existing: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT document_id, candidate_document_id FROM duplicate_candidates
+             WHERE workspace_id = $1 AND status = 'pending'
+               AND (document_id = $2 OR candidate_document_id = $2)",
+    )
+    .bind(workspace_id)
+    .bind(document_id)
+    .fetch_all(&mut *conn)
+    .await?;
+    for (left, right) in existing {
+        if !new_pairs.contains(&(left, right)) {
+            sqlx::query(
+                "DELETE FROM duplicate_candidates
+                     WHERE workspace_id = $1 AND document_id = $2 AND candidate_document_id = $3
+                       AND status = 'pending'",
+            )
+            .bind(workspace_id)
+            .bind(left)
+            .bind(right)
+            .execute(&mut *conn)
+            .await?;
+        }
+    }
+    for m in matches {
+        let (left, right) =
+            docunexa_core::duplicates::canonical_pair(document_id, m.candidate_document_id);
+        sqlx::query(
+            "INSERT INTO duplicate_candidates
+                 (id, workspace_id, document_id, candidate_document_id, match_score, match_reasons)
+                 VALUES ($1, $2, $3, $4, $5, $6)
+                 ON CONFLICT (document_id, candidate_document_id) DO UPDATE SET
+                    match_score = EXCLUDED.match_score,
+                    match_reasons = EXCLUDED.match_reasons,
+                    updated_at = now()
+                 WHERE duplicate_candidates.status = 'pending'",
+        )
+        .bind(Uuid::new_v4())
+        .bind(workspace_id)
+        .bind(left)
+        .bind(right)
+        .bind(m.score)
+        .bind(json!(m.reasons))
+        .execute(&mut *conn)
+        .await?;
+    }
+    Ok(())
 }
 
 /// Stores the text the extractor was given. Reprocessing replaces it.
@@ -150,7 +212,8 @@ impl From<ExportFilters> for DocumentFilters {
 
 impl DocumentFilters {
     pub fn normalized(mut self) -> Self {
-        self.page = self.page.max(1);
+        // The upper limit keeps the row offset far from overflowing.
+        self.page = self.page.clamp(1, 1_000_000);
         self.page_size = self.page_size.clamp(1, 100);
         self
     }
@@ -333,7 +396,10 @@ pub async fn line_items(pool: &PgPool, document_id: Uuid) -> Result<Vec<LineItem
     .await?)
 }
 
-pub async fn validations(pool: &PgPool, document_id: Uuid) -> Result<Vec<ValidationRow>, ApiError> {
+pub async fn validations(
+    pool: impl PgExecutor<'_>,
+    document_id: Uuid,
+) -> Result<Vec<ValidationRow>, ApiError> {
     Ok(sqlx::query_as::<_, ValidationRow>(
         "SELECT id, rule_id, field_key, severity, status, message, expected_value, actual_value,
                 suggestion, rule_version, created_at
@@ -607,7 +673,7 @@ pub async fn export_rows(
     );
     qb.push_bind(workspace_id);
     apply_filters(&mut qb, filters);
-    qb.push(" ORDER BY d.created_at ASC, d.id ASC LIMIT 50000");
+    qb.push(" ORDER BY d.created_at ASC, d.id ASC");
     let rows = qb
         .build_query_as::<ExportDocumentRow>()
         .fetch_all(pool)
@@ -623,12 +689,9 @@ pub async fn export_rows(
                 document_date: r.document_date.map(|d| d.to_string()).unwrap_or_default(),
                 due_date: r.due_date.map(|d| d.to_string()).unwrap_or_default(),
                 currency: r.currency.unwrap_or_default(),
-                subtotal: r.subtotal.map(|v| format!("{v:.2}")).unwrap_or_default(),
-                tax_amount: r.tax_amount.map(|v| format!("{v:.2}")).unwrap_or_default(),
-                total_amount: r
-                    .total_amount
-                    .map(|v| format!("{v:.2}"))
-                    .unwrap_or_default(),
+                subtotal: r.subtotal.map(money_text).unwrap_or_default(),
+                tax_amount: r.tax_amount.map(money_text).unwrap_or_default(),
+                total_amount: r.total_amount.map(money_text).unwrap_or_default(),
                 purchase_order_number: r.purchase_order_number.unwrap_or_default(),
                 processing_status: r.processing_status,
                 review_status: r.review_status,

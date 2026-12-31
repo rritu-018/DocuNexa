@@ -133,10 +133,13 @@ pub async fn revoke_session(pool: &PgPool, token: &str) -> Result<(), ApiError> 
     Ok(())
 }
 
-pub async fn revoke_all_sessions(pool: &PgPool, user_id: Uuid) -> Result<(), ApiError> {
+pub async fn revoke_all_sessions(
+    db: impl sqlx::PgExecutor<'_>,
+    user_id: Uuid,
+) -> Result<(), ApiError> {
     sqlx::query("DELETE FROM sessions WHERE user_id = $1")
         .bind(user_id)
-        .execute(pool)
+        .execute(db)
         .await?;
     Ok(())
 }
@@ -380,10 +383,7 @@ pub async fn consume_password_reset(
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM sessions WHERE user_id = $1")
-        .bind(user_id)
-        .execute(&mut *tx)
-        .await?;
+    revoke_all_sessions(&mut *tx, user_id).await?;
     tx.commit().await?;
     Ok(true)
 }

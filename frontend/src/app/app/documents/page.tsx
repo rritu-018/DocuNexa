@@ -17,6 +17,7 @@ import { ProcessingBadge, ReviewBadge, ValidationBadge, FileTypeIcon } from "@/c
 import { Button } from "@/components/ui/button";
 import { EmptyState, Alert } from "@/components/ui/primitives";
 import { DocumentFilters } from "./document-filters";
+import { filterKeys } from "./filter-keys";
 import { serverApi } from "@/lib/api/server";
 import type { PaginatedDocuments } from "@/lib/api/types";
 import { formatDate, formatMoney, shortId } from "@/lib/utils";
@@ -62,9 +63,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
     error = caught instanceof Error ? caught.message : "Could not load documents.";
   }
 
-  const hasFilters = ["search", "processing", "review", "validation", "document_type", "approved_only", "has_duplicates"].some(
-    (key) => Boolean(first(params[key])),
-  );
+  const hasFilters = filterKeys.some((key) => Boolean(first(params[key])));
 
   return (
     <div className="space-y-5">
@@ -91,7 +90,18 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Se
       ) : null}
 
       {!error && data && data.items.length === 0 ? (
-        hasFilters ? (
+        data.total > 0 ? (
+          <EmptyState
+            icon={<FileStack />}
+            title="No more documents"
+            description="This page is past the end of the list."
+            action={
+              <Button asChild variant="secondary">
+                <Link href="/app/documents">First page</Link>
+              </Button>
+            }
+          />
+        ) : hasFilters ? (
           <EmptyState
             icon={<FileStack />}
             title="No documents match these filters"

@@ -102,10 +102,18 @@ services:
         export PGPASSWORD="$$(cat /secrets/db)"
         while :; do
           d=$$(date +%F)
-          pg_dump -h db -U docunexa -Fc docunexa > /backups/db-$$d.tmp && mv /backups/db-$$d.tmp /backups/db-$$d.dump
-          tar czf /backups/files-$$d.tar.gz -C /files .
-          find /backups -type f -mtime +7 -delete
-          echo "backup $$d done"; sleep 86400
+          # Old copies are deleted only after a new pair is complete, so a
+          # backup that keeps failing never removes the last good one.
+          if pg_dump -h db -U docunexa -Fc docunexa > /backups/db-$$d.tmp &&
+             tar czf /backups/files-$$d.tmp -C /files . &&
+             mv /backups/db-$$d.tmp /backups/db-$$d.dump &&
+             mv /backups/files-$$d.tmp /backups/files-$$d.tar.gz; then
+            find /backups -type f -mtime +7 -delete
+            echo "backup $$d done"; sleep 86400
+          else
+            rm -f /backups/*.tmp
+            echo "backup $$d FAILED, trying again in an hour" >&2; sleep 3600
+          fi
         done
     volumes:
       - backups:/backups

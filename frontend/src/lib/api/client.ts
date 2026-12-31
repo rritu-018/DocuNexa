@@ -29,7 +29,7 @@ type RequestOptions = Omit<RequestInit, "body"> & {
   retries?: number;
 };
 
-const RETRYABLE_STATUSES = [408, 429, 500, 502, 503, 504];
+const RETRYABLE_STATUSES = [408, 502, 503, 504];
 
 async function fetchWithRetry(
   path: string,
@@ -56,7 +56,10 @@ async function fetchWithRetry(
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, rawBody, headers, retries = 1, ...rest } = options;
+  // Only reading is repeated. A change may have been made even though its answer
+  // was lost, and sending it again would make a second export or invitation.
+  const isRead = (options.method ?? "GET").toUpperCase() === "GET";
+  const { body, rawBody, headers, retries = isRead ? 1 : 0, ...rest } = options;
   const init: RequestInit = {
     ...rest,
     credentials: "same-origin",

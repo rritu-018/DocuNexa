@@ -261,7 +261,7 @@ async fn accept_invite(
             "This invitation is for {email}. Sign in with that address to accept it."
         )));
     }
-    sqlx::query(
+    let joined = sqlx::query(
         "INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)
          ON CONFLICT DO NOTHING",
     )
@@ -270,16 +270,19 @@ async fn accept_invite(
     .bind(&role)
     .execute(&mut *tx)
     .await?;
-    audit::record(
-        &mut *tx,
-        workspace_id,
-        Some(ctx.user.id),
-        "member",
-        Some(ctx.user.id),
-        "member.joined",
-        json!({"role": role}),
-    )
-    .await?;
+    // Someone who is already a member keeps their role and has not joined.
+    if joined.rows_affected() == 1 {
+        audit::record(
+            &mut *tx,
+            workspace_id,
+            Some(ctx.user.id),
+            "member",
+            Some(ctx.user.id),
+            "member.joined",
+            json!({"role": role}),
+        )
+        .await?;
+    }
     tx.commit().await?;
     let mut response = Json(json!({"workspace_id": workspace_id})).into_response();
     response.headers_mut().append(

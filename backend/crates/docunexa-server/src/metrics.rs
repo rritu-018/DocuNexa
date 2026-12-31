@@ -20,6 +20,23 @@ pub static PROCESSING_RUNS: AtomicU64 = AtomicU64::new(0);
 pub static EXPORT_MS_TOTAL: AtomicU64 = AtomicU64::new(0);
 pub static EXPORTS_GENERATED: AtomicU64 = AtomicU64::new(0);
 
+/// Counts a request until it is dropped, which also happens when the visitor
+/// disconnects before the answer is ready.
+pub struct InFlight;
+
+impl InFlight {
+    pub fn start() -> Self {
+        HTTP_IN_FLIGHT.fetch_add(1, Ordering::Relaxed);
+        Self
+    }
+}
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        HTTP_IN_FLIGHT.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
 const BUCKETS_MS: [u64; 11] = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
 static LATENCY_BUCKETS: [AtomicU64; 12] = [
     AtomicU64::new(0),
@@ -62,7 +79,6 @@ pub fn render(
     let counters = [
         ("docunexa_http_requests_total", &HTTP_REQUESTS),
         ("docunexa_http_errors_total", &HTTP_ERRORS),
-        ("docunexa_http_in_flight", &HTTP_IN_FLIGHT),
         ("docunexa_rate_limited_total", &RATE_LIMITED),
         ("docunexa_jobs_claimed_total", &JOBS_CLAIMED),
         ("docunexa_jobs_succeeded_total", &JOBS_SUCCEEDED),
@@ -85,6 +101,10 @@ pub fn render(
         ));
     }
 
+    out.push_str(&format!(
+        "# TYPE docunexa_http_in_flight gauge\ndocunexa_http_in_flight {}\n",
+        HTTP_IN_FLIGHT.load(Ordering::Relaxed)
+    ));
     out.push_str("# TYPE docunexa_http_request_duration_ms histogram\n");
     let mut cumulative = 0u64;
     for (idx, bound) in BUCKETS_MS.iter().enumerate() {

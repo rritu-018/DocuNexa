@@ -119,7 +119,7 @@ pub fn validate(extraction: &Extraction, ctx: &ValidationContext<'_>) -> Validat
     }
 
     if let Some(total) = extraction.total_amount {
-        if total < Decimal::ZERO {
+        if total < Decimal::ZERO && extraction.document_type != DocumentType::CreditNote {
             report.issues.push(
                 ValidationIssue::failed(
                     "FIN_TOTAL_NEGATIVE",
@@ -359,7 +359,7 @@ pub fn approval_blockers(report: &ValidationReport) -> Vec<String> {
 }
 
 pub fn money(value: Decimal) -> String {
-    format!("{value:.2}")
+    crate::extraction::money_text(value)
 }
 
 fn non_blank(value: &str) -> bool {

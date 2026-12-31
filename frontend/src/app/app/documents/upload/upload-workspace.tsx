@@ -21,10 +21,8 @@ import { Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/primitives";
 import { ExtractionRequestInput } from "@/components/app/extraction-request-input";
 import type { UploadResponse, UploadResult } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
+import { formatFileSize, cn } from "@/lib/utils";
 
-const MAX_FILES = 10;
-const MAX_BYTES = 15 * 1024 * 1024;
 /** A hint for the file picker. The server decides from the file's content. */
 const ACCEPTED_EXT = [
   ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp", ".gif", ".heic", ".heif",
@@ -40,8 +38,12 @@ interface PendingFile {
 
 export function UploadWorkspace({
   ai,
+  maxFiles,
+  maxMegabytes,
 }: {
   ai: "on" | "not-allowed" | "not-configured" | null;
+  maxFiles: number;
+  maxMegabytes: number;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -59,8 +61,8 @@ export function UploadWorkspace({
     setResults(null);
     const next = [...files];
     for (const file of Array.from(incoming)) {
-      if (next.length >= MAX_FILES) {
-        setError(`A batch can contain at most ${MAX_FILES} files.`);
+      if (next.filter((entry) => !entry.error).length >= maxFiles) {
+        setError(`A batch can contain at most ${maxFiles} files.`);
         break;
       }
       const extension = `.${file.name.split(".").pop()?.toLowerCase() ?? ""}`;
@@ -69,8 +71,8 @@ export function UploadWorkspace({
         fileError = "Unsupported type. Use a PDF, image, Office or text file.";
       } else if (file.size === 0) {
         fileError = "This file is empty.";
-      } else if (file.size > MAX_BYTES) {
-        fileError = "Larger than the 15 MB limit.";
+      } else if (file.size > maxMegabytes * 1024 * 1024) {
+        fileError = `Larger than the ${maxMegabytes} MB limit.`;
       } else if (next.some((entry) => entry.file.name === file.name && entry.file.size === file.size)) {
         fileError = "Already added to this batch.";
       }
@@ -81,7 +83,7 @@ export function UploadWorkspace({
       });
     }
     setFiles(next);
-  }, [files]);
+  }, [files, maxFiles, maxMegabytes]);
 
   function removeFile(id: string) {
     if (uploading) return;
@@ -242,8 +244,8 @@ export function UploadWorkspace({
             {dragging ? "Drop to add documents" : "Drop documents here"}
           </h2>
           <p className="relative mt-2 max-w-sm text-[14px] leading-relaxed text-muted">
-            PDF, images, Word, Excel, PowerPoint, OpenDocument or text. Up to {MAX_FILES} files per
-            batch, 15 MB each. The server checks each file&apos;s real type before storing it.
+            PDF, images, Word, Excel, PowerPoint, OpenDocument or text. Up to {maxFiles} files per
+            batch, {maxMegabytes} MB each. The server checks each file&apos;s real type before storing it.
           </p>
           <div className="relative mt-5 flex items-center gap-2">
             <Button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}>
@@ -301,7 +303,7 @@ export function UploadWorkspace({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-medium text-ink">{entry.file.name}</p>
                     <p className="mt-0.5 text-[12px] text-muted">
-                      {(entry.file.size / 1024).toFixed(0)} KB
+                      {formatFileSize(entry.file.size)}
                       {entry.error ? ` · ${entry.error}` : " · ready"}
                     </p>
                   </div>
