@@ -78,9 +78,9 @@ These use the fictional demo workspace. No customer data is shown.
 
 The site uses a dark dusk theme: slate pages, periwinkle (`--brand`) for actions, and apricot (`--signal`) for anything waiting on a person. A switch at the top right of every page changes the whole site to a light version, and the browser remembers it. The typeface is Wix Madefor. All colours are set at the top of `frontend/src/app/globals.css`.
 
-Inside the app the main button is plain ink or fog instead of periwinkle, so apricot stands out as the one thing to act on. Home shows the documents waiting for review as sheets of paper in front of the valley. Files can be dropped on any page, and `/` jumps to search.
+Inside the app the main button is plain ink or fog instead of periwinkle, so apricot stands out as the one thing to act on. Home shows the documents waiting for review as sheets of paper. Files can be dropped on any page, and `/` jumps to search.
 
-The valley photograph is by [Thomas Bresson](https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), resized. The licence asks for this credit, so keep it in the site footer and on Home while the photo is used.
+The valley photograph is by [Thomas Bresson](https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), resized. The licence asks for this credit, so keep it in the site footer while the photo is used.
 
 ---
 

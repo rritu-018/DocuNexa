@@ -157,18 +157,6 @@
   --brand-ink: oklch(22% 0.022 268);
 }
 
-/* Bars and text laid over the bright part of the photograph, in either theme. */
-.on-dusk {
-  --ink: var(--day-ink);
-  --ink-soft: var(--day-soft);
-  --muted: var(--day-soft);
-  --field: color-mix(in oklab, var(--fog) 55%, transparent);
-  --brand: var(--day-ink);
-  --brand-hover: oklch(32% 0.025 268);
-  --brand-ink: var(--light);
-  --focus: var(--day-ink);
-}
-
 /* Map palette onto Tailwind utilities (bg-brand, text-ink, shadow-lift, ...) */
 @theme inline {
   --color-paper: var(--paper);
@@ -459,7 +447,7 @@
   --fold: 18px;
 }
 
-:root:not(.dark) .open-sheet {
+:root:not(.dark) :is(.open-sheet, .sheet-link .sheet) {
   background: var(--light);
 }
 
@@ -467,19 +455,11 @@
   filter: drop-shadow(0 1px 2px oklch(15% 0.03 268 / 0.3));
 }
 
-/* Home: the photograph, and what lies on the desk in front of it. */
-.desk-fog {
-  background:
-    linear-gradient(to bottom, transparent 55%, var(--paper) 98%),
-    /* The sky goes on behind the top bar, however the photograph is cropped. */
-    linear-gradient(to bottom, oklch(85% 0.095 70 / 0.8), transparent 7rem),
-    radial-gradient(ellipse 60% 75% at 12% 52%, color-mix(in oklab, var(--fog) 72%, transparent), transparent 85%);
-}
-
-.desk-title {
+/* Home: how much waits, and the sheets themselves. */
+.home-title {
   font-family: var(--font-display);
   font-weight: 500;
-  font-size: clamp(2.5rem, 3.6vw + 1rem, 3.75rem);
+  font-size: clamp(2rem, 1.6vw + 1.4rem, 2.75rem);
   line-height: 1.05;
   letter-spacing: -0.028em;
   color: var(--ink);
@@ -487,7 +467,7 @@
 
 /* A filter, because the folded corner would clip a box-shadow. */
 .sheet-link {
-  filter: drop-shadow(0 1px 1px oklch(15% 0.03 268 / 0.25)) drop-shadow(0 14px 18px oklch(15% 0.03 268 / 0.28));
+  filter: drop-shadow(0 1px 1.5px oklch(15% 0.03 268 / 0.22)) drop-shadow(0 6px 10px oklch(15% 0.03 268 / 0.1));
   transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowRight, Plus } from "lucide-react";
-import { Desk } from "@/components/app/desk";
 import { DocumentTable, documentName } from "@/components/app/document-table";
 import { SectionTitle } from "@/components/app/page-header";
 import { issueText } from "@/components/app/status-badges";
@@ -12,7 +11,7 @@ import { cn, formatDate, formatMoney } from "@/lib/utils";
 
 export const metadata = { title: "Home" };
 
-/** How many sheets lie on the desk. The rest are one click away. */
+/** How many waiting documents are shown. The rest are one click away. */
 const SHEETS = 3;
 
 export default async function HomePage() {
@@ -30,32 +29,29 @@ export default async function HomePage() {
 
   if (!dashboard || !queue) {
     return (
-      <Desk>
-        <h1 className="desk-title pb-10">Home</h1>
-        <div className="rounded-xl bg-paper">
-          <Alert tone="danger" title="Could not load your documents">
-            {error}
-          </Alert>
-        </div>
-        <div className="h-28" />
-      </Desk>
+      <div className="space-y-6">
+        <h1 className="home-title">Home</h1>
+        <Alert tone="danger" title="Could not load your documents">
+          {error}
+        </Alert>
+      </div>
     );
   }
 
   const { metrics, recent_documents } = dashboard;
   const sheets = queue.items.slice(0, SHEETS);
   const first = sheets[0];
-  const onDesk = new Set(sheets.map((sheet) => sheet.id));
-  // What lies on the desk is not listed a second time below it.
-  const recent = recent_documents.filter((document) => !onDesk.has(document.id)).slice(0, 6);
+  const shown = new Set(sheets.map((sheet) => sheet.id));
+  // What waits above is not listed a second time below it.
+  const recent = recent_documents.filter((document) => !shown.has(document.id)).slice(0, 6);
   const empty = metrics.total_documents === 0;
 
   return (
-    <>
-      <Desk>
+    <div className="space-y-10 lg:space-y-12 lg:pt-4">
+      <section>
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div>
-            <h1 className="desk-title">
+            <h1 className="home-title">
               {empty
                 ? "Add your first document"
                 : queue.total > 0
@@ -65,14 +61,14 @@ export default async function HomePage() {
             {metrics.pending_duplicates > 0 || metrics.failed_processing > 0 ? (
               <p className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[15px] font-medium text-ink-soft">
                 {metrics.pending_duplicates > 0 ? (
-                  <DeskLink href="/app/duplicates">
+                  <HomeLink href="/app/duplicates">
                     {metrics.pending_duplicates} possible duplicate{metrics.pending_duplicates === 1 ? "" : "s"}
-                  </DeskLink>
+                  </HomeLink>
                 ) : null}
                 {metrics.failed_processing > 0 ? (
-                  <DeskLink href="/app/documents?processing=failed">
+                  <HomeLink href="/app/documents?processing=failed">
                     {metrics.failed_processing} could not be read
-                  </DeskLink>
+                  </HomeLink>
                 ) : null}
               </p>
             ) : null}
@@ -86,7 +82,7 @@ export default async function HomePage() {
           ) : null}
         </div>
 
-        <ul className="no-scrollbar -mx-4 mt-9 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-10 pt-2 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-6">
+        <ul className="no-scrollbar -mx-4 mt-7 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 pb-6 pt-2 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:px-0 lg:pb-2">
           {sheets.map((document) => (
             <li key={document.id} className="w-60 shrink-0 snap-start lg:w-auto">
               <Sheet document={document} />
@@ -100,51 +96,39 @@ export default async function HomePage() {
           >
             <Link
               href="/app/documents/upload"
-              className="focus-ring group flex h-68 flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed border-day-ink/45 bg-fog/55 px-6 text-center text-day-ink backdrop-blur-md transition-colors hover:border-day-ink hover:bg-fog/75"
+              className="focus-ring group flex h-68 flex-col items-center justify-center gap-3 rounded-md border-2 border-dashed border-ink/25 px-6 text-center text-ink transition-colors hover:border-ink/50 hover:bg-ink/[0.04]"
             >
               <Plus className="size-7" strokeWidth={1.75} aria-hidden />
               <span className="text-[15px] font-semibold">Add a document</span>
-              <span className="hidden text-[13.5px] leading-snug text-day-soft lg:block">
+              <span className="hidden text-[13.5px] leading-snug text-muted lg:block">
                 or drop a file anywhere
               </span>
             </Link>
           </li>
         </ul>
-      </Desk>
+      </section>
 
-      <div className="mx-auto w-full max-w-[1160px] px-4 pt-4 sm:px-6 lg:px-10 lg:pt-8">
-        {recent.length > 0 ? (
-          <section className="space-y-4">
-            <SectionTitle
-              action={
-                <Link href="/app/documents" className="focus-ring rounded text-[14px] font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline">
-                  All documents
-                </Link>
-              }
-            >
-              Recent
-            </SectionTitle>
-            <DocumentTable documents={recent} caption="Recent documents" />
-          </section>
-        ) : null}
-        <p className="pt-10 text-[12px] text-muted">
-          Photo:{" "}
-          <a href="https://commons.wikimedia.org/wiki/File:Vallee-brouillard.jpg" className="hover:underline">
-            Thomas Bresson
-          </a>
-          ,{" "}
-          <a href="https://creativecommons.org/licenses/by/3.0/" className="hover:underline">
-            CC BY 3.0
-          </a>
-        </p>
-      </div>
-    </>
+      {recent.length > 0 ? (
+        <section className="space-y-4">
+          <SectionTitle
+            action={
+              <Link href="/app/documents" className="focus-ring rounded text-[14px] font-medium text-ink-soft underline-offset-4 hover:text-ink hover:underline">
+                All documents
+              </Link>
+            }
+          >
+            Recent
+          </SectionTitle>
+          <DocumentTable documents={recent} caption="Recent documents" />
+        </section>
+      ) : null}
+    </div>
   );
 }
 
-function DeskLink({ href, children }: { href: string; children: React.ReactNode }) {
+function HomeLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="focus-ring rounded underline decoration-day-ink/35 underline-offset-4 hover:text-ink hover:decoration-day-ink">
+    <Link href={href} className="focus-ring rounded underline decoration-ink/30 underline-offset-4 hover:text-ink hover:decoration-ink">
       {children}
     </Link>
   );
