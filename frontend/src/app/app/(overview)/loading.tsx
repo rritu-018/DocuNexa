@@ -1,9 +1,8 @@
-import { Desk } from "@/components/app/desk";
 
 export default function HomeLoading() {
   return (
-    <Desk>
+    <div className="lg:pt-4">
       <div className="h-[27rem]" />
-    </Desk>
+    </div>
   );
 }

@@ -68,7 +68,6 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const waiting = counts.pending_review + counts.pending_duplicates;
-  const home = pathname === HOME.href;
   const onDocument = DOCUMENT_PAGE.test(pathname) || REVIEW.covers.test(pathname);
 
   useEffect(() => markSignedIn(true), []);
@@ -78,16 +77,15 @@ export function AppShell({
       <div data-app className="min-h-screen bg-paper">
         <Sidebar waiting={waiting} />
         <div className="relative transition-[padding] duration-200 ease-out motion-reduce:transition-none lg:pl-(--sidebar-width)">
-          <Topbar overPhoto={home} />
+          <Topbar />
           <main
             id="main-content"
             tabIndex={-1}
             className={cn(
               "outline-none",
-              home && "pb-28 lg:pb-16",
               // The file and its data sit side by side there and fill the window.
               onDocument && "mx-auto w-full max-w-[1720px] px-4 pb-16 pt-3 sm:px-6 lg:pb-0 xl:px-5 xl:pt-0",
-              !home && !onDocument && "mx-auto w-full max-w-[1160px] px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-16 lg:pt-6",
+              !onDocument && "mx-auto w-full max-w-[1160px] px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-16 lg:pt-6",
             )}
           >
             {/* The workspace is part of the key, so a form filled in for one
@@ -202,7 +200,7 @@ function TabBar({ waiting }: { waiting: number }) {
   );
 }
 
-function Topbar({ overPhoto }: { overPhoto: boolean }) {
+function Topbar() {
   const session = useSession();
   const collapsed = useSidebarCollapsed();
   const [visible, setVisible] = useState(true);
@@ -235,11 +233,8 @@ function Topbar({ overPhoto }: { overPhoto: boolean }) {
       data-topbar="app"
       onFocus={() => setVisible(true)}
       className={cn(
-        "z-30 flex h-16 items-center gap-2 px-4 sm:px-6 lg:px-5",
-        overPhoto
-          ? "on-dusk absolute inset-x-0 top-0 lg:left-(--sidebar-width)"
-          : "sticky top-0 bg-paper transition-transform duration-300 ease-out motion-reduce:transition-none",
-        !overPhoto && !visible && "-translate-y-full",
+        "sticky top-0 z-30 flex h-16 items-center gap-2 bg-paper px-4 transition-transform duration-300 ease-out motion-reduce:transition-none sm:px-6 lg:px-5",
+        !visible && "-translate-y-full",
       )}
     >
       <button
