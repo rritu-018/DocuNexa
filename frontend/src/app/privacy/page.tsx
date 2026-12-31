@@ -80,7 +80,7 @@ const sections: LegalSection[] = [
         <p>
           The application does not sell data, run advertising, or include a session-replay script.{" "}
           {ANALYTICS_ENABLED
-            ? "Visits to the public pages are counted, as described under third parties. "
+            ? "Visits to the public pages are counted and their speed is measured, as described under third parties. "
             : "It includes no third-party analytics. "}
           Where data-protection law such as the GDPR applies, the operator is
           responsible for choosing a lawful basis; typical bases are performance of a contract,
@@ -103,8 +103,9 @@ const sections: LegalSection[] = [
             <li>
               <strong>Visitor statistics.</strong> Vercel, which hosts this website, counts visits to
               the public, sign-in and sign-up pages: the page, the site you came from, your country,
-              and your type of device, browser and operating system. It sets no cookies. Pages inside
-              your workspace, invitations and password reset links are not counted, and your documents
+              and your type of device, browser and operating system. On the same pages it also measures
+              how fast they load and respond, with your type of connection. It sets no cookies. Pages inside
+              your workspace, invitations and password reset links are not counted or measured, and your documents
               are never part of it.
             </li>
           ) : null}

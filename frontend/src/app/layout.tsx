@@ -52,7 +52,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </a>
           <SessionHint />
           {children}
-          {/* The counting script only exists on Vercel. */}
+          {/* The measuring scripts only exist on Vercel. */}
           {ANALYTICS_ENABLED ? <SiteAnalytics /> : null}
           <Toaster
             position="bottom-right"
