@@ -3,9 +3,9 @@ name: Deploy Production
 # Runs after the CI workflow succeeds on main. Builds both images, pushes them
 # to GHCR, then triggers whichever deployment target is configured:
 #   - Coolify: set the COOLIFY_WEBHOOK_URL repository secret.
-#   - Plain VPS over SSH: set DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY and
-#     DEPLOY_PATH. The VPS needs Docker, the compose file on disk and access to
-#     the GHCR packages.
+#   - VPS over SSH (used for docunexa.io, backend only; Vercel deploys the
+#     website): set DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY and
+#     DEPLOY_KNOWN_HOSTS. The VPS runs deploy/docunexa-deploy.sh.
 # If neither target is configured, the workflow only publishes images.
 on:
   workflow_run:
@@ -23,7 +23,12 @@ concurrency:
 
 jobs:
   build-and-push:
-    if: github.event.workflow_run.conclusion == 'success'
+    # Only a push to this repository. CI also runs for pull requests, and one
+    # from a fork's "main" would match the branch filter above.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
     outputs:
       image_prefix: ${{ steps.vars.outputs.image_prefix }}
@@ -56,6 +61,9 @@ jobs:
           context: ./backend
           file: ./backend/Dockerfile
           push: true
+          # Keeps the image identical when the backend did not change, so the
+          # server can tell that there is nothing to restart.
+          provenance: false
           tags: |
             ${{ steps.vars.outputs.image_prefix }}-api:latest
             ${{ steps.vars.outputs.image_prefix }}-api:${{ steps.vars.outputs.sha }}
@@ -97,30 +105,22 @@ jobs:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     steps:
-      - name: Pull and restart the stack on the VPS
+      - name: Update the backend on the VPS
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-          IMAGE_PREFIX: ${{ needs.build-and-push.outputs.image_prefix }}
           IMAGE_TAG: ${{ needs.build-and-push.outputs.sha }}
         run: |
-          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_PATH" ]; then
-            echo "::notice::SSH deploy secrets are not set - skipping SSH deploy"
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "::warning::SSH deploy secrets are not set - the backend was NOT deployed"
             exit 0
           fi
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
-            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          else
-            ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          fi
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && \
-             export DOCUNEXA_BACKEND_IMAGE='$IMAGE_PREFIX-api:$IMAGE_TAG' DOCUNEXA_WEB_IMAGE='$IMAGE_PREFIX-web:$IMAGE_TAG' && \
-             docker compose --env-file .env.production -f deploy/docker-compose.prod.yml pull && \
-             docker compose --env-file .env.production -f deploy/docker-compose.prod.yml up -d --remove-orphans"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          (umask 077; printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key)
+          # The key can only run docunexa-deploy, which takes the commit.
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$IMAGE_TAG"
