@@ -25,7 +25,7 @@ export default async function DuplicatesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24 lg:pb-16">
       <ReviewHeader
         toReview={toReview}
         duplicates={candidates?.filter((candidate) => candidate.status === "pending").length}
@@ -35,7 +35,11 @@ export default async function DuplicatesPage() {
           {error}
         </Alert>
       ) : null}
-      {candidates ? <DuplicatesDesk candidates={candidates} /> : null}
+      {candidates ? (
+        <div className="max-w-[1080px]">
+          <DuplicatesDesk candidates={candidates} />
+        </div>
+      ) : null}
     </div>
   );
 }

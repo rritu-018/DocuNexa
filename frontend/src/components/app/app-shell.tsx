@@ -69,7 +69,7 @@ export function AppShell({
   const pathname = usePathname();
   const waiting = counts.pending_review + counts.pending_duplicates;
   const home = pathname === HOME.href;
-  const onDocument = DOCUMENT_PAGE.test(pathname);
+  const onDocument = DOCUMENT_PAGE.test(pathname) || REVIEW.covers.test(pathname);
 
   useEffect(() => markSignedIn(true), []);
 

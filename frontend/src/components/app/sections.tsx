@@ -1,20 +1,14 @@
 import { PageHeader } from "./page-header";
 import { SectionTabs } from "./section-tabs";
 
-export function ReviewHeader({
-  toReview,
-  duplicates,
-  actions,
-}: {
-  toReview?: number;
-  duplicates?: number;
-  actions?: React.ReactNode;
-}) {
+/** One line, because the work below it needs the height. */
+export function ReviewHeader({ toReview, duplicates }: { toReview?: number; duplicates?: number }) {
   return (
-    <div className="space-y-5">
-      <PageHeader title="Review" actions={actions} />
+    <div className="flex items-end gap-8 border-b border-line">
+      <h1 className="pb-2 font-display text-[1.625rem] leading-8 text-ink">Review</h1>
       <SectionTabs
         label="Review"
+        className="mx-0 border-0 px-0"
         tabs={[
           { label: "Documents", href: "/app/review", count: toReview },
           { label: "Duplicates", href: "/app/duplicates", count: duplicates },

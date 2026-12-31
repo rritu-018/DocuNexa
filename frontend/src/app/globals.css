@@ -454,6 +454,19 @@
   scrollbar-width: none;
 }
 
+/* Review: the document that is open, among those that wait. */
+.open-sheet {
+  --fold: 18px;
+}
+
+:root:not(.dark) .open-sheet {
+  background: var(--light);
+}
+
+.open-sheet-lift {
+  filter: drop-shadow(0 1px 2px oklch(15% 0.03 268 / 0.3));
+}
+
 /* Home: the photograph, and what lies on the desk in front of it. */
 .desk-fog {
   background:
@@ -516,7 +529,7 @@
   background: var(--well);
   color: var(--well-ink);
   /* The corner is folded over, like the file icons. */
-  clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%);
+  clip-path: polygon(0 0, calc(100% - var(--fold, 30px)) 0, 100% var(--fold, 30px), 100% 100%, 0 100%);
 }
 
 .sheet::before {
@@ -524,8 +537,8 @@
   position: absolute;
   top: 0;
   right: 0;
-  width: 30px;
-  height: 30px;
+  width: var(--fold, 30px);
+  height: var(--fold, 30px);
   background: linear-gradient(to top right, oklch(84% 0.014 72) 50%, transparent 50%);
   border-bottom-left-radius: 5px;
 }

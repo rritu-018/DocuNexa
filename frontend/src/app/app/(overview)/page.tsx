@@ -79,7 +79,7 @@ export default async function HomePage() {
           </div>
           {first ? (
             <Button asChild size="lg">
-              <Link href={`/app/documents/${first.id}`}>
+              <Link href="/app/review">
                 Start reviewing <ArrowRight />
               </Link>
             </Button>
@@ -154,7 +154,7 @@ function DeskLink({ href, children }: { href: string; children: React.ReactNode 
 function Sheet({ document }: { document: DocumentListItem }) {
   const issues = issueText(document);
   return (
-    <Link href={`/app/documents/${document.id}`} className="sheet-link focus-ring group block rounded-md">
+    <Link href={`/app/review?doc=${document.id}`} className="sheet-link focus-ring group block rounded-md">
       <span className="sheet relative flex h-68 flex-col rounded-md p-5">
         <span className="pr-7 text-[13px] text-well-muted">{document.document_type_label}</span>
         <span className="mt-1.5 line-clamp-2 break-words font-display text-[1.3rem] leading-[1.2]">

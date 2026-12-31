@@ -49,7 +49,15 @@ import { ExtractionRequestDialog, OverrideDialog, RejectDialog } from "./documen
 import { DocumentMore } from "./document-more";
 import { FieldRow, findingText, isError } from "./field-row";
 
-export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
+/** Where the reviewer goes from here, when the document is open on the Review page. */
+export interface ReviewPlace {
+  /** This document on the Review page. */
+  here: string;
+  /** The next waiting one, if there is any. */
+  next: string | null;
+}
+
+export function DocumentWorkspace({ detail, review }: { detail: DocumentDetail; review?: ReviewPlace }) {
   const router = useRouter();
   const pathname = usePathname();
   const session = useSession();
@@ -82,7 +90,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
   const aiNotAllowed = document.processing_warnings.some((warning) => warning.includes("does not allow outside AI"));
   const blockers = isApproved ? 0 : detail.approval_blockers.length;
   const pendingDuplicate = detail.duplicates.find((duplicate) => duplicate.status === "pending");
-  const next = detail.next_review_id ? `/app/documents/${detail.next_review_id}` : null;
+  const next = review ? review.next : detail.next_review_id ? `/app/documents/${detail.next_review_id}` : null;
   // Every refresh signs a new link. Keeping the first one stops the preview from
   // reloading, and losing its page, each time something is saved.
   const [previewUrl] = useState(detail.file_url);
@@ -101,6 +109,18 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
       empty: standard.filter((field) => !shown(field)),
     };
   }, [detail.fields, detail.validations]);
+
+  // A reviewer starts with what is wrong, then what is uncertain, then the rest.
+  const concern = (field: FieldRecord) => {
+    const found = detail.validations.filter(
+      (item) => item.status === "failed" && item.field_key === field.field_key,
+    );
+    return found.some(isError) ? 2 : found.length > 0 ? 1 : 0;
+  };
+  const toCheck = review && !isApproved
+    ? [...requested, ...filled].filter((field) => concern(field) > 0).sort((a, b) => concern(b) - concern(a))
+    : [];
+  const remaining = (fields: FieldRecord[]) => fields.filter((field) => !toCheck.includes(field));
 
   // Everything found is written under the field it is about. The rest goes on top.
   const listed = new Set([...requested, ...filled, ...empty].map((field) => field.field_key));
@@ -132,11 +152,14 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
   /** After a decision the next waiting document opens by itself. */
   function decided(word: "approved" | "rejected") {
     setDialog(null);
-    const goesOn = next && ["not_reviewed", "in_review"].includes(document.review_status) && document.processing_status === "review_required";
+    const waited =
+      ["not_reviewed", "in_review"].includes(document.review_status) && document.processing_status === "review_required";
+    // On the Review page the last decision leads to the empty queue.
+    const goesOn = waited ? (next ?? (review ? "/app/review" : null)) : null;
     toast.success(`${documentName(document)} ${word}`, {
-      action: goesOn ? { label: "Go back", onClick: () => router.push(pathname) } : undefined,
+      action: goesOn ? { label: "Go back", onClick: () => router.push(review?.here ?? pathname) } : undefined,
     });
-    if (goesOn) router.push(next);
+    if (goesOn) router.push(goesOn);
     router.refresh();
   }
 
@@ -217,7 +240,12 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
   const formats = [...outputFormats].sort((a, b) => Number(b.value === mainFormat) - Number(a.value === mainFormat));
 
   return (
-    <div className="xl:grid xl:h-[calc(100svh-4rem)] xl:grid-cols-[minmax(0,1.15fr)_minmax(440px,1fr)] xl:gap-10">
+    <div
+      className={cn(
+        "xl:grid xl:grid-cols-[minmax(0,1.15fr)_minmax(440px,1fr)] xl:gap-10",
+        review ? "xl:min-h-0 xl:flex-1" : "xl:h-[calc(100svh-4rem)]",
+      )}
+    >
       <div className="mb-5 xl:hidden">
         <TabRow label="Show">
           <ViewTab active={pane === "data"} onClick={() => setPane("data")}>
@@ -269,12 +297,16 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
         <div className="scrollbar-thin min-h-0 flex-1 xl:-mr-4 xl:overflow-y-auto xl:pl-3 xl:pr-7">
           <header>
             <div className="flex items-center justify-between gap-3">
-              <Link
-                href="/app/documents"
-                className="focus-ring inline-flex items-center gap-1.5 rounded text-[14px] text-muted transition-colors hover:text-ink"
-              >
-                <ArrowLeft className="size-3.5" aria-hidden /> Documents
-              </Link>
+              {review ? (
+                <DocumentStatus document={document} className="text-[15px]" />
+              ) : (
+                <Link
+                  href="/app/documents"
+                  className="focus-ring inline-flex items-center gap-1.5 rounded text-[14px] text-muted transition-colors hover:text-ink"
+                >
+                  <ArrowLeft className="size-3.5" aria-hidden /> Documents
+                </Link>
+              )}
               <div className="flex items-center gap-1">
                 {canDecide ? (
                   <DropdownMenu>
@@ -333,7 +365,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
               ) : null}
             </div>
             <p className="mt-1.5 flex flex-wrap gap-x-4 text-[15px]">
-              <DocumentStatus document={document} />
+              {review ? null : <DocumentStatus document={document} />}
               <span className="text-muted">
                 {[document.document_type_label, document.document_number].filter(Boolean).join(" ")}
               </span>
@@ -419,11 +451,17 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
             </div>
           ) : null}
 
-          {requested.length > 0 ? (
-            <ul className="mt-3 border-b border-line pb-3">{requested.map(row)}</ul>
+          {toCheck.length > 0 ? (
+            <section className="mt-5 border-b border-line pb-3">
+              <h2 className="mb-1 font-display text-[1.125rem] text-ink">Check these first</h2>
+              <ul>{toCheck.map(row)}</ul>
+            </section>
+          ) : null}
+          {remaining(requested).length > 0 ? (
+            <ul className="mt-3 border-b border-line pb-3">{remaining(requested).map(row)}</ul>
           ) : null}
           <ul className="mt-4">
-            {filled.map(row)}
+            {remaining(filled).map(row)}
             {showEmpty ? empty.map(row) : null}
           </ul>
           {empty.length > 0 && !showEmpty ? (
@@ -466,7 +504,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
             <div className="ml-auto flex items-center gap-2">
               {next ? (
                 <Button asChild size="lg" className="px-3 sm:px-6" variant={isApproved || !canDecide ? "primary" : "ghost"}>
-                  <Link href={next}>
+                  <Link href={next} scroll={false}>
                     {isApproved || !canDecide ? "Next" : "Skip"} {isApproved || !canDecide ? <ArrowRight /> : null}
                   </Link>
                 </Button>
