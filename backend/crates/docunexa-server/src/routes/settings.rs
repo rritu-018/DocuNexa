@@ -1,9 +1,11 @@
+use std::collections::BTreeSet;
 use std::str::FromStr;
 use std::sync::Arc;
 
 use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
+use docunexa_core::extraction::CURRENCY_CODES;
 use docunexa_core::models::DocumentType;
 use rust_decimal::Decimal;
 use serde::Deserialize;
@@ -15,7 +17,7 @@ use crate::error::{ApiError, ApiResult, FieldError};
 use crate::routes::auth::enforce;
 use crate::routes::require_manage;
 use crate::services::consent::{self, TrainingScope};
-use crate::services::{audit, documents};
+use crate::services::{ai_health, audit, documents};
 use crate::state::AppState;
 
 pub fn router() -> Router<Arc<AppState>> {
@@ -29,6 +31,8 @@ pub struct ProviderStatus {
     pub model: Option<String>,
     pub mode: String,
     pub note: String,
+    /// The AI did not answer the last few documents of this workspace.
+    pub failing: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -73,6 +77,7 @@ async fn build_settings_response(
             label: "deterministic-rules-v1".into(),
             model: None,
             mode: "deterministic".into(),
+            failing: false,
             note: "AI extraction is available but this workspace has not allowed it, so the built-in rules read every document."
                 .into(),
         }
@@ -80,8 +85,16 @@ async fn build_settings_response(
         ProviderStatus {
             configured: true,
             label: "openai-compatible".into(),
-            model: Some(state.config.openai_model.clone()),
+            model: Some(match &state.config.backup_model {
+                Some(backup) => {
+                    format!("{}, backup {}", state.config.openai_model, backup.model)
+                }
+                None => state.config.openai_model.clone(),
+            }),
             mode: "ai".into(),
+            failing: ai_health::failures_in_a_row(&state.pool, Some(workspace.workspace_id))
+                .await?
+                >= ai_health::FAILING_AFTER,
             note: "AI extraction is enabled. If a provider call fails, DocuNexa falls back to deterministic rules and labels the result."
                 .into(),
         }
@@ -91,6 +104,7 @@ async fn build_settings_response(
             label: "deterministic-rules-v1".into(),
             model: None,
             mode: "deterministic".into(),
+            failing: false,
             note: "No AI credentials are configured. Extraction uses deterministic label matching from the OCR text and is labelled as heuristic in review."
                 .into(),
         }
@@ -173,11 +187,13 @@ async fn update_settings(
         )]));
     }
     if let Some(currency) = &body.default_currency
-        && (currency.len() != 3 || !currency.chars().all(|c| c.is_ascii_alphabetic()))
+        && !CURRENCY_CODES
+            .iter()
+            .any(|c| c.eq_ignore_ascii_case(currency))
     {
         return Err(ApiError::Validation(vec![FieldError::new(
             "default_currency",
-            "Use a three-letter ISO currency code.",
+            "Use a known three-letter currency code, such as INR or USD.",
         )]));
     }
     if let Some(locale) = &body.locale
@@ -261,13 +277,80 @@ async fn update_settings(
         None => None,
     };
 
+    // The page sends every setting, so what changed is found by comparing.
+    let old = documents::settings(&state.pool, workspace.workspace_id).await?;
+    let old_consent = consent::load(&state.pool, workspace.workspace_id).await?;
+    let external_api_allowed = body
+        .external_api_allowed
+        .filter(|v| *v != old_consent.external_api_allowed);
+    let training_scope = training_scope.filter(|v| *v != old_consent.training_scope);
+    let default_currency = body.default_currency.as_ref().map(|c| c.to_uppercase());
+    let mut changed = Vec::new();
+    let mut compare = |key: &'static str, differs: bool| {
+        if differs {
+            changed.push(key);
+        }
+    };
+    compare(
+        "workspace_name",
+        name.is_some_and(|v| v != workspace.workspace_name),
+    );
+    compare(
+        "default_currency",
+        default_currency
+            .as_ref()
+            .is_some_and(|v| *v != old.default_currency),
+    );
+    compare(
+        "locale",
+        body.locale.as_ref().is_some_and(|v| *v != old.locale),
+    );
+    compare(
+        "review_confidence_threshold",
+        body.review_confidence_threshold.is_some_and(|v| {
+            let before: f64 = old
+                .review_confidence_threshold
+                .to_string()
+                .parse()
+                .unwrap_or(f64::NAN);
+            // Stored with fewer digits than a float has.
+            (v - before).abs() > 1e-6 || before.is_nan()
+        }),
+    );
+    compare(
+        "rounding_tolerance",
+        tolerance.is_some_and(|v| v != old.rounding_tolerance),
+    );
+    compare(
+        "suspicious_future_days",
+        body.suspicious_future_days
+            .is_some_and(|v| v != old.suspicious_future_days),
+    );
+    compare(
+        "enabled_document_types",
+        body.enabled_document_types.as_ref().is_some_and(|new| {
+            let set = |types: &[String]| types.iter().cloned().collect::<BTreeSet<_>>();
+            set(new) != set(&old.enabled_document_types)
+        }),
+    );
+    compare(
+        "duplicate_detection_enabled",
+        body.duplicate_detection_enabled
+            .is_some_and(|v| v != old.duplicate_detection_enabled),
+    );
+    compare(
+        "duplicate_min_score",
+        body.duplicate_min_score
+            .is_some_and(|v| v != old.duplicate_min_score),
+    );
+
     let mut tx = state.pool.begin().await?;
-    if body.external_api_allowed.is_some() || training_scope.is_some() {
+    if external_api_allowed.is_some() || training_scope.is_some() {
         consent::save(
             &mut tx,
             workspace.workspace_id,
             ctx.user.id,
-            body.external_api_allowed,
+            external_api_allowed,
             training_scope,
         )
         .await?;
@@ -279,7 +362,7 @@ async fn update_settings(
             Some(workspace.workspace_id),
             "ai_consent.updated",
             json!({
-                "external_api_allowed": body.external_api_allowed,
+                "external_api_allowed": external_api_allowed,
                 "training_scope": training_scope.map(TrainingScope::as_str),
             }),
         )
@@ -305,7 +388,7 @@ async fn update_settings(
             updated_at = now()
          WHERE workspace_id = $9",
     )
-    .bind(body.default_currency.as_ref().map(|c| c.to_uppercase()))
+    .bind(&default_currency)
     .bind(&body.locale)
     .bind(body.review_confidence_threshold)
     .bind(tolerance)
@@ -317,44 +400,18 @@ async fn update_settings(
     .execute(&mut *tx)
     .await?;
 
-    let mut changed = Vec::new();
-    if name.is_some() {
-        changed.push("workspace_name");
+    if !changed.is_empty() {
+        audit::record(
+            &mut *tx,
+            workspace.workspace_id,
+            Some(ctx.user.id),
+            "workspace",
+            Some(workspace.workspace_id),
+            "settings.updated",
+            json!({"changed": changed}),
+        )
+        .await?;
     }
-    if body.default_currency.is_some() {
-        changed.push("default_currency");
-    }
-    if body.locale.is_some() {
-        changed.push("locale");
-    }
-    if body.review_confidence_threshold.is_some() {
-        changed.push("review_confidence_threshold");
-    }
-    if body.rounding_tolerance.is_some() {
-        changed.push("rounding_tolerance");
-    }
-    if body.suspicious_future_days.is_some() {
-        changed.push("suspicious_future_days");
-    }
-    if body.enabled_document_types.is_some() {
-        changed.push("enabled_document_types");
-    }
-    if body.duplicate_detection_enabled.is_some() {
-        changed.push("duplicate_detection_enabled");
-    }
-    if body.duplicate_min_score.is_some() {
-        changed.push("duplicate_min_score");
-    }
-    audit::record(
-        &mut *tx,
-        workspace.workspace_id,
-        Some(ctx.user.id),
-        "workspace",
-        Some(workspace.workspace_id),
-        "settings.updated",
-        json!({"changed": changed}),
-    )
-    .await?;
     tx.commit().await?;
 
     let updated_ctx = AuthContext {

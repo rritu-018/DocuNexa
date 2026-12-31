@@ -1,11 +1,18 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand";
 import { PinnedThemeToggle } from "@/components/theme-toggle";
 
+export const metadata: Metadata = { title: "Page not found" };
+
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-paper px-5 text-center">
+    <main
+      id="main-content"
+      tabIndex={-1}
+      className="flex min-h-screen flex-col items-center justify-center bg-paper px-5 text-center"
+    >
       <PinnedThemeToggle />
       <Logo />
       <h1 className="mt-10 font-display text-4xl font-semibold text-ink">This page doesn&apos;t exist</h1>
@@ -20,6 +27,6 @@ export default function NotFound() {
           <Link href="/">Back to site</Link>
         </Button>
       </div>
-    </div>
+    </main>
   );
 }

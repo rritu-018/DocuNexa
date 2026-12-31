@@ -412,6 +412,12 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
               <p className="rounded-lg border border-line bg-paper-deep/35 px-3 py-2.5 text-[12.5px] leading-relaxed text-muted">
                 {settings.provider.note}
               </p>
+              {settings.provider.failing ? (
+                <Alert tone="warning" title="The AI is not answering">
+                  It did not answer the last few documents, so the built-in rules read them. Check
+                  the AI account&apos;s status, quota and model name.
+                </Alert>
+              ) : null}
               {settings.provider.mode === "ai" ? null : (
                 <p className="text-[12px] leading-relaxed text-muted">
                   Demo and heuristic values are labelled in the review view. No AI result is invented

@@ -287,6 +287,8 @@ export interface ProviderStatus {
   model: string | null;
   mode: "deterministic" | "ai" | string;
   note: string;
+  /** The AI did not answer the last few documents of this workspace. */
+  failing: boolean;
 }
 
 export type TrainingScope = "none" | "own_model_only" | "shared_model";

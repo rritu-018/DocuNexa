@@ -29,6 +29,23 @@ pub struct SupabaseStorageConfig {
     pub bucket: String,
 }
 
+/// Asked when the main AI model is overloaded, rate limited or too slow.
+#[derive(Clone)]
+pub struct BackupModelConfig {
+    pub base_url: String,
+    pub model: String,
+    pub api_key: String,
+}
+
+/// Where email is sent through. No Debug impl, because it holds a password.
+#[derive(Clone)]
+pub struct SmtpConfig {
+    pub host: String,
+    pub port: u16,
+    pub login: Option<(String, String)>,
+    pub from: String,
+}
+
 /// Your own model, run in the background to compare it with the live extractor.
 #[derive(Clone)]
 pub struct ShadowModelConfig {
@@ -58,7 +75,12 @@ pub struct Config {
     pub openai_api_key: Option<String>,
     pub openai_base_url: String,
     pub openai_model: String,
+    pub backup_model: Option<BackupModelConfig>,
     pub shadow_model: Option<ShadowModelConfig>,
+    /// Without it no email is sent.
+    pub smtp: Option<SmtpConfig>,
+    /// Told when the AI keeps failing.
+    pub alert_email: Option<String>,
     pub ocr_timeout_seconds: u64,
     /// Tesseract language codes joined with "+", e.g. "eng+hin".
     pub ocr_languages: String,
@@ -147,6 +169,8 @@ impl Config {
                 bail!("DOCUNEXA_PROVIDER must be auto, deterministic, or openai (got {other})")
             }
         };
+        let openai_base_url =
+            non_blank("OPENAI_BASE_URL").unwrap_or_else(|| "https://api.openai.com/v1".into());
         let openai_api_key = env::var("OPENAI_API_KEY")
             .ok()
             .filter(|v| !v.trim().is_empty());
@@ -232,9 +256,23 @@ impl Config {
                 .unwrap_or(10)
                 .clamp(1, 20),
             provider_mode,
+            smtp: smtp_config(
+                non_blank("SMTP_HOST"),
+                non_blank("SMTP_PORT"),
+                non_blank("SMTP_USERNAME"),
+                non_blank("SMTP_PASSWORD"),
+                non_blank("MAIL_FROM"),
+            )?,
+            alert_email: non_blank("DOCUNEXA_ALERT_EMAIL"),
+            backup_model: backup_model_config(
+                non_blank("OPENAI_BACKUP_BASE_URL"),
+                non_blank("OPENAI_BACKUP_MODEL"),
+                non_blank("OPENAI_BACKUP_API_KEY"),
+                &openai_base_url,
+                openai_api_key.as_deref(),
+            )?,
             openai_api_key,
-            openai_base_url: non_blank("OPENAI_BASE_URL")
-                .unwrap_or_else(|| "https://api.openai.com/v1".into()),
+            openai_base_url,
             openai_model: non_blank("OPENAI_MODEL").unwrap_or_else(|| "gpt-4o-mini".into()),
             shadow_model: shadow_model_config(
                 env::var("SHADOW_MODEL_BASE_URL").ok(),
@@ -259,7 +297,10 @@ impl Config {
             ai_timeout_seconds: env::var("DOCUNEXA_AI_TIMEOUT_SECONDS")
                 .ok()
                 .and_then(|v| v.parse().ok())
-                .unwrap_or(60),
+                .unwrap_or(180)
+                // Two models may each take this long after OCR, and the job
+                // must still end inside its 30-minute lease.
+                .clamp(5, 360),
             worker_concurrency: env::var("DOCUNEXA_WORKER_CONCURRENCY")
                 .ok()
                 .and_then(|v| v.parse().ok())
@@ -313,6 +354,73 @@ fn non_blank(name: &str) -> Option<String> {
         .ok()
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
+}
+
+fn smtp_config(
+    host: Option<String>,
+    port: Option<String>,
+    username: Option<String>,
+    password: Option<String>,
+    from: Option<String>,
+) -> Result<Option<SmtpConfig>> {
+    let Some(host) = host else {
+        return Ok(None);
+    };
+    let from = from.context("SMTP_HOST needs MAIL_FROM, the address email is sent from")?;
+    if from.parse::<lettre::message::Mailbox>().is_err() {
+        bail!("MAIL_FROM must look like name@example.com or DocuNexa <name@example.com>");
+    }
+    let port = match port {
+        Some(port) => port.parse().context("SMTP_PORT must be a port number")?,
+        None => 465,
+    };
+    let login = match (username, password) {
+        (Some(username), Some(password)) => Some((username, password)),
+        (None, None) => None,
+        _ => bail!("Set both SMTP_USERNAME and SMTP_PASSWORD"),
+    };
+    Ok(Some(SmtpConfig {
+        host,
+        port,
+        login,
+        from,
+    }))
+}
+
+/// Without its own address the backup is another model at the main provider and
+/// uses the same key. That key is never sent to a different provider.
+fn backup_model_config(
+    base_url: Option<String>,
+    model: Option<String>,
+    api_key: Option<String>,
+    main_base_url: &str,
+    main_api_key: Option<&str>,
+) -> Result<Option<BackupModelConfig>> {
+    let Some(model) = model else {
+        if base_url.is_some() || api_key.is_some() {
+            bail!("OPENAI_BACKUP_BASE_URL and OPENAI_BACKUP_API_KEY need OPENAI_BACKUP_MODEL");
+        }
+        return Ok(None);
+    };
+    let same_provider = base_url
+        .as_deref()
+        .is_none_or(|url| url.trim_end_matches('/') == main_base_url.trim_end_matches('/'));
+    let base_url = base_url.unwrap_or_else(|| main_base_url.to_string());
+    if !base_url.starts_with("http://") && !base_url.starts_with("https://") {
+        bail!("OPENAI_BACKUP_BASE_URL must be an absolute http(s) URL");
+    }
+    let api_key = match (api_key, main_api_key) {
+        (Some(key), _) => key,
+        (None, Some(key)) if same_provider => key.to_string(),
+        // Without any AI key the main provider is off, and so is its backup.
+        (None, None) if same_provider => return Ok(None),
+        _ => bail!("OPENAI_BACKUP_API_KEY is required when the backup is another provider"),
+    };
+    Ok(Some(BackupModelConfig {
+        base_url,
+        model,
+        api_key,
+    }))
 }
 
 fn shadow_model_config(
@@ -411,6 +519,28 @@ pub mod tests {
     }
 
     #[test]
+    fn backup_model_never_sends_the_main_key_to_another_provider() {
+        let build = |url: Option<&str>, model: Option<&str>, key: Option<&str>| {
+            backup_model_config(
+                url.map(Into::into),
+                model.map(Into::into),
+                key.map(Into::into),
+                "https://main.example/v1",
+                Some("main-key"),
+            )
+        };
+        assert!(build(None, None, None).unwrap().is_none());
+        let same = build(None, Some("small"), None).unwrap().unwrap();
+        assert_eq!(same.base_url, "https://main.example/v1");
+        assert_eq!(same.api_key, "main-key");
+        assert!(build(Some("https://other.example/v1"), Some("m"), None).is_err());
+        let other = build(Some("https://other.example/v1"), Some("m"), Some("k"));
+        assert_eq!(other.unwrap().unwrap().api_key, "k");
+        assert!(build(Some("https://other.example/v1"), None, Some("k")).is_err());
+        assert!(build(Some("other.example"), Some("m"), Some("k")).is_err());
+    }
+
+    #[test]
     fn shadow_model_needs_both_url_and_name() {
         let build = |url: Option<&str>, name: Option<&str>| {
             shadow_model_config(url.map(Into::into), name.map(Into::into), None)
@@ -425,6 +555,42 @@ pub mod tests {
         assert!(build(Some("http://gpu:8000/v1"), None).is_err());
         assert!(build(None, Some("m")).is_err());
         assert!(build(Some("gpu:8000"), Some("m")).is_err());
+    }
+
+    #[test]
+    fn email_needs_a_host_a_sender_and_a_full_login() {
+        let build =
+            |host: Option<&str>, port: Option<&str>, password: Option<&str>, from: Option<&str>| {
+                smtp_config(
+                    host.map(str::to_string),
+                    port.map(str::to_string),
+                    Some("user".into()),
+                    password.map(str::to_string),
+                    from.map(str::to_string),
+                )
+            };
+        assert!(build(None, None, None, None).unwrap().is_none());
+        let smtp = build(
+            Some("smtp.example.com"),
+            None,
+            Some("p"),
+            Some("DocuNexa <a@example.com>"),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(smtp.port, 465);
+        assert!(build(Some("smtp.example.com"), None, Some("p"), None).is_err());
+        assert!(build(Some("smtp.example.com"), None, Some("p"), Some("nobody")).is_err());
+        assert!(build(Some("smtp.example.com"), None, None, Some("a@example.com")).is_err());
+        assert!(
+            build(
+                Some("smtp.example.com"),
+                Some("x"),
+                Some("p"),
+                Some("a@example.com")
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -457,7 +623,10 @@ pub mod tests {
             openai_api_key: None,
             openai_base_url: "https://api.openai.com/v1".into(),
             openai_model: "test".into(),
+            backup_model: None,
             shadow_model: None,
+            smtp: None,
+            alert_email: None,
             ocr_timeout_seconds: 10,
             ocr_languages: "eng".into(),
             ocr_max_pages: 50,

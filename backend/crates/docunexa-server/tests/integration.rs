@@ -22,7 +22,7 @@ use axum::extract::ConnectInfo;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use chrono::NaiveDate;
 use docunexa_core::models::{DocumentType, DuplicateFingerprint, Extraction, Party};
-use docunexa_server::config::{AppEnv, Config, ProviderMode};
+use docunexa_server::config::{AppEnv, Config, ProviderMode, SmtpConfig};
 use docunexa_server::services::training::{ExportOptions, compare_models, export_dataset};
 use docunexa_server::services::{consent, documents};
 use docunexa_server::state::{AppState, build_state};
@@ -87,7 +87,10 @@ impl TestApp {
             ocr_languages: "eng".into(),
             ocr_max_pages: 50,
             ai_max_chars: 200_000,
+            backup_model: None,
             shadow_model: None,
+            smtp: None,
+            alert_email: None,
             ai_timeout_seconds: 5,
             worker_concurrency: 1,
             worker_id: "integration-worker".into(),
@@ -692,13 +695,36 @@ async fn job_claim_is_exclusive_and_retries_with_backoff() {
         .unwrap()
         .expect("third attempt is claimable");
     assert_eq!(third.attempt_count, 3);
-    let retried = docunexa_server::services::jobs::fail_job(&app.state.pool, &third, "done", true)
+    let retried = docunexa_server::services::jobs::fail_job(&app.state.pool, &third, "busy", true)
+        .await
+        .unwrap();
+    assert_eq!(retried, Some(true));
+    let waits_minutes: bool = sqlx::query_scalar(
+        "SELECT available_at BETWEEN now() + interval '290 seconds' AND now() + interval '380 seconds'
+         FROM processing_jobs WHERE id = $1",
+    )
+    .bind(third.id)
+    .fetch_one(&app.state.pool)
+    .await
+    .unwrap();
+    assert!(waits_minutes, "the last wait outlasts a busy AI provider");
+
+    sqlx::query("UPDATE processing_jobs SET available_at = now() WHERE id = $1")
+        .bind(third.id)
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+    let fourth = docunexa_server::services::jobs::claim_job(&app.state.pool, "test-a")
+        .await
+        .unwrap()
+        .expect("fourth attempt is claimable");
+    let retried = docunexa_server::services::jobs::fail_job(&app.state.pool, &fourth, "done", true)
         .await
         .unwrap();
     assert_eq!(
         retried,
         Some(false),
-        "the third attempt exhausts max_attempts"
+        "the fourth attempt exhausts max_attempts"
     );
     let failed: bool = sqlx::query_scalar(
         "SELECT status = 'failed' AND completed_at IS NOT NULL
@@ -2106,7 +2132,7 @@ async fn failed_ai_request_is_retried_before_visible_fallback() {
     assert_eq!(detail["document"]["processing_status"], "queued");
     assert_eq!(detail["fields"], json!([]), "no degraded answer yet");
 
-    sqlx::query("UPDATE processing_jobs SET attempt_count = 2, available_at = now()")
+    sqlx::query("UPDATE processing_jobs SET attempt_count = 3, available_at = now()")
         .execute(&app.state.pool)
         .await
         .unwrap();
@@ -3385,4 +3411,287 @@ async fn changing_the_password_ends_other_sessions_and_reset_links() {
     let (status, headers, _) = app.send(request).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     assert_eq!(headers.get_all(header::SET_COOKIE).iter().count(), 2);
+}
+
+async fn sign_in(app: &TestApp, email: &str, password: &str) -> StatusCode {
+    let (status, _) = call(
+        app,
+        Method::POST,
+        "/api/v1/auth/login".into(),
+        "",
+        Some(json!({"email": email, "password": password})),
+    )
+    .await;
+    status
+}
+
+#[tokio::test]
+async fn only_wrong_passwords_count_towards_the_sign_in_limit() {
+    let app = TestApp::new().await;
+    let email = format!("signin-{}@example.com", Uuid::new_v4().simple());
+    app.signup(&email, "Sign", "Sign In").await;
+    for _ in 0..10 {
+        assert_eq!(
+            sign_in(&app, &email, "integration-test-42").await,
+            StatusCode::OK
+        );
+    }
+    for _ in 0..8 {
+        assert_eq!(
+            sign_in(&app, &email, "wrong").await,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    assert_eq!(
+        sign_in(&app, &email, "wrong").await,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+}
+
+#[tokio::test]
+async fn the_activity_log_names_only_settings_that_changed() {
+    let app = TestApp::new().await;
+    let user = app
+        .signup(
+            &format!("log-{}@example.com", Uuid::new_v4().simple()),
+            "Log",
+            "Log Workspace",
+        )
+        .await;
+    let path = || "/api/v1/settings".to_string();
+    let (_, settings) = call(&app, Method::GET, path(), &user.cookie, None).await;
+    let mut everything = json!({});
+    for key in [
+        "workspace_name",
+        "default_currency",
+        "locale",
+        "review_confidence_threshold",
+        "rounding_tolerance",
+        "suspicious_future_days",
+        "enabled_document_types",
+        "duplicate_detection_enabled",
+        "duplicate_min_score",
+        "external_api_allowed",
+        "training_scope",
+    ] {
+        everything[key] = settings[key].clone();
+    }
+    let changes = async || -> Vec<(String, Value)> {
+        sqlx::query_as(
+            "SELECT action, metadata FROM audit_events
+             WHERE workspace_id = $1 AND action IN ('settings.updated', 'ai_consent.updated')
+             ORDER BY created_at",
+        )
+        .bind(user.workspace_id)
+        .fetch_all(&app.state.pool)
+        .await
+        .unwrap()
+    };
+
+    everything["external_api_allowed"] = json!(true);
+    let (status, _) = call(
+        &app,
+        Method::PATCH,
+        path(),
+        &user.cookie,
+        Some(everything.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let log = changes().await;
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert_eq!(log[0].0, "ai_consent.updated");
+    assert!(log[0].1["training_scope"].is_null(), "{log:?}");
+
+    everything["duplicate_min_score"] = json!(71);
+    let (_, updated) = call(
+        &app,
+        Method::PATCH,
+        path(),
+        &user.cookie,
+        Some(everything.clone()),
+    )
+    .await;
+    assert_eq!(updated["duplicate_min_score"], 71);
+    let log = changes().await;
+    assert_eq!(log.len(), 2);
+    assert_eq!(log[1].1, json!({"changed": ["duplicate_min_score"]}));
+
+    call(
+        &app,
+        Method::PATCH,
+        path(),
+        &user.cookie,
+        Some(everything.clone()),
+    )
+    .await;
+    assert_eq!(changes().await.len(), 2, "nothing changed, nothing logged");
+
+    let (status, _) = call(
+        &app,
+        Method::PATCH,
+        path(),
+        &user.cookie,
+        Some(json!({"default_currency": "XXZ"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+/// A mail server that accepts everything and hands over each message.
+async fn mail_server() -> (SmtpConfig, tokio::sync::mpsc::UnboundedReceiver<String>) {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (sender, receiver) = tokio::sync::mpsc::unbounded_channel();
+    tokio::spawn(async move {
+        while let Ok((stream, _)) = listener.accept().await {
+            let sender = sender.clone();
+            tokio::spawn(async move {
+                let (read, mut write) = stream.into_split();
+                let mut lines = BufReader::new(read).lines();
+                write.write_all(b"220 test\r\n").await.unwrap();
+                let (mut in_message, mut message) = (false, String::new());
+                while let Ok(Some(line)) = lines.next_line().await {
+                    if in_message && line != "." {
+                        message.push_str(&line);
+                        message.push('\n');
+                        continue;
+                    }
+                    let answer = if in_message {
+                        in_message = false;
+                        sender.send(std::mem::take(&mut message)).unwrap();
+                        "250 ok\r\n"
+                    } else if line == "DATA" {
+                        in_message = true;
+                        "354 go\r\n"
+                    } else {
+                        "250 ok\r\n"
+                    };
+                    if write.write_all(answer.as_bytes()).await.is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+    });
+    let smtp = SmtpConfig {
+        host: "127.0.0.1".into(),
+        port,
+        login: None,
+        from: "DocuNexa <no-reply@example.com>".into(),
+    };
+    (smtp, receiver)
+}
+
+#[tokio::test]
+async fn a_forgotten_password_is_reset_from_the_emailed_link() {
+    let (smtp, mut inbox) = mail_server().await;
+    let app = TestApp::with_config(|config| config.smtp = Some(smtp)).await;
+    let email = format!("forgot-{}@example.com", Uuid::new_v4().simple());
+    app.signup(&email, "Forgot", "Forgot").await;
+    let ask = |email: String| {
+        call(
+            &app,
+            Method::POST,
+            "/api/v1/auth/forgot-password".into(),
+            "",
+            Some(json!({"email": email})),
+        )
+    };
+    let unknown = ask("nobody@example.com".into()).await;
+    let known = ask(email.to_uppercase()).await;
+    assert_eq!(known.0, StatusCode::ACCEPTED);
+    assert_eq!(known.1["email_sent"], true);
+    assert_eq!(known, unknown, "the answer never tells who has an account");
+
+    let message = tokio::time::timeout(Duration::from_secs(10), inbox.recv())
+        .await
+        .expect("an email")
+        .unwrap();
+    assert!(message.contains(&format!("To: {email}")), "{message}");
+    // Long lines are wrapped with a trailing "=" in quoted-printable.
+    let text = message.replace("=\n", "").replace("=3D", "=");
+    let token = text
+        .split("http://localhost:3000/reset-password?token=")
+        .nth(1)
+        .expect("a link")
+        .split_whitespace()
+        .next()
+        .unwrap()
+        .to_string();
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/v1/auth/reset-password".into(),
+        "",
+        Some(json!({"token": token, "new_password": "fresh-password-9"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        sign_in(&app, &email, "fresh-password-9").await,
+        StatusCode::OK
+    );
+    assert!(inbox.try_recv().is_err(), "nothing for the unknown address");
+}
+
+#[tokio::test]
+async fn an_ai_that_keeps_failing_is_reported() {
+    let (smtp, mut inbox) = mail_server().await;
+    let app = TestApp::with_config(|config| {
+        config.smtp = Some(smtp);
+        config.alert_email = Some("owner@example.com".into());
+        config.provider_mode = ProviderMode::Auto;
+        config.openai_api_key = Some("test".into());
+        // Nothing listens here.
+        config.openai_base_url = "http://127.0.0.1:9".into();
+    })
+    .await;
+    let user = app
+        .signup(
+            &format!("health-{}@example.com", Uuid::new_v4().simple()),
+            "Health",
+            "Health",
+        )
+        .await;
+    app.set_consent(&user, json!({"external_api_allowed": true}))
+        .await;
+    for n in 1..=3 {
+        let (_, settings) = call(
+            &app,
+            Method::GET,
+            "/api/v1/settings".into(),
+            &user.cookie,
+            None,
+        )
+        .await;
+        assert_eq!(settings["provider"]["failing"], false, "after {}", n - 1);
+        let text = format!("Acme\nINVOICE\nInvoice No: {n}\nTotal: 5.00 USD\n");
+        let (_, body) = app
+            .upload_with_request(
+                &user.cookie,
+                None,
+                &[(&format!("{n}.txt"), text.into_bytes())],
+                None,
+            )
+            .await;
+        let id = body["results"][0]["document_id"].as_str().unwrap();
+        work(&app, id.parse().unwrap()).await;
+    }
+    let (_, settings) = call(
+        &app,
+        Method::GET,
+        "/api/v1/settings".into(),
+        &user.cookie,
+        None,
+    )
+    .await;
+    assert_eq!(settings["provider"]["failing"], true);
+    let message = tokio::time::timeout(Duration::from_secs(10), inbox.recv())
+        .await
+        .expect("an alert")
+        .unwrap();
+    assert!(message.contains("To: owner@example.com"), "{message}");
+    assert!(message.contains("the AI is not answering"), "{message}");
 }

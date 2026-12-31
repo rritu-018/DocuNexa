@@ -126,6 +126,14 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
   // Also when fields can be corrected: not while a run is active or has failed.
   const canDecide = ["completed", "review_required"].includes(document.processing_status);
   const canValidate = canDecide && !isApproved;
+  // Read by the built-in rules, which only match labels: an empty answer to a
+  // request then means nobody looked, not that the document lacks the value.
+  const readByRules = canDecide && document.provider === "deterministic-rules-v1";
+  const unchecked = readByRules && document.extraction_instructions !== null;
+  // Trying again only helps when the AI was asked and did not answer.
+  const aiNotAllowed = document.processing_warnings.some((warning) =>
+    warning.includes("does not allow outside AI"),
+  );
   // Every refresh signs a new link. Keeping the first one stops the preview from
   // reloading, and losing its page, each time something is saved.
   const [previewUrl] = useState(detail.file_url);
@@ -383,6 +391,26 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
           {document.processing_warnings.map((warning) => (
             <p key={warning}>{warning}</p>
           ))}
+          {unchecked && !aiNotAllowed && canRequest ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-2.5"
+              loading={action === "ask-again"}
+              onClick={() =>
+                runAction(
+                  "ask-again",
+                  () =>
+                    api.post(`/api/v1/documents/${document.id}/extract`, {
+                      instructions: document.extraction_instructions,
+                    }),
+                  "Asking the AI again",
+                )
+              }
+            >
+              <RotateCcw /> Try again
+            </Button>
+          ) : null}
         </Alert>
       ) : null}
 
@@ -468,9 +496,10 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
         </div>
 
         <Card className="overflow-hidden">
+          {/* One Tabs around both, so each tab is linked to its panel. */}
+          <Tabs value={tab} onValueChange={setTab}>
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <Tabs value={tab} onValueChange={setTab}>
                 <TabsList>
                   <TabsTrigger value="fields">Fields</TabsTrigger>
                   <TabsTrigger value="checks">
@@ -484,11 +513,9 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                   <TabsTrigger value="details">Details</TabsTrigger>
                   <TabsTrigger value="history">History</TabsTrigger>
                 </TabsList>
-              </Tabs>
             </div>
           </div>
 
-          <Tabs value={tab} onValueChange={setTab}>
             <TabsContent value="fields" className="mt-0">
               <div className="flex items-start justify-between gap-3 border-b border-line bg-paper-deep/25 px-4 py-2.5">
                 <div className="min-w-0">
@@ -516,6 +543,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
                       onEdit={() => setEditField(field)}
                       editable={canDecide}
                       currency={null}
+                      unchecked={unchecked}
                     />
                   ))}
                 </div>
@@ -523,6 +551,7 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
               <div className="flex items-center justify-between border-b border-line bg-paper-deep/25 px-4 py-2">
                 <p className="text-[12px] text-muted">
                   {fields.length} standard field{fields.length === 1 ? "" : "s"}
+                  {readByRules ? ", read without AI, so some may be missing" : ""}
                 </p>
                 <span className="inline-flex items-center gap-1 text-[12px] text-muted">
                   <Pencil className="size-2.5" /> click to correct
@@ -760,11 +789,14 @@ function FieldRow({
   onEdit,
   editable,
   currency,
+  unchecked = false,
 }: {
   field: FieldRecord;
   onEdit: () => void;
   editable: boolean;
   currency: string | null;
+  /** No AI looked for this value. */
+  unchecked?: boolean;
 }) {
   const confidence = field.confidence;
   // Decided by the server, which knows the threshold set for this workspace.
@@ -826,10 +858,15 @@ function FieldRow({
           <p
             className={cn(
               "mt-1 whitespace-pre-line break-words text-[14px] leading-snug",
-              field.current_value ? "font-medium text-ink" : "italic text-muted/70",
+              field.current_value ? "font-medium text-ink" : "italic text-muted",
             )}
           >
-            {displayValue || (field.label ? "Not found in the document" : "Not extracted")}
+            {displayValue ||
+              (!field.label
+                ? "Not extracted"
+                : unchecked && !field.human_modified
+                  ? "Not checked: AI unavailable"
+                  : "Not found in the document")}
           </p>
         )}
         {field.evidence ? (
@@ -837,7 +874,7 @@ function FieldRow({
             From the document: <mark className="marker">{field.evidence}</mark>
           </p>
         ) : field.source_page ? (
-          <p className="mt-1 text-[11.5px] text-muted/70">Source page {field.source_page}</p>
+          <p className="mt-1 text-[11.5px] text-muted">Source page {field.source_page}</p>
         ) : null}
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
@@ -852,7 +889,7 @@ function FieldRow({
             {Math.round(confidence * 100)}%
           </span>
         ) : (
-          <span className="text-[11px] text-muted/60">no score</span>
+          <span className="text-[11px] text-muted">no score</span>
         )}
         {editable ? (
           <button
@@ -885,7 +922,7 @@ function DocumentFacts({ detail }: { detail: DocumentDetail }) {
     <div className="rounded-xl border border-line bg-surface p-4">
       <div className="flex items-center justify-between">
         <h2 className="text-[12px] font-semibold text-muted">Document facts</h2>
-        <span className="font-mono text-[11.5px] text-muted/60" title={document.sha256}>
+        <span className="font-mono text-[11.5px] text-muted" title={document.sha256}>
           sha256 {shortId(document.sha256, 10)}
         </span>
       </div>

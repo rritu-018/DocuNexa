@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { WifiOff } from "lucide-react";
 import { AppShell } from "@/components/app/app-shell";
@@ -8,6 +9,7 @@ import { ServiceUnavailableError, requireSession, serverApi } from "@/lib/api/se
 import type { DashboardResponse } from "@/lib/api/types";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   let session;

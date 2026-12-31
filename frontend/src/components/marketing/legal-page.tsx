@@ -3,6 +3,30 @@ import type { ReactNode } from "react";
 import { FileText, Scale } from "lucide-react";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Alert } from "@/components/ui/primitives";
+import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/lib/site";
+
+/** Who to write to, or an honest sentence when nobody has been named yet. */
+export function LegalContact() {
+  const operator = OPERATOR_NAME ? (
+    <>
+      DocuNexa at this address is run by <strong>{OPERATOR_NAME}</strong>.{" "}
+    </>
+  ) : null;
+  if (!SUPPORT_EMAIL) {
+    return (
+      <p>
+        {operator}No contact address has been published for this site yet. Until there is one, use the
+        channel through which you were given access.
+      </p>
+    );
+  }
+  return (
+    <p>
+      {operator}Send questions about this page, your data or your account to{" "}
+      <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+    </p>
+  );
+}
 
 export interface LegalSection {
   id: string;
@@ -20,7 +44,7 @@ export function LegalPage({
   title: string;
   summary: string;
   updated: string;
-  notice: ReactNode;
+  notice?: ReactNode;
   sections: LegalSection[];
 }) {
   return (
@@ -32,7 +56,7 @@ export function LegalPage({
             {title}
           </h1>
           <p className="mt-4 text-[15px] leading-relaxed text-muted">{summary}</p>
-          <p className="mt-3 text-[14px] text-muted/80">
+          <p className="mt-3 text-[14px] text-muted">
             Last updated {updated}
           </p>
         </div>
@@ -68,9 +92,11 @@ export function LegalPage({
           </nav>
 
           <div className="min-w-0">
-            <Alert tone="warning" title="Not legal advice" className="mb-8">
-              {notice}
-            </Alert>
+            {notice ? (
+              <Alert tone="warning" title="Not legal advice" className="mb-8">
+                {notice}
+              </Alert>
+            ) : null}
             <div className="space-y-10">
               {sections.map((section) => (
                 <section key={section.id} id={section.id} className="scroll-mt-24">

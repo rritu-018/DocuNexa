@@ -256,7 +256,7 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 | `worker` shows `unhealthy` in a custom compose file | Container uses the API image healthcheck on `:8080` | Disable the healthcheck for the worker service (already done in `deploy/docker-compose.prod.yml`). |
 | Worker never processes jobs | Worker not running or cannot see DB/files | Check worker logs; confirm both `api` and `worker` mount the same `files` volume and `DATABASE_URL`. |
 | OCR failures / missing `tesseract` or `pdftotext` | Custom image missing runtime packages | Build from the repository `backend/Dockerfile` rather than a slim base. |
-| Forgot-password gives no email | Expected limitation — no email provider is integrated | Use an admin-assisted reset for now or connect an email provider before relying on self-service resets. |
+| Forgot-password gives no email | `SMTP_HOST` is not set, or the mail server refused the message (see the API log) | Set `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `MAIL_FROM` for the API. |
 
 ---
 
@@ -264,7 +264,7 @@ Then put HTTPS in front of `web:3000` (Coolify's proxy, or host Caddy/Nginx) and
 
 - This remains a reference implementation; the Docker setup does not make it production-certified.
 - Local filesystem storage is not encrypted by the app; use encrypted disks or the Vercel Blob backend.
-- There is no distributed rate limiting (per-process only), no S3 backend, no virus scanner, no email delivery, and no worker heartbeat.
+- There is no distributed rate limiting (per-process only), no S3 backend, no virus scanner, and no worker heartbeat.
 - The worker is a singleton-by-design for this guide (concurrency 2 inside one container). Running multiple worker replicas is supported by the `FOR UPDATE SKIP LOCKED` job claiming, provided they share the DB and the files storage.
 - Docker Compose on a single VPS is a single point of failure; for higher availability you would move PostgreSQL to a managed service, put object storage behind the `Storage` trait, and run API/web on more than one host.
 

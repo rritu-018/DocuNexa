@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { MarketingPage, PageIntro } from "@/components/marketing/content";
+import { EMAIL_ENABLED } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "About",
@@ -12,9 +13,11 @@ const limits = [
   "It holds no SOC 2, ISO 27001, HIPAA or GDPR certification.",
   "It can misread things. Accuracy depends on the scan, and no accuracy figure is claimed.",
   "Without an AI service, it only finds labels typed exactly as they appear in the file.",
-  "It doesn't send email yet, so password resets need help from whoever runs the site.",
+  ...(EMAIL_ENABLED
+    ? []
+    : ["It doesn't send email yet, so password resets need help from whoever runs the site."]),
   "There is no paid plan and no payment system.",
-] as const;
+];
 
 export default function AboutPage() {
   return (

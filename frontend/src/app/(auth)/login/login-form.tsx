@@ -117,7 +117,7 @@ export function LoginForm() {
         <div>
           <Label htmlFor="email">Email address</Label>
           <div className="relative mt-1.5">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted/70" />
+            <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
             <Input
               id="email"
               type="email"

@@ -41,7 +41,7 @@ export function UploadWorkspace({
   maxFiles,
   maxMegabytes,
 }: {
-  ai: "on" | "not-allowed" | "not-configured" | null;
+  ai: "on" | "failing" | "not-allowed" | "not-configured" | null;
   maxFiles: number;
   maxMegabytes: number;
 }) {
@@ -259,6 +259,7 @@ export function UploadWorkspace({
             multiple
             accept={ACCEPTED_EXT.join(",")}
             className="sr-only"
+            aria-label="Choose files to upload"
             onChange={(event) => {
               if (event.target.files?.length) addFiles(event.target.files);
               event.target.value = "";
@@ -431,6 +432,13 @@ export function UploadWorkspace({
           </ol>
         </div>
 
+        {ai === "failing" ? (
+          <Alert tone="warning" title="The AI is not answering right now" icon={<AlertCircle />}>
+            Files you upload are read by the built-in rules until it does, and values may be missing.
+            You can try again later from the document&apos;s page.
+          </Alert>
+        ) : null}
+
         {ai === "not-allowed" || ai === "not-configured" ? (
           <div className="rounded-xl border border-warning/30 bg-warning-soft p-4">
             <div className="flex items-start gap-2.5">
@@ -441,7 +449,12 @@ export function UploadWorkspace({
                   {ai === "not-allowed"
                     ? "This workspace has not allowed AI."
                     : "This site has no AI service set up."}{" "}
-                  Built-in rules look for the labels you type, exactly as they appear in the file.
+                  Expect gaps: built-in rules read clearly labelled invoices, but often miss the
+                  shop, date or total on receipts and scans. For requests they only find labels you
+                  type exactly as they appear in the file.
+                  {ai === "not-allowed"
+                    ? " An owner or admin can allow AI under Settings, AI permissions."
+                    : null}
                 </p>
               </div>
             </div>

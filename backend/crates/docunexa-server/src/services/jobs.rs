@@ -29,7 +29,7 @@ pub async fn enqueue_process(
 ) -> Result<bool, sqlx::Error> {
     let result = sqlx::query(
         "INSERT INTO processing_jobs (id, workspace_id, document_id, job_type, status, max_attempts)
-         VALUES ($1, $2, $3, 'process_document', 'queued', 3)
+         VALUES ($1, $2, $3, 'process_document', 'queued', 4)
          ON CONFLICT DO NOTHING",
     )
     .bind(Uuid::new_v4())
@@ -99,16 +99,22 @@ pub async fn fail_job(
     let mut tx = pool.begin().await?;
     let retry = retryable && job.attempt_count < job.max_attempts;
     let safe_error: String = error_message.chars().take(500).collect();
-    let backoff_seconds = (5i64 * 2i64.pow((job.attempt_count.max(1) - 1) as u32)).min(300);
+    // An overloaded AI provider needs minutes, not seconds. The random part keeps
+    // jobs that failed together from coming back together.
+    let backoff_seconds = match job.attempt_count {
+        ..=1 => 15,
+        2 => 60,
+        _ => 300,
+    };
 
     let held = if retry {
         sqlx::query(
             "UPDATE processing_jobs
              SET status = 'queued', locked_at = NULL, locked_by = NULL, lease_expires_at = NULL,
-                 available_at = now() + ($1 || ' seconds')::interval, last_error = $2
+                 available_at = now() + make_interval(secs => $1 * (1 + random() * 0.25)), last_error = $2
              WHERE id = $3 AND status = 'running' AND attempt_count = $4",
         )
-        .bind(backoff_seconds.to_string())
+        .bind(f64::from(backoff_seconds))
         .bind(&safe_error)
         .bind(job.id)
         .bind(job.attempt_count)

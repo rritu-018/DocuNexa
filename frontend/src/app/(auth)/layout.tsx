@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -6,6 +7,7 @@ import { PinnedThemeToggle } from "@/components/theme-toggle";
 import { getSession } from "@/lib/api/server";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = { robots: { index: false } };
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   let session = null;

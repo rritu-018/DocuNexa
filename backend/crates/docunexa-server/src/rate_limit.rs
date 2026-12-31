@@ -65,6 +65,14 @@ impl RateLimiter {
             retry_after_seconds: window.saturating_sub(elapsed).as_secs().max(1),
         }
     }
+
+    /// Forgets what was counted, for example after a correct password.
+    pub fn clear(&self, key: &str) {
+        self.entries
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(key);
+    }
 }
 
 impl Default for RateLimiter {
@@ -85,6 +93,16 @@ mod tests {
         }
         assert!(!limiter.check("k", 3, Duration::from_secs(60)).allowed);
         assert!(limiter.check("other", 3, Duration::from_secs(60)).allowed);
+    }
+
+    #[test]
+    fn a_cleared_key_starts_again() {
+        let limiter = RateLimiter::new(100);
+        let minute = Duration::from_secs(60);
+        assert!(limiter.check("k", 1, minute).allowed);
+        assert!(!limiter.check("k", 1, minute).allowed);
+        limiter.clear("k");
+        assert!(limiter.check("k", 1, minute).allowed);
     }
 
     #[test]
