@@ -4,16 +4,14 @@ import { LocalTime } from "@/components/local-time";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Download, RefreshCw, Trash2 } from "lucide-react";
+import { Download, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError, api, errorMessage } from "@/lib/api/client";
 import type { ExportRecord } from "@/lib/api/types";
 import { documentTypeOptions } from "@/lib/document-fields";
 import { outputFormatLabel, outputFormats } from "@/lib/output-formats";
-import { Status } from "@/components/app/status-badges";
-import { Badge } from "@/components/ui/badge";
+import { SectionTitle } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input, Label } from "@/components/ui/input";
+import { FieldError, Input, Label } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -30,8 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/toggle";
-import { Alert, EmptyState, Spinner } from "@/components/ui/primitives";
+import { Spinner } from "@/components/ui/primitives";
 import { formatDate } from "@/lib/utils";
 
 /** Shown instead of making an empty file. The keys are the API's error codes. */
@@ -40,22 +37,22 @@ const nothingToExport: Record<
   { title: string; body: string; action?: { label: string; href: string } }
 > = {
   export_no_documents: {
-    title: "Add your data first",
-    body: "There is nothing to export yet. Upload the documents whose data you want, then come back to export it.",
+    title: "Nothing to export yet",
+    body: "Upload the documents whose data you want first.",
     action: { label: "Upload documents", href: "/app/documents/upload" },
   },
   export_none_approved: {
     title: "No approved documents yet",
-    body: "Your documents have not been approved, so there is nothing to export. Approve them first, or turn off “Approved only”.",
+    body: "Approve some first, or export all documents instead.",
     action: { label: "Review documents", href: "/app/review" },
   },
   export_no_match: {
     title: "No documents match",
-    body: "None of your documents fit these filters. Change the document type, dates or search and try again.",
+    body: "Change the type, dates or search and try again.",
   },
   export_no_data: {
-    title: "No data to export yet",
-    body: "Nothing has been read from these documents. They may still be processing, or reading them may have failed.",
+    title: "No data yet",
+    body: "These documents are still being read, or could not be read.",
     action: { label: "Check documents", href: "/app/documents" },
   },
 };
@@ -70,29 +67,25 @@ interface FiltersPayload {
 
 function summarise(record: ExportRecord) {
   const meta = record.filter_metadata ?? {};
-  const parts: string[] = [];
-  if (meta.approved_only !== false) parts.push("Approved only");
-  else parts.push("All review states (including unapproved)");
+  const list = (value: string | string[]) => (Array.isArray(value) ? value.join(", ") : value).replace(/_/g, " ");
+  const parts = [meta.approved_only !== false ? "Approved only" : "Also unapproved"];
   if (meta.document_type) {
-    const match = documentTypeOptions.find((option) => option.value === meta.document_type);
-    parts.push(match?.label ?? meta.document_type);
+    parts.push(documentTypeOptions.find((option) => option.value === meta.document_type)?.label ?? meta.document_type);
   }
-  if (meta.search) parts.push(`search “${meta.search}”`);
-  if (meta.from || meta.to) {
-    parts.push(`${meta.from ? formatDate(meta.from) : "any"} → ${meta.to ? formatDate(meta.to) : "any"}`);
-  }
-  if (meta.processing) parts.push(`processing ${Array.isArray(meta.processing) ? meta.processing.join(", ") : meta.processing}`);
-  if (meta.review) parts.push(`review ${Array.isArray(meta.review) ? meta.review.join(", ") : meta.review}`);
-  if (meta.validation) parts.push(`validation ${meta.validation}`);
-  if (meta.document_ids && meta.document_ids.length > 0) {
-    parts.push(`${meta.document_ids.length} specific document${meta.document_ids.length === 1 ? "" : "s"}`);
-  }
-  return parts.join(" · ");
+  if (meta.from && meta.to) parts.push(`${formatDate(meta.from)} to ${formatDate(meta.to)}`);
+  else if (meta.from) parts.push(`from ${formatDate(meta.from)}`);
+  else if (meta.to) parts.push(`until ${formatDate(meta.to)}`);
+  if (meta.search) parts.push(`“${meta.search}”`);
+  if (meta.processing) parts.push(list(meta.processing));
+  if (meta.review) parts.push(list(meta.review));
+  if (meta.validation) parts.push(list(meta.validation));
+  return parts.join(", ");
 }
 
 export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
   const router = useRouter();
   const [approvedOnly, setApprovedOnly] = useState(true);
+  const [narrowed, setNarrowed] = useState(false);
   const [format, setFormat] = useState("xlsx");
   const [documentType, setDocumentType] = useState("all");
   const [from, setFrom] = useState("");
@@ -142,16 +135,11 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
     setCreating(true);
     try {
       await api.post("/api/v1/exports", { filters, format });
-      toast.success("Export queued", {
-        description: "The file is being made. This page refreshes until it is ready.",
-      });
-      setSearch("");
+      toast.success("Making your file");
       router.refresh();
     } catch (caught) {
       if (explainNothing(caught)) return;
-      const message = errorMessage(caught, "Could not queue the export.");
-      setFormError(message);
-      toast.error("Export not queued", { description: message });
+      setFormError(errorMessage(caught, "Could not make the file."));
     } finally {
       setCreating(false);
     }
@@ -164,11 +152,11 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
         filters: record.filter_metadata ?? {},
         format: record.format,
       });
-      toast.success("Export queued again with the same filters");
+      toast.success("Making your file again");
       router.refresh();
     } catch (caught) {
       if (explainNothing(caught)) return;
-      toast.error("Could not queue the export", { description: errorMessage(caught) });
+      toast.error("Could not make the file", { description: errorMessage(caught) });
     } finally {
       setRerunning(null);
     }
@@ -215,230 +203,165 @@ export function ExportWorkspace({ exports }: { exports: ExportRecord[] }) {
         ) : null}
       </Dialog>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(320px,0.8fr)_minmax(0,1.2fr)] lg:items-start">
-        <Card>
-          <CardHeader>
+      <form
+        className="space-y-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          createExport();
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_auto] sm:items-end">
+          <Choice
+            id="export-which"
+            label="Documents"
+            value={approvedOnly ? "approved" : "all"}
+            onChange={(value) => setApprovedOnly(value === "approved")}
+            options={[
+              { value: "approved", label: "Approved documents" },
+              { value: "all", label: "All documents, also unapproved" },
+            ]}
+          />
+          <Choice id="export-format" label="File type" value={format} onChange={setFormat} options={outputFormats} />
+          <Button type="submit" loading={creating} className="h-11 px-5 sm:h-10">
+            {creating ? null : <Download />} Export
+          </Button>
+        </div>
+
+        {approvedOnly ? null : (
+          <p className="text-[14.5px] text-warning">
+            The file will also contain documents that nobody has approved.
+          </p>
+        )}
+
+        {narrowed ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Choice
+              id="export-type"
+              label="Document type"
+              value={documentType}
+              onChange={setDocumentType}
+              options={[{ value: "all", label: "Any type" }, ...documentTypeOptions]}
+            />
             <div>
-              <CardTitle>New export</CardTitle>
+              <Label htmlFor="export-from">Dated from</Label>
+              <Input id="export-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
-              <div>
-                <p className="text-[13.5px] font-medium text-ink">
-                  Approved only
-                </p>
-                <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">
-                  Leave out documents that nobody has approved yet, or that were rejected.
-                </p>
-              </div>
-              <Switch
-                checked={approvedOnly}
-                onCheckedChange={setApprovedOnly}
-                aria-label="Export approved documents only"
+            <div>
+              <Label htmlFor="export-to">Dated until</Label>
+              <Input id="export-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="export-search">Company or number</Label>
+              <Input
+                id="export-search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                maxLength={200}
               />
             </div>
+          </div>
+        ) : (
+          <Button type="button" variant="ghost" size="sm" className="-ml-3" onClick={() => setNarrowed(true)}>
+            <SlidersHorizontal /> Only some of them
+          </Button>
+        )}
+        {formError ? <FieldError>{formError}</FieldError> : null}
+      </form>
 
-            {approvedOnly ? null : (
-              <Alert tone="warning" title="Unapproved records will be exported">
-                This file will contain documents that no person has approved. Use it for review or
-                reconciliation only, not as an approved ledger.
-              </Alert>
-            )}
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <Label htmlFor="export-format">File type</Label>
-                <Select value={format} onValueChange={setFormat}>
-                  <SelectTrigger id="export-format">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {outputFormats.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="sm:col-span-2">
-                <Label htmlFor="export-type">Document type</Label>
-                <Select value={documentType} onValueChange={setDocumentType}>
-                  <SelectTrigger id="export-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">Any document type</SelectItem>
-                    {documentTypeOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="export-from">Document date from</Label>
-                <Input id="export-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
-              </div>
-              <div>
-                <Label htmlFor="export-to">Document date to</Label>
-                <Input id="export-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} />
-              </div>
-              <div className="sm:col-span-2">
-                <Label htmlFor="export-search">Search</Label>
-                <Input
-                  id="export-search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  maxLength={200}
-                  placeholder="Vendor, document number or filename"
-                />
-              </div>
-            </div>
-
-            {formError ? (
-              <Alert tone="danger" title="Export not queued">
-                {formError}
-              </Alert>
-            ) : null}
-
-            <Button onClick={createExport} loading={creating} className="w-full">
-              {creating ? null : <Download />} Create export
-            </Button>
-            <p className="text-[12.5px] leading-relaxed text-muted">
-              Filters are resolved when the worker runs, so a document approved after you queue this
-              export can still be included. Re-queue if you need a later snapshot.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="overflow-hidden">
-          <CardHeader className="pb-3">
-            <div>
-              <CardTitle>Export history</CardTitle>
-              <p className="mt-1 text-[13.5px] text-muted">
-                {exports.length === 0
-                  ? "No exports yet"
-                  : `${exports.length} export${exports.length === 1 ? "" : "s"} · newest first`}
-              </p>
-            </div>
-            {hasActive ? (
-              <Badge variant="info" dot>
-                In progress
-              </Badge>
-            ) : null}
-          </CardHeader>
-
-          {exports.length === 0 ? (
-            <EmptyState
-              icon={<Download />}
-              title="No exports yet"
-              description="Create one and it appears here with a download button once it is ready."
-              className="border-0 bg-transparent"
-            />
-          ) : (
-            <ul className="divide-y divide-line">
-              {exports.map((record) => {
-                // Files made before empty exports were refused can still have no rows.
-                const ready = record.status === "completed" && record.row_count !== 0;
-                const busy = record.status === "queued" || record.status === "processing";
-                return (
-                  <li
-                    key={record.id}
-                    className="flex flex-col gap-3 px-5 py-4 transition-colors hover:bg-surface-muted/70 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <ExportStatus status={record.status} />
-                        <span className="text-[13px] font-medium text-ink">
-                          {outputFormatLabel(record.format)}
-                        </span>
-                        <span className="text-[13px] text-ink-soft">
-                          {record.row_count !== null
-                            ? `${record.row_count} document${record.row_count === 1 ? "" : "s"}`
-                            : busy
-                              ? "counting documents…"
-                              : "no documents"}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 max-w-xl text-[12.5px] leading-relaxed text-muted">
-                        {summarise(record)}
-                      </p>
-                      <p className="mt-1 text-[12px] text-muted">
-                        {record.requested_by_name ? `${record.requested_by_name} · ` : ""}
-                        queued <LocalTime value={record.created_at} />
-                        {record.completed_at ? <> · finished <LocalTime value={record.completed_at} exact /></> : null}
-                      </p>
-                      {record.error_message ? (
-                        <p className="mt-1.5 rounded-md border border-danger/20 bg-danger-soft/60 px-2 py-1 text-[12.5px] text-danger">
-                          {record.error_message}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      {busy ? (
-                        <span className="inline-flex items-center gap-1.5 text-[13px] text-muted">
-                          <Spinner className="size-3.5" /> Generating
-                        </span>
-                      ) : null}
-                      {record.status === "failed" ? (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          loading={rerunning === record.id}
-                          onClick={() => rerun(record)}
-                        >
-                          <RefreshCw /> Run again
-                        </Button>
-                      ) : null}
-                      {ready ? (
-                        <Button asChild size="sm" variant="secondary">
-                          <a href={`/api/v1/exports/${record.id}/download`}>
-                            <Download /> Download
-                          </a>
-                        </Button>
-                      ) : null}
-                      {busy ? null : (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label="Delete this export"
-                          loading={deleting === record.id}
-                          onClick={() => remove(record)}
-                        >
-                          {deleting === record.id ? null : <Trash2 />}
-                        </Button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-      </div>
-
-      <Alert tone="neutral" title="What is in the file">
-        Documents with a request give exactly the values and tables you asked for. The others give the
-        standard fields and line items. Your corrections are included. CSV puts each document on one
-        row; Excel gives every kind of table its own sheet.
-      </Alert>
+      {exports.length > 0 ? (
+        <section className="space-y-3 pt-6">
+          <SectionTitle>Your files</SectionTitle>
+          <ul className="divide-y divide-line border-y border-line">
+            {exports.map((record) => {
+              // Files made before empty exports were refused can still have no rows.
+              const ready = record.status === "completed" && record.row_count !== 0;
+              const busy = record.status === "queued" || record.status === "processing";
+              return (
+                <li key={record.id} className="flex items-center gap-4 py-3.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-medium text-ink">
+                      {outputFormatLabel(record.format)}
+                      {record.row_count !== null
+                        ? `, ${record.row_count} document${record.row_count === 1 ? "" : "s"}`
+                        : ""}
+                    </p>
+                    <p className="text-[14px] text-muted">{summarise(record)}</p>
+                    {record.status === "failed" ? (
+                      <p className="text-[14px] text-danger">{record.error_message ?? "This file could not be made."}</p>
+                    ) : null}
+                  </div>
+                  <p className="hidden shrink-0 text-right text-[14px] text-muted sm:block">
+                    <LocalTime value={record.created_at} />
+                    {record.requested_by_name ? <span className="block text-[13px]">{record.requested_by_name}</span> : null}
+                  </p>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {busy ? (
+                      <span className="inline-flex items-center gap-2 px-3 text-[14px] text-muted">
+                        <Spinner className="size-3.5" /> Making it
+                      </span>
+                    ) : null}
+                    {record.status === "failed" ? (
+                      <Button variant="secondary" size="sm" loading={rerunning === record.id} onClick={() => rerun(record)}>
+                        Try again
+                      </Button>
+                    ) : null}
+                    {ready ? (
+                      <Button asChild size="sm" variant="secondary">
+                        <a href={`/api/v1/exports/${record.id}/download`}>
+                          <Download /> Download
+                        </a>
+                      </Button>
+                    ) : null}
+                    {busy ? null : (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Delete this file"
+                        loading={deleting === record.id}
+                        onClick={() => remove(record)}
+                      >
+                        {deleting === record.id ? null : <Trash2 />}
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }
 
-function ExportStatus({ status }: { status: ExportRecord["status"] }) {
-  const map: Record<ExportRecord["status"], { label: string; variant: "success" | "warning" | "danger" | "info" }> = {
-    completed: { label: "Completed", variant: "success" },
-    queued: { label: "Queued", variant: "info" },
-    processing: { label: "Processing", variant: "warning" },
-    failed: { label: "Failed", variant: "danger" },
-  };
-  const entry = map[status];
+function Choice({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly { value: string; label: string }[];
+}) {
   return (
-    <Status tone={entry.variant}>{entry.label}</Status>
+    <div>
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

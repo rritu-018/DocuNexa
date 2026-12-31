@@ -1,104 +1,50 @@
-import { Badge, processingTone, reviewTone, validationTone } from "@/components/ui/badge";
+import { Check, X } from "lucide-react";
 import type { DocumentListItem } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
-export function ProcessingBadge({ status, label }: { status: string; label?: string }) {
-  const labelMap: Record<string, string> = {
-    queued: "Queued",
-    uploaded: "Uploaded",
-    extracting: "Extracting",
-    validating: "Validating",
-    completed: "Completed",
-    review_required: "Review required",
-    failed: "Failed",
-  };
-  return (
-    <Badge variant={processingTone(status)} dot>
-      {label ?? labelMap[status] ?? status}
-    </Badge>
-  );
+type StatusFields = Pick<DocumentListItem, "processing_status" | "review_status">;
+
+/**
+ * Where a document is now, in the same few words everywhere: a person's
+ * decision once there is one, the reading until then. Only what waits on a
+ * person has a colour.
+ */
+export function documentStatus({ processing_status, review_status }: StatusFields) {
+  if (processing_status === "failed") return { label: "Could not read", tone: "danger" } as const;
+  if (!["completed", "review_required"].includes(processing_status)) {
+    return { label: "Reading", tone: "quiet" } as const;
+  }
+  if (review_status === "approved") return { label: "Approved", tone: "done" } as const;
+  if (review_status === "rejected") return { label: "Rejected", tone: "stopped" } as const;
+  if (review_status === "in_review") return { label: "In review", tone: "waiting" } as const;
+  if (processing_status === "review_required") return { label: "To review", tone: "waiting" } as const;
+  return { label: "Ready", tone: "quiet" } as const;
 }
 
-export function ReviewBadge({ status, label }: { status: string; label?: string }) {
-  const labelMap: Record<string, string> = {
-    not_reviewed: "Not reviewed",
-    in_review: "In review",
-    approved: "Approved",
-    rejected: "Rejected",
-  };
-  return <Badge variant={reviewTone(status)}>{label ?? labelMap[status] ?? status}</Badge>;
-}
-
-export function ValidationBadge({ status, label }: { status: string; label?: string }) {
-  const labelMap: Record<string, string> = {
-    valid: "No issues",
-    warnings: "Warnings",
-    invalid: "Needs correction",
-    not_validated: "Not validated",
-  };
-  return <Badge variant={validationTone(status)}>{label ?? labelMap[status] ?? status}</Badge>;
-}
-
-export function SeverityBadge({ severity }: { severity: string }) {
-  const variant =
-    severity === "critical" ? "danger" : severity === "error" ? "danger" : severity === "warning" ? "warning" : "info";
-  return (
-    <Badge variant={variant} className="capitalize">
-      {severity}
-    </Badge>
-  );
-}
-
-const DOT = {
-  neutral: "bg-line-strong",
-  outline: "bg-line-strong",
-  accent: "bg-accent",
-  success: "bg-chart-2",
-  warning: "bg-warning-fill",
-  danger: "bg-danger",
-  info: "bg-chart-1",
+const TONES = {
+  waiting: "font-medium text-warning",
+  danger: "font-medium text-danger",
+  quiet: "text-muted",
+  done: "text-muted",
+  stopped: "text-muted",
 };
 
-/** A status in a list: a small cell and plain words, so a column of them stays quiet. */
-export function Status({ tone, children }: { tone: keyof typeof DOT; children: React.ReactNode }) {
+export function DocumentStatus({ document, className }: { document: StatusFields; className?: string }) {
+  const { label, tone } = documentStatus(document);
   return (
-    <span className="flex w-fit items-center gap-2 whitespace-nowrap text-[13px] text-ink-soft">
-      <span className={cn("size-2 shrink-0 rounded-[2.5px]", DOT[tone])} aria-hidden />
-      {children}
+    <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap", TONES[tone], className)}>
+      {tone === "done" ? <Check className="size-3.5" aria-hidden /> : null}
+      {tone === "stopped" ? <X className="size-3.5" aria-hidden /> : null}
+      {label}
     </span>
   );
 }
 
-type StatusFields = Pick<
-  DocumentListItem,
-  "processing_status" | "processing_status_label" | "review_status" | "review_status_label"
->;
-
-/** Where a document is now: a person's decision once there is one, the reading until then. */
-export function DocumentStatus({ document }: { document: StatusFields }) {
-  const read = document.processing_status === "completed" || document.processing_status === "review_required";
-  if (!read || document.review_status === "not_reviewed") {
-    return <Status tone={processingTone(document.processing_status)}>{document.processing_status_label}</Status>;
-  }
-  return <Status tone={reviewTone(document.review_status)}>{document.review_status_label}</Status>;
-}
-
-/** What the checks found, in one line. */
-export function DocumentChecks({
-  document,
-}: {
-  document: Pick<DocumentListItem, "validation_status_label" | "issue_count" | "critical_count">;
-}) {
-  const { issue_count: issues, critical_count: critical } = document;
-  if (issues === 0) {
-    return <span className="whitespace-nowrap text-[13px] text-muted">{document.validation_status_label}</span>;
-  }
-  return (
-    <span className={cn("whitespace-nowrap text-[13px]", critical > 0 ? "text-danger" : "text-warning")}>
-      {issues} issue{issues === 1 ? "" : "s"}
-      {critical > 0 ? `, ${critical} critical` : ""}
-    </span>
-  );
+export function issueText({ issue_count, critical_count }: { issue_count: number; critical_count: number }) {
+  if (issue_count === 0) return null;
+  // One that blocks approval matters more than how many there are.
+  if (critical_count > 0) return critical_count === 1 ? "1 error" : `${critical_count} errors`;
+  return issue_count === 1 ? "1 thing to check" : `${issue_count} things to check`;
 }
 
 /** A page with a folded corner, naming the kind of file. */

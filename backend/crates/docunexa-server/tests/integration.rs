@@ -3695,3 +3695,45 @@ async fn an_ai_that_keeps_failing_is_reported() {
     assert!(message.contains("To: owner@example.com"), "{message}");
     assert!(message.contains("the AI is not answering"), "{message}");
 }
+
+#[tokio::test]
+async fn next_passes_every_waiting_document_and_starts_over() {
+    let app = TestApp::new().await;
+    let user = app.signup("next@example.com", "Owner", "Next").await;
+    let mut ids = Vec::new();
+    for (index, vendor) in ["Oldest", "Middle", "Newest"].into_iter().enumerate() {
+        let id = app
+            .insert_document(
+                user.workspace_id,
+                user.user_id,
+                &format!("{vendor}.pdf"),
+                vendor,
+                "not_reviewed",
+            )
+            .await;
+        sqlx::query(
+            "UPDATE documents SET processing_status = 'review_required',
+                created_at = now() - make_interval(days => $2) WHERE id = $1",
+        )
+        .bind(id)
+        .bind(10 - i32::try_from(index).unwrap())
+        .execute(&app.state.pool)
+        .await
+        .unwrap();
+        ids.push(id);
+    }
+
+    for (index, id) in ids.iter().enumerate() {
+        let (status, body) = call(
+            &app,
+            Method::GET,
+            format!("/api/v1/documents/{id}"),
+            &user.cookie,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let next = ids[(index + 1) % ids.len()].to_string();
+        assert_eq!(body["next_review_id"], next.as_str());
+    }
+}
