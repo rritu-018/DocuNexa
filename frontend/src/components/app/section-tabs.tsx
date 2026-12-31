@@ -2,17 +2,29 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
 
 const TAB =
   "focus-ring relative whitespace-nowrap rounded-sm pb-3 pt-1 text-[15px] font-medium text-muted transition-colors hover:text-ink";
 const TAB_ON =
   "text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:bg-ink";
 
-export function TabRow({ label, children }: { label: string; children: React.ReactNode }) {
+export function TabRow({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
     <nav
       aria-label={label}
-      className="no-scrollbar -mx-4 flex gap-6 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
+      className={cn(
+        "no-scrollbar -mx-4 flex gap-6 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0",
+        className,
+      )}
     >
       {children}
     </nav>
@@ -27,13 +39,15 @@ function Count({ value }: { value?: number }) {
 export function SectionTabs({
   label,
   tabs,
+  className,
 }: {
   label: string;
+  className?: string;
   tabs: { label: string; href: string; count?: number }[];
 }) {
   const pathname = usePathname();
   return (
-    <TabRow label={label}>
+    <TabRow label={label} className={className}>
       {tabs.map((tab) => {
         const active = pathname === tab.href;
         return (
