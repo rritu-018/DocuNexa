@@ -5,3 +5,5 @@ export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL?.trim() || nu
 export const OPERATOR_NAME = process.env.NEXT_PUBLIC_OPERATOR_NAME?.trim() || null;
 /** Set together with SMTP_HOST on the server. */
 export const EMAIL_ENABLED = process.env.NEXT_PUBLIC_EMAIL_ENABLED === "1";
+/** Vercel Web Analytics. Copies hosted elsewhere count nobody. Server only. */
+export const ANALYTICS_ENABLED = process.env.VERCEL === "1";

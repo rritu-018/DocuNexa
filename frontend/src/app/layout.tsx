@@ -5,8 +5,9 @@ import "@fontsource-variable/wix-madefor-text";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/feedback";
 import { SessionHint } from "@/components/session-hint";
+import { SiteAnalytics } from "@/components/site-analytics";
 import { BEFORE_PAINT } from "@/lib/session-hint";
-import { SITE_URL } from "@/lib/site";
+import { ANALYTICS_ENABLED, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -51,6 +52,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </a>
           <SessionHint />
           {children}
+          {/* The counting script only exists on Vercel. */}
+          {ANALYTICS_ENABLED ? <SiteAnalytics /> : null}
           <Toaster
             position="bottom-right"
             toastOptions={{
