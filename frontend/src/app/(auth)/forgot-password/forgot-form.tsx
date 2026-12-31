@@ -10,6 +10,7 @@ import { api, ApiError, errorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label } from "@/components/ui/input";
 import { Alert } from "@/components/ui/primitives";
+import { EMAIL_ENABLED, SUPPORT_EMAIL } from "@/lib/site";
 
 const schema = z.object({
   email: z.string().trim().min(1, "Enter your email address.").email("Enter a valid email address."),
@@ -19,6 +20,7 @@ type Values = z.infer<typeof schema>;
 
 interface ForgotResponse {
   message: string;
+  email_sent?: boolean;
   dev_reset_token?: string;
   dev_reset_path?: string;
 }
@@ -75,10 +77,20 @@ export function ForgotPasswordForm() {
                 {result.dev_reset_path}
               </Link>
             </Alert>
+          ) : result.email_sent ? (
+            <Alert tone="success" title="Check your inbox">
+              Open the link in the email to choose a new password. If nothing arrives in a few
+              minutes, look in the spam folder.
+              <SupportContact lead=" Still nothing? Write to" />
+            </Alert>
           ) : (
-            <Alert tone="neutral" title="No email is on its way">
-              DocuNexa can&apos;t send email yet. Ask the person who runs this site to give you the reset
-              link.
+            <Alert tone="warning" title="No email is on its way">
+              DocuNexa can&apos;t send email yet.
+              {SUPPORT_EMAIL ? (
+                <SupportContact lead=" To get your reset link, write to" />
+              ) : (
+                " Ask the person who runs this site to give you the reset link."
+              )}
             </Alert>
           )}
         </div>
@@ -92,7 +104,7 @@ export function ForgotPasswordForm() {
           <div className="rounded-xl border border-line bg-surface/60 px-4 py-3">
             <div className="flex items-center gap-2 text-[13px] text-muted">
               <ShieldCheck className="size-3.5 text-accent" />
-              <span>Reset links are single-use and expire in 1 hour</span>
+              <span>Reset links are single-use and expire in 30 minutes</span>
             </div>
           </div>
         </div>
@@ -107,8 +119,15 @@ export function ForgotPasswordForm() {
           Reset your password
         </h1>
         <p className="mt-2.5 text-[14.5px] leading-relaxed text-muted">
-          Enter the email on your account. If it exists, DocuNexa creates a single-use reset link
-          that expires in one hour.
+          {EMAIL_ENABLED ? (
+            "Enter the email on your account. If it exists, we send you a link that works once, for 30 minutes."
+          ) : (
+            <>
+              DocuNexa can&apos;t send email yet, so the person who runs this site has to give you the
+              reset link.
+              <SupportContact lead=" Write to" />
+            </>
+          )}
         </p>
       </div>
 
@@ -124,7 +143,7 @@ export function ForgotPasswordForm() {
         <div>
           <Label htmlFor="email">Email address</Label>
           <div className="relative mt-1.5">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted/70" />
+            <Mail className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
             <Input
               id="email"
               type="email"
@@ -145,7 +164,7 @@ export function ForgotPasswordForm() {
           size="lg"
           loading={isSubmitting}
         >
-          Send reset instructions
+          {EMAIL_ENABLED ? "Send reset link" : "Request a reset link"}
           <ArrowRight className="size-4" />
         </Button>
       </form>
@@ -159,5 +178,18 @@ export function ForgotPasswordForm() {
         </Link>
       </div>
     </div>
+  );
+}
+
+function SupportContact({ lead }: { lead: string }) {
+  if (!SUPPORT_EMAIL) return null;
+  return (
+    <>
+      {lead}{" "}
+      <a href={`mailto:${SUPPORT_EMAIL}`} className="font-medium text-accent underline underline-offset-2">
+        {SUPPORT_EMAIL}
+      </a>
+      .
+    </>
   );
 }

@@ -2,6 +2,7 @@
 //! "employee name, joining date and monthly salary" into reviewable fields.
 
 use std::collections::HashSet;
+use std::sync::OnceLock;
 
 use regex::Regex;
 use serde_json::Value;
@@ -132,29 +133,57 @@ pub fn bounded_value(value: &Value) -> (Option<String>, bool) {
 }
 
 /// Splits a request into the individual labels it names. Used only by the
-/// rule-based matcher; an AI provider receives the request verbatim.
+/// rule-based matcher; an AI provider receives the request verbatim. Remarks
+/// between the labels ("not a person's name") are not labels.
 pub fn requested_labels(instructions: &str) -> Vec<String> {
-    let splitter = Regex::new(r"(?i)[\n,;•]+|\s+and\s+").expect("label splitter");
-    let noise = Regex::new(
-        r"(?i)^(?:(?:please|can you|i need|i want|extract|get|find|give me|show me|list|pull out|and|the|all|its|their|a|an)\s+)+",
-    )
-    .expect("label noise");
-    let bullet = Regex::new(r"^\s*(?:[-*]|\d+[.)])\s*").expect("label bullet");
+    static RE: OnceLock<[Regex; 7]> = OnceLock::new();
+    let [lead, splitter, noise, bullet, aside, remark, tail] = RE.get_or_init(|| {
+        [
+            // "I need these values: ..."
+            r"^\s*[^:,\n]{0,60}:\s+",
+            r"(?i)[\n,;•]+|[.!?](?:\s+|$)|\s+and\s+",
+            r"(?i)^(?:(?:please|can you|could you|i need|i want|extract|get|find|read|give me|show me|tell me|what is|what are|list|pull out|also|and|the|all|its|their|a|an)\s+)+",
+            r"^\s*(?:[-*]|\d+[.)])\s*",
+            // "(not the cashier)" explains; "(INR)" belongs to the label.
+            r"\([^)]*\s[^)]*\)",
+            r"(?i)^(?:not|never|no longer|don't|do not|but|if|when|where|which|that|who|because|since|so|as|or|only|just|use|using|make sure|ensure|ignore|skip|leave|write|return|put|in|into|from|with|without|for|is|are|it|this|these|they|there|should|must|e\.?g\.?|such as|like|i\.e\.?|every|each|whatever|usually|normally|printed|shown|written)\s",
+            r"(?i)\s+(?:is|are|was|were|should|must|which|that|if|in the|on the|at the|from the|from this|from each|for the|for this|for each|for every|of this|of each|as printed|as shown|as written|printed|shown)\b.*$",
+        ]
+        .map(|pattern| Regex::new(pattern).expect("request regex"))
+    });
+    let without_lead = lead.replace(instructions, "");
+    let without_asides = aside.replace_all(&without_lead, " ");
     let mut seen = HashSet::new();
-    splitter
-        .split(instructions)
+    let labels: Vec<String> = splitter
+        .split(&without_asides)
         .filter_map(|part| {
             let part = bullet.replace(part, "");
             let label = noise.replace(part.trim(), "");
+            if remark.is_match(&label) {
+                return None;
+            }
+            let label = tail.replace(&label, "");
             let label = label
                 .trim_matches(|c: char| !c.is_alphanumeric() && c != '#' && c != ')')
                 .to_string();
-            let usable = !label.is_empty() && label.chars().count() <= 80;
+            let usable = !label.is_empty()
+                && label.chars().count() <= 80
+                && label.split_whitespace().count() <= MAX_LABEL_WORDS;
             (usable && seen.insert(label.to_lowercase())).then_some(label)
         })
         .take(MAX_CUSTOM_FIELDS)
-        .collect()
+        .collect();
+    let request = instructions.trim();
+    if labels.is_empty() && request.contains(char::is_alphanumeric) {
+        // Nothing in it is a label, so the request itself is shown.
+        let short: String = request.chars().take(80).collect();
+        return vec![short.split_whitespace().collect::<Vec<_>>().join(" ")];
+    }
+    labels
 }
+
+/// Longer than any label on a document; more words are a sentence.
+const MAX_LABEL_WORDS: usize = 8;
 
 /// Rule-based answer to a request: finds `label: value` pairs whose label the
 /// user named literally. It cannot interpret a request, so anything without a
@@ -261,7 +290,7 @@ pub fn validate_document(
                 "REQ_REQUESTED_MISSING",
                 Some(&field.field_key),
                 Severity::Warning,
-                format!("\"{label}\" was requested but not found in the document."),
+                format!("\"{label}\" was requested but has no value yet."),
             ));
         }
     }
@@ -285,6 +314,29 @@ mod tests {
         assert_eq!(
             requested_labels("- Policy number\n- Insured name\n- policy number"),
             ["Policy number", "Insured name"]
+        );
+        assert_eq!(
+            requested_labels(
+                "Give me the shop name (the business, not a person's name), receipt date, and total amount from the receipt. If a value is missing, leave it empty."
+            ),
+            ["shop name", "receipt date", "total amount"]
+        );
+        assert_eq!(
+            requested_labels("shop name, not a person's name, receipt date as printed"),
+            ["shop name", "receipt date"]
+        );
+        assert_eq!(
+            requested_labels("I need these: vendor, total"),
+            ["vendor", "total"]
+        );
+        assert_eq!(
+            requested_labels("Amount (INR), Invoice no. and date").len(),
+            3
+        );
+        assert_eq!(
+            requested_labels("which of these people should be paid first").len(),
+            1,
+            "a question stays whole"
         );
     }
 

@@ -18,7 +18,9 @@ export default async function UploadPage() {
   const ai = !provider
     ? null
     : provider.mode === "ai"
-      ? "on"
+      ? provider.failing
+        ? "failing"
+        : "on"
       : provider.configured
         ? "not-allowed"
         : "not-configured";

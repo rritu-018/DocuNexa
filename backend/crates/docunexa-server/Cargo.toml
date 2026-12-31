@@ -43,6 +43,7 @@ imagesize = "0.14"
 rust_xlsxwriter = { version = "0.107", default-features = false }
 krilla = { version = "0.8", default-features = false, features = ["simple-text"] }
 skrifa = "0.42"
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "ring", "webpki-roots"] }
 
 [dev-dependencies]
 http-body-util = "0.1"

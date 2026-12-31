@@ -6,9 +6,10 @@ import "./globals.css";
 import { TooltipProvider } from "@/components/ui/feedback";
 import { SessionHint } from "@/components/session-hint";
 import { BEFORE_PAINT } from "@/lib/session-hint";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://docunexa.io"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "DocuNexa: your documents, minus the retyping",
     template: "%s | DocuNexa",
@@ -16,7 +17,6 @@ export const metadata: Metadata = {
   description:
     "Upload a document, say what you need, and get it back in the format you want. OCR reads scans and photos, and AI finds the data you ask for.",
   applicationName: "DocuNexa",
-  robots: { index: false, follow: false },
   // The picture is opengraph-image.jpg in this folder.
   openGraph: { type: "website", siteName: "DocuNexa", url: "./" },
   twitter: { card: "summary_large_image" },

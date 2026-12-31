@@ -853,6 +853,7 @@ fn custom_from_json(
 pub struct Providers {
     pub ocr: OcrService,
     primary: Option<Arc<dyn DocumentExtractor>>,
+    backup: Option<OpenAiExtractor>,
     fallback: Arc<DeterministicExtractor>,
     shadow: Option<OpenAiExtractor>,
     strict_ai: bool,
@@ -874,6 +875,20 @@ impl Providers {
         } else {
             None
         };
+        let backup = config
+            .backup_model
+            .as_ref()
+            .filter(|_| primary.is_some())
+            .map(|backup| {
+                OpenAiExtractor::new(
+                    client.clone(),
+                    backup.api_key.clone(),
+                    backup.base_url.clone(),
+                    backup.model.clone(),
+                    config.ai_timeout_seconds,
+                    config.ai_max_chars,
+                )
+            });
         if primary.is_none() && config.provider_mode == crate::config::ProviderMode::Auto {
             tracing::info!(
                 "no AI credentials configured; using the deterministic extraction provider"
@@ -886,6 +901,7 @@ impl Providers {
                 config.ocr_max_pages,
             ),
             primary,
+            backup,
             fallback: Arc::new(DeterministicExtractor),
             shadow: config.shadow_model.as_ref().map(|shadow| {
                 OpenAiExtractor::new(
@@ -936,7 +952,21 @@ impl Providers {
     ) -> Result<ExtractionOutput, ProviderError> {
         if let Some(primary) = self.primary.as_ref().filter(|_| external_api_allowed) {
             let started = Instant::now();
-            let result = primary.extract(text, pages, instructions).await;
+            let mut result = primary.extract(text, pages, instructions).await;
+            // Overloaded, rate limited or too slow: another model can answer
+            // now. A refused request would be refused again, so it is not sent.
+            if let (Err(err), Some(backup)) = (&result, &self.backup)
+                && err.retryable
+            {
+                tracing::warn!(error = %err.message, model = %backup.model(), "main AI model failed; asking the backup model");
+                match backup.extract(text, pages, instructions).await {
+                    Ok(output) => result = Ok(output),
+                    // The main error is kept: it decides whether to try again.
+                    Err(backup_err) => {
+                        tracing::warn!(error = %backup_err.message, "backup AI model failed too")
+                    }
+                }
+            }
             metrics::AI_MS_TOTAL.fetch_add(
                 started.elapsed().as_millis() as u64,
                 std::sync::atomic::Ordering::Relaxed,
@@ -1105,6 +1135,49 @@ mod tests {
         let output = run("no-usage").await;
         assert_eq!(output.input_tokens, None);
         assert!(output.raw_output.is_some());
+    }
+
+    #[tokio::test]
+    async fn an_overloaded_model_hands_over_to_the_backup() {
+        async fn reply(
+            axum::Json(request): axum::Json<Value>,
+        ) -> Result<axum::Json<Value>, axum::http::StatusCode> {
+            match request["model"].as_str() {
+                Some("busy") => Err(axum::http::StatusCode::SERVICE_UNAVAILABLE),
+                Some("refuses") => Err(axum::http::StatusCode::BAD_REQUEST),
+                _ => Ok(axum::Json(serde_json::json!({
+                    "choices": [{"message": {"content": "{\"document_number\": \"B-1\"}"}}]
+                }))),
+            }
+        }
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let app = axum::Router::new().route("/chat/completions", axum::routing::post(reply));
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let run = async |main: &str, backup: &str| {
+            let mut config = crate::config::tests::test_config();
+            config.provider_mode = crate::config::ProviderMode::OpenAi;
+            config.openai_api_key = Some("key".into());
+            config.openai_base_url = base.clone();
+            config.openai_model = main.into();
+            config.backup_model = Some(crate::config::BackupModelConfig {
+                base_url: base.clone(),
+                model: backup.into(),
+                api_key: "key".into(),
+            });
+            let client = reqwest::Client::builder().no_proxy().build().unwrap();
+            Providers::build(&config, client)
+                .extract("text", &[], None, true, false)
+                .await
+        };
+        let output = run("busy", "works").await.map_err(|e| e.message).unwrap();
+        assert_eq!(output.model.as_deref(), Some("works"));
+        assert_eq!(output.extraction.document_number.as_deref(), Some("B-1"));
+        // Both busy: still worth another attempt later.
+        assert!(run("busy", "busy").await.err().unwrap().retryable);
+        assert!(run("busy", "refuses").await.err().unwrap().retryable);
+        // A refused request is not passed on.
+        assert!(!run("refuses", "works").await.err().unwrap().retryable);
     }
 
     #[tokio::test]

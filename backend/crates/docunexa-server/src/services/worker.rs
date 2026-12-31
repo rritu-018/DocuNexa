@@ -16,6 +16,7 @@ use uuid::Uuid;
 use crate::metrics;
 use crate::providers::{DocumentExtractor, OcrOutput, PROMPT_VERSION, TextPage, document_text};
 use crate::routes::field_status;
+use crate::services::ai_health;
 use crate::services::cleanup;
 use crate::services::consent::{self, AiConsent, TrainingScope};
 use crate::services::documents::{self, DocumentFilters};
@@ -367,6 +368,7 @@ async fn process_document(state: &AppState, job: &JobRow) -> Result<(), ProcessF
                     json!({"reason": reason.chars().take(300).collect::<String>()}),
                 )
                 .await;
+                ai_health::alert_if_failing(state, &reason).await;
             }
             // The trained model knows only the standard fields, so documents with
             // a typed request are left out.

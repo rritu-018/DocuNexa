@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { LegalPage, type LegalSection } from "@/components/marketing/legal-page";
+import { OPERATOR_NAME, SUPPORT_EMAIL } from "@/lib/site";
+import { LegalContact, LegalPage, type LegalSection } from "@/components/marketing/legal-page";
 
 export const metadata: Metadata = {
   title: "Terms of service",
@@ -193,13 +194,7 @@ const sections: LegalSection[] = [
   {
     id: "contact",
     title: "Contact",
-    content: (
-      <p>
-        This is a self-hosted deployment, so there is no central DocuNexa support desk. Questions about
-        these terms, data handling or account access should go to the operator of this instance through
-        the channel they provided. No contact address is fabricated on this page.
-      </p>
-    ),
+    content: <LegalContact />,
   },
 ];
 
@@ -208,13 +203,16 @@ export default function TermsPage() {
     <LegalPage
       title="Terms of service"
       summary="The rules for using this DocuNexa deployment, written to match what the software actually does — including the limits it does not hide."
-      updated="October 2026"
+      updated="December 2026"
       notice={
-        <>
-          These terms are a template for a self-hosted reference implementation, not legal advice. They
-          are not a negotiated contract and may not fit a regulated deployment. Have qualified counsel
-          review and adapt them before production use.
-        </>
+        // A site with a named operator has adopted these terms as its own.
+        OPERATOR_NAME && SUPPORT_EMAIL ? undefined : (
+          <>
+            These terms are a template for a self-hosted reference implementation, not legal advice. They
+            are not a negotiated contract and may not fit a regulated deployment. Have qualified counsel
+            review and adapt them before production use.
+          </>
+        )
       }
       sections={sections}
     />

@@ -102,19 +102,20 @@ pub fn validate(extraction: &Extraction, ctx: &ValidationContext<'_>) -> Validat
     // Currency format.
     if let Some(currency) = &extraction.currency {
         let trimmed = currency.trim();
-        if !trimmed.is_empty() {
-            let valid = trimmed.len() == 3 && trimmed.chars().all(|c| c.is_ascii_alphabetic());
-            if !valid {
-                report.issues.push(
-                    ValidationIssue::failed(
-                        "FIN_CURRENCY_FORMAT",
-                        Some("currency"),
-                        Severity::Critical,
-                        "Currency must be a three-letter ISO 4217 code.",
-                    )
-                    .with_values("ISO 4217 code (e.g. USD)", trimmed.to_string()),
-                );
-            }
+        if !trimmed.is_empty()
+            && !crate::extraction::CURRENCY_CODES
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case(trimmed))
+        {
+            report.issues.push(
+                ValidationIssue::failed(
+                    "FIN_CURRENCY_FORMAT",
+                    Some("currency"),
+                    Severity::Critical,
+                    "Currency must be a known three-letter ISO 4217 code.",
+                )
+                .with_values("ISO 4217 code (e.g. USD)", trimmed.to_string()),
+            );
         }
     }
 

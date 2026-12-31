@@ -23,6 +23,7 @@ use crate::config::Config;
 use crate::error::{ApiError, ApiResult, FieldError};
 use crate::rate_limit::RateLimiter;
 use crate::services::audit;
+use crate::services::mail;
 use crate::services::seed;
 use crate::state::AppState;
 
@@ -228,13 +229,15 @@ async fn login(
     Json(body): Json<LoginRequest>,
 ) -> ApiResult<Response> {
     let email = body.email.trim().to_lowercase();
-    enforce(
-        &state.limiter,
-        &format!("login-ip:{}", client_key(&state.config, addr, &headers)),
-        300,
-        900,
-    )?;
-    enforce(&state.limiter, &format!("login-email:{email}"), 8, 900)?;
+    let visitor = client_key(&state.config, addr, &headers);
+    enforce(&state.limiter, &format!("login-ip:{visitor}"), 300, 900)?;
+    // Per email and address, so a stranger's wrong guesses do not lock the
+    // owner out. The wider limit stops guessing from many addresses. Both are
+    // cleared by a correct password, so only failures add up.
+    let attempts = format!("login:{visitor}:{email}");
+    let all_attempts = format!("login-email:{email}");
+    enforce(&state.limiter, &attempts, 8, 900)?;
+    enforce(&state.limiter, &all_attempts, 100, 900)?;
 
     let row =
         sqlx::query("SELECT id, email, display_name, password_hash FROM users WHERE email = $1")
@@ -255,6 +258,8 @@ async fn login(
             "Email or password is incorrect.".into(),
         ));
     }
+    state.limiter.clear(&attempts);
+    state.limiter.clear(&all_attempts);
     let user_id: Uuid = row.get("id");
     let display_name: String = row.get("display_name");
     let email: String = row.get("email");
@@ -390,10 +395,36 @@ async fn forgot_password(
         4,
         3600,
     )?;
-    let reset = create_password_reset(&state.pool, body.email.trim()).await?;
+    let email = body.email.trim().to_lowercase();
+    let reset = create_password_reset(&state.pool, &email).await?;
     let mut body_json = json!({
-        "message": "If an account exists for that email, a reset link has been created."
+        "message": if state.config.smtp.is_some() {
+            "If an account exists for that email, a reset link is on its way."
+        } else {
+            "If an account exists for that email, a reset link has been created."
+        },
+        "email_sent": state.config.smtp.is_some(),
     });
+    if let (Some(reset), Some(smtp)) = (&reset, state.config.smtp.clone()) {
+        let link = format!(
+            "{}/reset-password?token={}",
+            state.config.public_origin, reset.token
+        );
+        // In the background: waiting for it would tell a stranger that the
+        // account exists.
+        tokio::spawn(async move {
+            let text = format!(
+                "Someone asked to reset the DocuNexa password for this email address.\n\n\
+                 Choose a new password here:\n{link}\n\n\
+                 The link works once, for 30 minutes. If it was not you, ignore this \
+                 email; your password stays the same.\n"
+            );
+            if let Err(err) = mail::send(&smtp, &email, "Reset your DocuNexa password", text).await
+            {
+                tracing::error!(error = %err, "could not send a password reset email");
+            }
+        });
+    }
     if let (Some(reset), true) = (reset, state.config.dev_expose_reset_token) {
         tracing::info!("development password reset token created");
         body_json["dev_reset_token"] = json!(reset.token);

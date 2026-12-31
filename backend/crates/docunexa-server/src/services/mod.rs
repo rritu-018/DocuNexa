@@ -5,11 +5,13 @@ use serde_json::Value;
 use sqlx::FromRow;
 use uuid::Uuid;
 
+pub mod ai_health;
 pub mod audit;
 pub mod cleanup;
 pub mod consent;
 pub mod documents;
 pub mod jobs;
+pub mod mail;
 pub mod seed;
 pub mod training;
 pub mod worker;

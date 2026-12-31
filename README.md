@@ -104,7 +104,7 @@ Rust API (Axum)
   ▼
 Worker (separate binary, same image)
   ├── claims jobs with FOR UPDATE SKIP LOCKED
-  ├── leases (1800 s), 3 attempts, exponential backoff, stale recovery
+  ├── leases (1800 s), 4 attempts per document over about 6 minutes, stale recovery
   ├── OCR → extraction → validation → duplicate detection
   └── export generation → private file in the chosen format
 ```
@@ -179,6 +179,20 @@ OPENAI_API_KEY=...            # any OpenAI-compatible service
 # OPENAI_BASE_URL=http://127.0.0.1:11434/v1   # e.g. a local Ollama
 # OPENAI_MODEL=gpt-4o-mini
 ```
+
+Set `OPENAI_BACKUP_MODEL` to have a second model answer when the first is overloaded or too slow; it can be at another provider.
+
+### Email and contact details
+
+Set `SMTP_HOST`, `SMTP_USERNAME`, `SMTP_PASSWORD` and `MAIL_FROM` on the API and the worker to send password reset links by email. `DOCUNEXA_ALERT_EMAIL` gets a message, at most every six hours, when the AI has not answered three documents in a row.
+
+The website reads these while it is built:
+
+| Variable | Effect |
+|---|---|
+| `NEXT_PUBLIC_EMAIL_ENABLED=1` | The reset page says that an email is sent. Set it together with `SMTP_HOST`. |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | Contact address on the reset page, the terms and the privacy notice. |
+| `NEXT_PUBLIC_OPERATOR_NAME` | Who runs the site, in the terms and the privacy notice. With a support address set as well, the "template" notice on both pages goes away, so have them reviewed first. |
 
 Without `OPENAI_API_KEY`, extraction uses the deterministic rules provider and the UI labels the provider. With `DOCUNEXA_PROVIDER=openai` and a key, the OpenAI-compatible provider is used; `DOCUNEXA_PROVIDER=auto` enables it only when a key exists. Either way, a workspace's documents go to it only after an owner or admin allows it under Settings > AI permissions.
 
@@ -372,7 +386,7 @@ docker-compose.yml               local stack: db, api, worker, web, optional see
 1. Serve the web app and API over HTTPS; set `DOCUNEXA_ENV=production`, `DOCUNEXA_COOKIE_SECURE=true`, and a unique `DOCUNEXA_SIGNING_SECRET`.
 2. Use managed PostgreSQL with backups and point-in-time recovery; run migrations once before scaling API replicas.
 3. Put private files on encrypted storage (or use the Supabase backend) and configure lifecycle/retention.
-4. Connect email delivery for password resets; invitation links are copied and sent by hand.
+4. Set the SMTP variables so password resets are emailed; invitation links are copied and sent by hand.
 5. Configure log/metrics collection; protect `/metrics` with `DOCUNEXA_METRICS_TOKEN`.
 6. Review the validation rules and confidence threshold with the people who will approve documents.
 7. Run the integration suite against a disposable database in CI, as `.github/workflows/ci.yml` does.

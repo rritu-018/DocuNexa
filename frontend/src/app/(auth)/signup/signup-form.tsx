@@ -164,7 +164,7 @@ export function SignupForm() {
             aria-invalid={Boolean(errors.workspace_name)}
             {...register("workspace_name")}
           />
-          <FieldHint className="mt-1.5 text-[12px] text-muted/70">
+          <FieldHint className="mt-1.5 text-[12px] text-muted">
             Defaults to &quot;Your name&apos;s workspace&quot;.
           </FieldHint>
           {errors.workspace_name ? <FieldError>{errors.workspace_name.message}</FieldError> : null}
@@ -239,11 +239,11 @@ export function SignupForm() {
 
       <p className="mt-5 text-[13px] leading-relaxed text-muted">
         By creating an account you agree to the{" "}
-        <Link href="/terms" className="text-accent underline-offset-2 hover:underline">
+        <Link href="/terms" className="text-accent underline underline-offset-2">
           terms
         </Link>{" "}
         and acknowledge the{" "}
-        <Link href="/privacy" className="text-accent underline-offset-2 hover:underline">
+        <Link href="/privacy" className="text-accent underline underline-offset-2">
           privacy notice
         </Link>
         .

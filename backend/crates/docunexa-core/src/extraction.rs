@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use regex::Regex;
 use rust_decimal::Decimal;
 use serde_json::Value;
@@ -15,7 +15,7 @@ pub fn classify(text: &str) -> DocumentType {
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
         Regex::new(
-            r"(?i)(credit\s+(?:note|memo)|purchase\s+order|receipt|invoice)(\s*(?:number|no\b|#|:))?",
+            r"(?i)((?:on|upon|of)\s+receipt|credit\s+(?:note|memo)|purchase\s+order|receipt|invoice)(\s*(?:number|no\b|#|:))?",
         )
         .expect("document type regex")
     });
@@ -23,6 +23,10 @@ pub fn classify(text: &str) -> DocumentType {
     let mut title = None;
     for caps in re.captures_iter(text) {
         let name = caps[1].to_lowercase();
+        // "Due on receipt" is a payment term, not a title.
+        if name.starts_with(['o', 'u']) {
+            continue;
+        }
         if name.starts_with("purchase") && caps.get(2).is_some() {
             reference = Some(name);
             continue;
@@ -49,21 +53,105 @@ pub fn classify(text: &str) -> DocumentType {
     }
 }
 
-/// ISO 4217 codes that DocuNexa recognizes in document text.
-pub const CURRENCY_CODES: [&str; 22] = [
-    "USD", "EUR", "GBP", "CAD", "AUD", "NZD", "CHF", "JPY", "CNY", "INR", "SGD", "HKD", "SEK",
-    "NOK", "DKK", "PLN", "ZAR", "AED", "BRL", "MXN", "CZK", "TRY",
+/// The ISO 4217 codes in use. The one list for documents, corrections,
+/// validation and settings.
+pub const CURRENCY_CODES: &[&str] = &[
+    "AED", "AFN", "ALL", "AMD", "AOA", "ARS", "AUD", "AWG", "AZN", "BAM", "BBD", "BDT", "BGN",
+    "BHD", "BIF", "BMD", "BND", "BOB", "BRL", "BSD", "BTN", "BWP", "BYN", "BZD", "CAD", "CDF",
+    "CHF", "CLP", "CNY", "COP", "CRC", "CUP", "CVE", "CZK", "DJF", "DKK", "DOP", "DZD", "EGP",
+    "ERN", "ETB", "EUR", "FJD", "FKP", "GBP", "GEL", "GHS", "GIP", "GMD", "GNF", "GTQ", "GYD",
+    "HKD", "HNL", "HTG", "HUF", "IDR", "ILS", "INR", "IQD", "IRR", "ISK", "JMD", "JOD", "JPY",
+    "KES", "KGS", "KHR", "KMF", "KPW", "KRW", "KWD", "KYD", "KZT", "LAK", "LBP", "LKR", "LRD",
+    "LSL", "LYD", "MAD", "MDL", "MGA", "MKD", "MMK", "MNT", "MOP", "MRU", "MUR", "MVR", "MWK",
+    "MXN", "MYR", "MZN", "NAD", "NGN", "NIO", "NOK", "NPR", "NZD", "OMR", "PAB", "PEN", "PGK",
+    "PHP", "PKR", "PLN", "PYG", "QAR", "RON", "RSD", "RUB", "RWF", "SAR", "SBD", "SCR", "SDG",
+    "SEK", "SGD", "SHP", "SLE", "SOS", "SRD", "SSP", "STN", "SVC", "SYP", "SZL", "THB", "TJS",
+    "TMT", "TND", "TOP", "TRY", "TTD", "TWD", "TZS", "UAH", "UGX", "USD", "UYU", "UZS", "VES",
+    "VND", "VUV", "WST", "XAF", "XCD", "XOF", "XPF", "YER", "ZAR", "ZMW",
 ];
+
+/// Codes that are also words found on receipts ("BUY ALL 3", "SDN BHD"). In
+/// running text they only count next to an amount with decimals.
+const WORD_CODES: [&str; 13] = [
+    "ALL", "BAM", "BHD", "COP", "CUP", "GEL", "LAK", "MAD", "MOP", "PEN", "SOS", "TOP", "TRY",
+];
+
+/// Signs that belong to one currency only. A bare `$` or `¥` is shared by
+/// several, so it never decides one. Longer signs come first.
+const CURRENCY_SIGNS: [(&str, &str); 17] = [
+    (r"US\s?\$", "USD"),
+    (r"HK\s?\$", "HKD"),
+    (r"NZ\s?\$", "NZD"),
+    (r"A\s?\$", "AUD"),
+    (r"C\s?\$", "CAD"),
+    (r"S\s?\$", "SGD"),
+    (r"R\s?\$", "BRL"),
+    (r"Rs\.?", "INR"),
+    (r"RM", "MYR"),
+    (r"Dhs?\.?", "AED"),
+    ("₹", "INR"),
+    ("€", "EUR"),
+    ("£", "GBP"),
+    ("₱", "PHP"),
+    ("₩", "KRW"),
+    ("₫", "VND"),
+    ("฿", "THB"),
+];
+
+/// The known code for what a document, an AI or a person wrote: `usd`, `₹`,
+/// `Rs.`. `None` for anything that is not a real currency.
+pub fn currency_code(input: &str) -> Option<&'static str> {
+    let s = input.trim();
+    if let Some(code) = CURRENCY_CODES.iter().find(|c| c.eq_ignore_ascii_case(s)) {
+        return Some(code);
+    }
+    static RE: OnceLock<Vec<(Regex, &'static str)>> = OnceLock::new();
+    RE.get_or_init(|| {
+        CURRENCY_SIGNS
+            .iter()
+            .map(|(sign, code)| {
+                let re = Regex::new(&format!("(?i)^(?:{sign})$")).expect("currency sign regex");
+                (re, *code)
+            })
+            .collect()
+    })
+    .iter()
+    .find(|(re, _)| re.is_match(s))
+    .map(|(_, code)| *code)
+}
+
+/// The currency a text names: a labelled one, then one written beside an
+/// amount, then a code standing alone.
+fn find_currency(text: &str) -> Option<String> {
+    static RE: OnceLock<[Regex; 3]> = OnceLock::new();
+    let [labelled, beside, alone] = RE.get_or_init(|| {
+        let codes = CURRENCY_CODES.join("|");
+        let plain = CURRENCY_CODES
+            .iter()
+            .filter(|c| !WORD_CODES.contains(c))
+            .copied()
+            .collect::<Vec<_>>()
+            .join("|");
+        let words = WORD_CODES.join("|");
+        let signs = CURRENCY_SIGNS.map(|(sign, _)| sign).join("|");
+        [
+            format!(r"(?i)\bcurrency\s*[:=]?\s*\(?({codes}|{signs})(?:\W|$)"),
+            format!(
+                r"(?:^|[^\p{{L}}])({plain}|{signs})[ \t]?[-(]?[ \t]?[0-9]|[0-9][ \t]?({plain}|₹|€|£|₱|₩|₫|฿)(?:[^\p{{L}}]|$)|\b({words})[ \t]?[0-9][0-9,]*\.[0-9]{{2,3}}\b|\b[0-9][0-9,]*\.[0-9]{{2,3}}[ \t]?({words})\b|\(\s*({plain}|RM|Rs\.?|₹|€|£)\s*\)"
+            ),
+            format!(r"\b({plain})\b|(₹|€|£)"),
+        ]
+        .map(|pattern| Regex::new(&pattern).expect("currency regex"))
+    });
+    [labelled, beside, alone].iter().find_map(|re| {
+        let caps = re.captures(text)?;
+        let found = caps.iter().skip(1).flatten().next()?;
+        currency_code(found.as_str()).map(str::to_string)
+    })
+}
 
 /// Regex to parse line item format: "item description | quantity | unit_price | line_total"
 pub const LINE_ITEM_RE: &str = r"^\s*(?:item|line)?\s*[:\-]?\s*(.+?)\s*\|\s*([0-9][0-9.,]*)\s*\|\s*([0-9][0-9.,]*)\s*\|\s*([0-9][0-9.,]*)\s*$";
-
-fn currency_re() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| {
-        Regex::new(&format!(r"\b({})\b", CURRENCY_CODES.join("|"))).expect("currency regex")
-    })
-}
 
 fn line_item_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
@@ -83,6 +171,10 @@ pub fn parse_amount(input: &str) -> Option<Decimal> {
     if s.is_empty() {
         return None;
     }
+    // Typographic minus signs and the spaces some countries group digits with.
+    s = s
+        .replace(['−', '–'], "-")
+        .replace(['\u{a0}', '\u{202f}', '\u{2009}'], " ");
     let mut negative = false;
     if s.starts_with('(') && s.ends_with(')') {
         negative = true;
@@ -93,25 +185,33 @@ pub fn parse_amount(input: &str) -> Option<Decimal> {
         s.truncate(s.len() - 3);
     }
 
-    // Strip a trailing or leading ISO currency code when it is a separate token.
-    // Splitting on whitespace keeps this safe for text that is not ASCII.
-    let is_code = |word: &str| CURRENCY_CODES.iter().any(|c| c.eq_ignore_ascii_case(word));
-    let bare = match s.trim().split_once(char::is_whitespace) {
-        Some((head, rest)) if is_code(head) => Some(rest.to_string()),
-        _ => match s.trim().rsplit_once(char::is_whitespace) {
-            Some((rest, tail)) if is_code(tail) => Some(rest.to_string()),
-            _ => None,
-        },
-    };
-    if let Some(bare) = bare {
-        s = bare;
+    // "Rs. 1,500/-" is how whole rupees are written.
+    static PARTS: OnceLock<[Regex; 4]> = OnceLock::new();
+    let [whole, before, after, spaced] = PARTS.get_or_init(|| {
+        let names = format!(
+            "{}|{}",
+            CURRENCY_SIGNS.map(|(sign, _)| sign).join("|"),
+            CURRENCY_CODES.join("|")
+        );
+        [
+            r"\s*/\s*[-=]+\s*$".to_string(),
+            format!(r"(?i)^\s*([-+]?)\s*(?:{names}|[$¥])\s*"),
+            format!(r"(?i)\s*(?:{names}|[$¥])\s*$"),
+            r"[0-9]\s+[0-9]".to_string(),
+        ]
+        .map(|pattern| Regex::new(&pattern).expect("amount regex"))
+    });
+    let s = whole.replace(s.trim(), "");
+    let s = before.replace(&s, "$1");
+    // Twice: "INR ₹500" and "$45.00 USD" name the currency two times.
+    let s = before.replace(&s, "$1");
+    let s = after.replace(&s, "");
+    let s = s.trim();
+    if spaced.is_match(s) && !spaces_group_thousands(s) {
+        return None;
     }
 
-    let cleaned: String = s
-        .chars()
-        .filter(|c| !c.is_whitespace() && !matches!(c, '$' | '€' | '£' | '₹' | '¥'))
-        .collect();
-    let mut cleaned = cleaned;
+    let mut cleaned: String = s.chars().filter(|c| !c.is_whitespace()).collect();
     // Reject prose: only digits and separators (plus a leading sign) may remain.
     if !cleaned
         .chars()
@@ -187,44 +287,120 @@ pub fn parse_amount(input: &str) -> Option<Decimal> {
     Some(if negative { -value } else { value })
 }
 
+/// Whether the spaces in a number separate thousands, as in "12 345,00". Two
+/// numbers side by side ("2 45.00") are not one amount.
+fn spaces_group_thousands(s: &str) -> bool {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    RE.get_or_init(|| {
+        Regex::new(r"^[-+]?\s*[0-9]{1,3}(?:\s[0-9]{3})+(?:[.,][0-9]{1,4})?$").expect("group regex")
+    })
+    .is_match(s)
+}
+
+/// Dates typed by a person or read from a document that are older than this are
+/// mistakes for the kinds of documents DocuNexa reads.
+const FIRST_TYPED_YEAR: i32 = 1990;
+
+/// Reads a text that is one date and nothing else.
 pub fn parse_date(input: &str) -> Option<NaiveDate> {
-    let s = input.trim();
-    let s = s.trim_end_matches([',', '.', ';']);
-    const FORMATS: [&str; 9] = [
-        "%Y-%m-%d",
-        "%Y/%m/%d",
-        "%d %B %Y",
-        "%d %b %Y",
-        "%B %d, %Y",
-        "%b %d, %Y",
-        "%d-%b-%Y",
-        "%d %b, %Y",
-        "%Y%m%d",
+    let s = input.trim().trim_end_matches([',', '.', ';']);
+    dates_in(s)
+        .find(|(range, _)| range.start == 0 && range.end == s.len())
+        .and_then(|(_, date)| date)
+}
+
+/// The date a text starts with; a time or other words may follow it.
+fn leading_date(input: &str) -> Option<NaiveDate> {
+    let s = input.trim_start_matches(|c: char| !c.is_alphanumeric());
+    dates_in(s)
+        .next()
+        .filter(|(range, _)| range.start == 0)
+        .and_then(|(_, date)| date)
+}
+
+/// Everything in the text that is written like a date, with its value when that
+/// is certain. 03/04/2026 is a date, but nobody can tell which one.
+fn dates_in(s: &str) -> impl Iterator<Item = (std::ops::Range<usize>, Option<NaiveDate>)> + '_ {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let re = RE.get_or_init(|| {
+        const WEEKDAY: &str = r"(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*[.,]?\s+)?";
+        const MONTH: &str = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]{0,6}";
+        Regex::new(&format!(
+            r"(?ix)\b{WEEKDAY}(?:
+                (\d{{4}})([-/.])(\d{{1,2}})([-/.])(\d{{1,2}})
+              | (\d{{1,2}})\s?([-/.])\s?(\d{{1,2}})\s?([-/.])\s?(\d{{4}}|\d{{2}})
+              | (\d{{1,2}})(?:st|nd|rd|th)?[\s\-/.,]*{MONTH}[\s\-/.,']*(\d{{4}}|\d{{2}})
+              | {MONTH}[\s\-/.]*(\d{{1,2}})(?:st|nd|rd|th)?[\s\-/.,']+(\d{{4}}|\d{{2}})
+              | ((?:19|20)\d{{2}})(\d{{2}})(\d{{2}})
+            )(?:\b|T)"
+        ))
+        .expect("date regex")
+    });
+    re.captures_iter(s).map(|caps| {
+        let text = |i: usize| caps.get(i).map_or("", |m| m.as_str());
+        let number = |i: usize| text(i).parse::<u32>().unwrap_or(0);
+        let date = if caps.get(1).is_some() {
+            (text(2) == text(4)).then(|| (number(1), number(3), number(5)))
+        } else if caps.get(6).is_some() {
+            let (a, b) = (number(6), number(8));
+            // Dotted dates put the day first everywhere. With other separators
+            // the order is only certain when one number cannot be a month.
+            if text(7) != text(9) {
+                None
+            } else if text(7) == "." || a > 12 || a == b {
+                Some((year(text(10)), b, a))
+            } else if b > 12 {
+                Some((year(text(10)), a, b))
+            } else {
+                None
+            }
+        } else if caps.get(11).is_some() {
+            Some((year(text(13)), month(text(12)), number(11)))
+        } else if caps.get(14).is_some() {
+            Some((year(text(16)), month(text(14)), number(15)))
+        } else {
+            Some((number(17), number(18), number(19)))
+        };
+        let date = date
+            .filter(|(y, _, _)| (1900..=2200).contains(y))
+            .and_then(|(y, m, d)| NaiveDate::from_ymd_opt(y as i32, m, d));
+        (caps.get(0).expect("whole match").range(), date)
+    })
+}
+
+/// 26 means 2026, and 97 means 1997.
+fn year(text: &str) -> u32 {
+    let value = text.parse().unwrap_or(0);
+    match text.len() {
+        2 if value >= 90 => 1900 + value,
+        2 => 2000 + value,
+        _ => value,
+    }
+}
+
+fn month(name: &str) -> u32 {
+    const NAMES: [&str; 12] = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
     ];
-    for fmt in FORMATS {
-        if let Ok(d) = NaiveDate::parse_from_str(s, fmt) {
-            return Some(d);
-        }
-    }
-    // Slash dates are ambiguous. Accept them only when one component makes the
-    // interpretation unambiguous.
-    let parts: Vec<&str> = s.split('/').collect();
-    if parts.len() == 3
-        && let (Ok(a), Ok(b), Ok(c)) = (
-            parts[0].parse::<u32>(),
-            parts[1].parse::<u32>(),
-            parts[2].parse::<i32>(),
-        )
-        && parts[2].len() == 4
-    {
-        if a > 12 && b <= 12 {
-            return NaiveDate::from_ymd_opt(c, b, a);
-        }
-        if b > 12 && a <= 12 {
-            return NaiveDate::from_ymd_opt(c, a, b);
-        }
-    }
-    None
+    let name = name.to_lowercase();
+    NAMES
+        .iter()
+        .position(|m| *m == name)
+        .map_or(0, |i| i as u32 + 1)
+}
+
+/// The first date in the text that no label explains. Lines about another date
+/// (when to pay, until when goods can be returned) are left out.
+fn unlabelled_date(lines: &[&str]) -> Option<NaiveDate> {
+    static OTHER: OnceLock<Regex> = OnceLock::new();
+    let other = OTHER.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:due|pay by|valid|expir\w*|until|before|best by|deliver\w*|from|period|since|born|birth|dob|established|printed|exchange|return\w*)\b")
+            .expect("other date regex")
+    });
+    lines
+        .iter()
+        .filter(|line| !other.is_match(line))
+        .find_map(|line| dates_in(line).find_map(|(_, date)| date))
 }
 
 /// Deterministic rule-based extraction used when no AI provider is configured,
@@ -264,37 +440,67 @@ pub fn deterministic_extract(text: &str) -> (Extraction, Vec<FieldValue>) {
         push("vendor_name", Some(name), Some(0.55), Some(evidence));
     }
 
-    if let Some((name, _)) = find_labeled_value(&lines, &["bill to", "buyer", "customer"]) {
+    if let Some((name, _)) = find_labeled_value(
+        &lines,
+        &["bill to", "billed to", "sold to", "buyer", "customer"],
+    ) {
         extraction.buyer.name = Some(name.clone());
         push("buyer_name", Some(name), Some(0.55), None);
     }
 
-    let doc_number = find_labeled_value(
+    // On anything but an order, an order number refers to another document.
+    let is_order = extraction.document_type == DocumentType::PurchaseOrder;
+    let doc_number = find_labeled_values(
         &lines,
         &[
+            "tax invoice number",
+            "tax invoice no.",
+            "tax invoice no",
             "invoice number",
             "invoice #",
             "invoice no.",
             "invoice no",
             "receipt number",
             "receipt #",
+            "receipt no.",
+            "receipt no",
             "credit note number",
             "credit note #",
+            "credit note no.",
+            "credit note no",
             "document number",
             "document #",
+            "document no.",
+            "document no",
+            "doc no.",
+            "doc no",
+            "bill number",
+            "bill #",
+            "bill no.",
+            "bill no",
+            "cash bill no",
             "purchase order number",
             "purchase order #",
             "po number",
             "po #",
             "invoice",
-        ],
+            "no.",
+        ]
+        .into_iter()
+        .filter(|label| is_order || !label.starts_with('p'))
+        .collect::<Vec<_>>(),
     )
-    .map(|(v, _)| v)
-    .filter(|v| v.len() <= 64)
+    .find_map(|value| document_number(&value))
     .or_else(|| {
         // Fallback: an identifier that starts with common document prefixes.
-        let re = Regex::new(r"\b((?:INV|PO|RCT|CN)[-/]?[A-Z0-9][A-Z0-9-/]{2,30})\b").ok()?;
-        re.captures(text).map(|c| c[1].to_string())
+        // The digit keeps out words such as INVOICE and POWER.
+        let re = Regex::new(r"\b(?:INV|PO|RCT|CN)[-/]?[A-Z0-9][A-Z0-9-/]{2,30}\b").ok()?;
+        re.find_iter(text)
+            .map(|m| m.as_str())
+            .find(|m| {
+                m.contains(|c: char| c.is_ascii_digit()) && (is_order || !m.starts_with("PO"))
+            })
+            .map(str::to_string)
     });
     if let Some(number) = doc_number {
         extraction.document_number = Some(number.clone());
@@ -305,45 +511,62 @@ pub fn deterministic_extract(text: &str) -> (Extraction, Vec<FieldValue>) {
         &lines,
         &[
             "invoice date",
+            "bill date",
             "receipt date",
+            "credit note date",
+            "order date",
             "document date",
+            "date of issue",
+            "issue date",
+            "issued on",
             "issued",
+            "dated",
             "date",
         ],
     ) {
         extraction.document_date = Some(date);
         push("document_date", Some(date.to_string()), Some(0.8), None);
+    } else if let Some(date) = unlabelled_date(&lines) {
+        extraction.document_date = Some(date);
+        push("document_date", Some(date.to_string()), Some(0.5), None);
     }
-    if let Some(date) = find_labeled_date(&lines, &["due date", "payment due"]) {
+    if let Some(date) = find_labeled_date(
+        &lines,
+        &[
+            "due date",
+            "payment due",
+            "due on",
+            "due by",
+            "pay by",
+            "due",
+        ],
+    ) {
         extraction.due_date = Some(date);
         push("due_date", Some(date.to_string()), Some(0.8), None);
     }
 
-    let currency = currency_re()
-        .captures(text)
-        .map(|c| c[1].to_uppercase())
-        .or_else(|| {
-            if text.contains('€') {
-                Some("EUR".into())
-            } else if text.contains('£') {
-                Some("GBP".into())
-            } else if text.contains('₹') {
-                Some("INR".into())
-            } else {
-                None
-            }
-        });
-    if let Some(currency) = currency {
+    if let Some(currency) = find_currency(text) {
         extraction.currency = Some(currency.clone());
         push("currency", Some(currency), Some(0.9), None);
     }
 
-    let subtotal = find_labeled_amount(&lines, &["subtotal", "sub-total", "net amount"]);
+    let subtotal = find_labeled_amount(
+        &lines,
+        &[
+            "subtotal",
+            "sub-total",
+            "sub total",
+            "net amount",
+            "taxable amount",
+            "taxable value",
+            "total before tax",
+        ],
+    );
     if let Some(v) = subtotal {
         extraction.subtotal = Some(v);
         push("subtotal", Some(money_text(v)), Some(0.85), None);
     }
-    let tax = find_labeled_amount(&lines, &["sales tax", "tax amount", "vat", "gst", "tax"]);
+    let tax = find_tax(&lines);
     if let Some(v) = tax {
         extraction.tax_amount = Some(v);
         push("tax_amount", Some(money_text(v)), Some(0.85), None);
@@ -354,7 +577,17 @@ pub fn deterministic_extract(text: &str) -> (Extraction, Vec<FieldValue>) {
             "grand total",
             "amount due",
             "total due",
+            "amount payable",
+            "total payable",
+            "net payable",
+            "net total",
+            "nett total",
             "invoice total",
+            "bill total",
+            "bill amount",
+            "total amount",
+            "total sales",
+            "rounded total",
             "balance due",
             "total",
         ],
@@ -424,63 +657,152 @@ pub fn deterministic_extract(text: &str) -> (Extraction, Vec<FieldValue>) {
 }
 
 fn find_vendor(lines: &[&str]) -> Option<(String, String)> {
-    const EXCLUDE: [&str; 12] = [
+    const EXCLUDE: [&str; 20] = [
         "invoice",
         "receipt",
         "purchase order",
         "credit note",
         "tax invoice",
+        "cash bill",
+        "cash receipt",
         "date",
+        "time",
         "total",
         "bill to",
+        "billed to",
         "ship to",
         "page",
         "original",
         "copy",
+        "tel",
+        "gst",
+        "welcome",
+        "cashier",
     ];
-    for line in lines.iter().take(15) {
-        let trimmed = line.trim().trim_matches(['-', '*', '=']);
-        if trimmed.len() < 2 || trimmed.len() > 80 {
-            continue;
-        }
-        if trimmed.chars().filter(|c| c.is_alphabetic()).count() < 2 {
-            continue;
-        }
-        let lower = trimmed.to_lowercase();
-        if EXCLUDE.iter().any(|kw| lower.starts_with(kw)) {
-            continue;
-        }
-        if lower.contains('@') || lower.contains("http") {
-            continue;
-        }
-        return Some((
-            trimmed.to_string(),
-            format!("First heading line: {trimmed}"),
-        ));
+    static COMPANY: OnceLock<Regex> = OnceLock::new();
+    let company = COMPANY.get_or_init(|| {
+        Regex::new(r"(?i)\b(?:sdn|bhd|berhad|ltd|limited|llp|llc|inc|corp|corporation|company|gmbh|pvt|plc|pte|pty|enterprises?|trading|traders|industries|restaurants?|restoran|cafe|café|bakery|kitchens?|hotel|supermarket|hypermarket|mart|minimarket|stores?|shop|pharmacy|hardware|stationer(?:y|s)|services|solutions|supply|supplies|holdings)\b")
+            .expect("company regex")
+    });
+    if let Some((name, _)) = find_labeled_value(lines, &["vendor", "supplier", "seller", "sold by"])
+    {
+        let evidence = format!("Labelled as the vendor: {name}");
+        return Some((name, evidence));
     }
-    None
+    let headings: Vec<&str> = lines
+        .iter()
+        .take(15)
+        .filter_map(|line| {
+            // A second column on the same line is usually the title.
+            let trimmed = cells(line).next()?.trim_matches(['-', '*', '=', ' ']);
+            let lower = trimmed.to_lowercase();
+            let usable = (2..=80).contains(&trimmed.len())
+                && trimmed.chars().filter(|c| c.is_alphabetic()).count() >= 2
+                && !EXCLUDE.iter().any(|kw| lower.starts_with(kw))
+                && !lower.contains('@')
+                && !lower.contains("http");
+            usable.then_some(trimmed)
+        })
+        .collect();
+    let first = *headings.first()?;
+    // Scans often carry a person's name or a stamp above the letterhead, so a
+    // heading that says it is a business goes first.
+    let name = headings
+        .iter()
+        .take(6)
+        .find(|h| !h.contains(':') && company.is_match(h))
+        .copied()
+        .unwrap_or(first);
+    Some((
+        name.to_string(),
+        if name == first {
+            format!("First heading line: {name}")
+        } else {
+            format!("Heading line: {name}")
+        },
+    ))
+}
+
+/// The columns of a line. Text taken from a page keeps them apart with a wide gap.
+fn cells(line: &str) -> impl Iterator<Item = &str> {
+    static GAP: OnceLock<Regex> = OnceLock::new();
+    GAP.get_or_init(|| Regex::new(r"\t+|\s{3,}").expect("gap regex"))
+        .split(line)
+        .map(str::trim)
+        .filter(|cell| !cell.is_empty())
+}
+
+/// Every place in the lines where a label can stand: the start of a line and
+/// the start of each column in it.
+fn label_places<'a>(lines: &[&'a str]) -> Vec<&'a str> {
+    lines
+        .iter()
+        .flat_map(|line| {
+            cells(line).map(move |cell| {
+                let start = cell.as_ptr() as usize - line.as_ptr() as usize;
+                line[start..].trim_end()
+            })
+        })
+        .collect()
 }
 
 fn find_labeled_value(lines: &[&str], labels: &[&str]) -> Option<(String, usize)> {
-    for label in labels {
-        let re = Regex::new(&format!(
-            r"(?i)^\s*{}(\s*[:#]\s*|\s*)(\S.*?)\s*$",
-            regex::escape(label)
-        ))
-        .ok()?;
-        for (idx, line) in lines.iter().enumerate() {
-            if let Some(caps) = re.captures(line) {
-                let (gap, value) = (&caps[1], caps[2].trim());
-                let separated = gap.contains([':', '#']);
-                if separated && !value.starts_with([':', '#'])
-                    || !separated && follows_label(label, gap, value)
-                {
-                    return Some((value.to_string(), idx));
-                }
-            }
-        }
-    }
-    None
+    let value = find_labeled_values(lines, labels).next()?;
+    let line = lines.iter().position(|line| line.contains(&value))?;
+    Some((value, line))
+}
+
+/// The values beside the labels, best label first.
+fn find_labeled_values(lines: &[&str], labels: &[&str]) -> impl Iterator<Item = String> {
+    let places = label_places(lines);
+    labels
+        .iter()
+        .filter_map(|label| {
+            let re = Regex::new(&format!(
+                r"(?i)^\s*{}(\s*[:#]\s*|\s*)(\S.*?)\s*$",
+                regex::escape(label)
+            ))
+            .ok()?;
+            Some((*label, re))
+        })
+        .flat_map(|(label, re)| {
+            places
+                .iter()
+                .filter_map(|place| {
+                    let caps = re.captures(place)?;
+                    let (gap, value) = (&caps[1], cells(caps.get(2)?.as_str()).next()?);
+                    let separated = gap.contains([':', '#']);
+                    let found = separated && !value.starts_with([':', '#'])
+                        || !separated && follows_label(label, gap, value);
+                    found.then(|| value.to_string())
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect::<Vec<_>>()
+        .into_iter()
+}
+
+/// The identifier in the text after a number label. One line often carries the
+/// next label too ("Invoice No: 123 Date: ..."), and a value without a digit is
+/// a word that OCR put there.
+fn document_number(value: &str) -> Option<String> {
+    static NEXT: OnceLock<Regex> = OnceLock::new();
+    let next = NEXT.get_or_init(|| {
+        Regex::new(
+            r"(?i)\s+(?:date|dated|time|page|due|cashier|counter|table|tel|gst|terms|po)\b.*$",
+        )
+        .expect("next label regex")
+    });
+    let value = next.replace(value, "");
+    let value = value.trim().trim_matches(|c: char| {
+        matches!(c, ':' | '#' | '.' | ',' | '-' | '|') || c.is_whitespace()
+    });
+    let usable = value.len() <= 64
+        && value.contains(|c: char| c.is_ascii_digit())
+        && dates_in(value)
+            .next()
+            .is_none_or(|(r, _)| r.len() < value.len());
+    usable.then(|| value.to_string())
 }
 
 /// Whether text after a label without a colon is its value. "Invoice INV-9" and
@@ -499,38 +821,82 @@ fn follows_label(label: &str, gap: &str, value: &str) -> bool {
 }
 
 fn find_labeled_amount(lines: &[&str], labels: &[&str]) -> Option<Decimal> {
+    let places = label_places(lines);
+    let mut zero = None;
     for label in labels {
+        // A note or a rate can stand between the label and its amount:
+        // "Total (incl. tax)", "VAT 20%:", "CGST @ 9%".
         let re = Regex::new(&format!(
-            r"(?i)^\s*{}\b\s*[:#]?\s*(.+?)\s*$",
+            r"(?i)^\s*{}\b(?:\s*\([^)]*\))?(?:\s*(?:incl\w*|excl\w*)\.?(?:\s+(?:of\s+)?(?:gst|vat|tax))?)?\s*[:#=]?(?:\s*[@(]?\s*[0-9]+(?:[.,][0-9]+)?\s*%\s*\)?)?\s*[:#=]?\s*(.+?)\s*$",
             regex::escape(label)
         ))
         .ok()?;
-        let mut found = None;
-        for line in lines {
-            if let Some(caps) = re.captures(line)
-                && let Some(value) = parse_amount(&caps[1])
-            {
-                // Keep the last matching occurrence (totals are often repeated).
-                found = Some(value);
+        let (mut found, mut loose) = (None, None);
+        for place in &places {
+            let Some(caps) = re.captures(place) else {
+                continue;
+            };
+            let rest = caps.get(1).map_or("", |m| m.as_str());
+            // Tax tables put several amounts in a row; the label's own is last.
+            let amount = parse_amount(rest).or_else(|| cells(rest).map_while(parse_amount).last());
+            // Keep the last matching occurrence (totals are often repeated).
+            // A zero is change or rounding when another amount is there.
+            match amount {
+                Some(value) if value.is_zero() => zero = Some(value),
+                Some(value) => found = Some(value),
+                None => loose = last_amount(rest).or(loose),
             }
         }
-        if found.is_some() {
-            return found;
+        if let Some(value) = found.or(loose) {
+            return Some(value);
         }
     }
-    None
+    zero
+}
+
+/// The amount at the end of a row that OCR ran together, such as "3 RM 45.00".
+/// Only for a row of numbers; a sentence is not an amount.
+fn last_amount(rest: &str) -> Option<Decimal> {
+    let numbers = rest
+        .split_whitespace()
+        .all(|word| parse_amount(word).is_some() || currency_code(word).is_some() || word == "$");
+    let last = rest.split_whitespace().last()?;
+    (numbers && last.contains('.'))
+        .then(|| parse_amount(last))
+        .flatten()
+}
+
+/// The tax on the document. Indian invoices split it, so CGST, SGST and IGST
+/// are added together unless the document states their sum.
+fn find_tax(lines: &[&str]) -> Option<Decimal> {
+    // A registration number after "GST" or "VAT" is not an amount of money.
+    let amount = |labels: &[&str]| {
+        find_labeled_amount(lines, labels).filter(|v| v.abs() < Decimal::from(100_000_000))
+    };
+    if let Some(total) = amount(&["total tax", "total gst", "total vat", "tax amount"]) {
+        return Some(total);
+    }
+    let parts: Vec<Decimal> = ["cgst", "sgst", "utgst", "igst"]
+        .iter()
+        .filter_map(|label| amount(&[label]))
+        .collect();
+    if !parts.is_empty() {
+        return Some(parts.into_iter().sum());
+    }
+    amount(&["sales tax", "gst amount", "vat amount", "vat", "gst", "tax"])
 }
 
 fn find_labeled_date(lines: &[&str], labels: &[&str]) -> Option<NaiveDate> {
+    let places = label_places(lines);
     for label in labels {
         let re = Regex::new(&format!(
             r"(?i)^\s*{}\b\s*[:#]?\s*(.+?)\s*$",
             regex::escape(label)
         ))
         .ok()?;
-        for line in lines {
-            if let Some(caps) = re.captures(line)
-                && let Some(date) = parse_date(&caps[1])
+        for place in &places {
+            if let Some(caps) = re.captures(place)
+                && let Some(date) = leading_date(&caps[1])
             {
                 return Some(date);
             }
@@ -549,7 +915,7 @@ pub fn extraction_from_json(value: &Value) -> Extraction {
         _ => None,
     };
     let amount = |v: &Value| text(v).and_then(|s| parse_amount(&s));
-    let date = |v: &Value| text(v).and_then(|s| parse_date(&s));
+    let date = |v: &Value| text(v).and_then(|s| leading_date(&s));
     let party = |v: &Value| Party {
         name: text(&v["name"]),
         address: text(&v["address"]),
@@ -595,10 +961,10 @@ pub fn normalize_extraction(extraction: &mut Extraction) -> Vec<String> {
     let mut warnings = Vec::new();
     if let Some(currency) = extraction.currency.take() {
         let trimmed = currency.trim();
-        if trimmed.len() == 3 && trimmed.chars().all(|c| c.is_ascii_alphabetic()) {
-            extraction.currency = Some(trimmed.to_uppercase());
+        if let Some(code) = currency_code(trimmed) {
+            extraction.currency = Some(code.to_string());
         } else {
-            warnings.push(format!("Currency '{trimmed}' is not a three-letter code"));
+            warnings.push(format!("Currency '{trimmed}' is not a known currency code"));
             extraction.currency = Some(trimmed.to_string());
         }
     }
@@ -685,6 +1051,17 @@ pub fn field_to_string(extraction: &Extraction, key: &str) -> Option<String> {
     }
 }
 
+/// A date a person typed. Refused with a reason instead of being guessed.
+fn typed_date(input: &str) -> Result<NaiveDate, String> {
+    let date = parse_date(input).ok_or(
+        "Invalid date. Write it as 2026-12-15 or 15 Dec 2026; in 03/04/2026 the day and month cannot be told apart",
+    )?;
+    if date.year() < FIRST_TYPED_YEAR {
+        return Err(format!("Check the year: {} is too long ago", date.year()));
+    }
+    Ok(date)
+}
+
 /// Applies a human correction to the canonical extraction while preserving the
 /// original provider value in `document_fields`. Returns a validation error for
 /// malformed numbers/dates rather than silently discarding the correction.
@@ -702,24 +1079,23 @@ pub fn apply_correction(
         "payment_terms" => extraction.payment_terms = value.map(str::to_string),
         "currency" => {
             extraction.currency = match value {
-                Some(v) => {
-                    if v.len() != 3 || !v.chars().all(|c| c.is_ascii_alphabetic()) {
-                        return Err("Currency must be a three-letter ISO code".into());
-                    }
-                    Some(v.to_uppercase())
-                }
+                Some(v) => Some(
+                    currency_code(v)
+                        .ok_or("Currency must be a known three-letter code, such as INR or USD")?
+                        .to_string(),
+                ),
                 None => None,
             }
         }
         "document_date" => {
             extraction.document_date = match value {
-                Some(v) => Some(parse_date(v).ok_or_else(|| "Invalid date".to_string())?),
+                Some(v) => Some(typed_date(v)?),
                 None => None,
             }
         }
         "due_date" => {
             extraction.due_date = match value {
-                Some(v) => Some(parse_date(v).ok_or_else(|| "Invalid date".to_string())?),
+                Some(v) => Some(typed_date(v)?),
                 None => None,
             }
         }
@@ -921,5 +1297,203 @@ mod tests {
             Some("12.3456")
         );
         assert_eq!(field_to_string(&e, "subtotal").as_deref(), Some("5.00"));
+    }
+
+    fn day(y: i32, m: u32, d: u32) -> Option<NaiveDate> {
+        NaiveDate::from_ymd_opt(y, m, d)
+    }
+
+    #[test]
+    fn negative_and_local_amounts_are_read() {
+        for (input, expected) in [
+            ("-€50.00", "-50.00"),
+            ("-₹500.00", "-500.00"),
+            ("€-50.00", "-50.00"),
+            ("(€50.00)", "-50.00"),
+            ("−50.00", "-50.00"),
+            ("12\u{a0}345,00", "12345.00"),
+            ("Rs. 1,180.00", "1180.00"),
+            ("Rs 1,180", "1180"),
+            ("Rs.1,180.00", "1180.00"),
+            ("INR1,180.00", "1180.00"),
+            ("INR ₹1,180.00", "1180.00"),
+            ("AED 1,180.00", "1180.00"),
+            ("1,500/-", "1500"),
+            ("Rs. 1,500/-", "1500"),
+            ("RM327.00", "327.00"),
+            ("S$ 12.50", "12.50"),
+            ("$45.00 USD", "45.00"),
+        ] {
+            assert_eq!(
+                parse_amount(input).map(|v| v.to_string()).as_deref(),
+                Some(expected),
+                "{input}"
+            );
+        }
+        assert_eq!(parse_amount("2 45.00"), None, "two numbers");
+        assert_eq!(parse_amount("5 rooms"), None);
+    }
+
+    #[test]
+    fn dates_in_common_formats_are_read() {
+        for input in [
+            "15-12-2026",
+            "15.12.2026",
+            "15/12/2026",
+            "15-Dec-26",
+            "15 Dec 2026",
+            "15th December, 2026",
+            "Dec 15, 2026",
+            "Tuesday, 15 December 2026",
+            "15/12/26",
+            "15.12.26",
+            "2026-12-15",
+            "2026/12/15",
+            "20261215",
+        ] {
+            assert_eq!(parse_date(input), day(2026, 12, 15), "{input}");
+        }
+        assert_eq!(parse_date("03.04.2026"), day(2026, 4, 3), "dots: day first");
+        for input in [
+            "03/04/2026",
+            "03-04-26",
+            "0026-12-15",
+            "31/02/2026",
+            "15-12/2026",
+            "15/12/2026 8pm",
+            "1234",
+            "é15/12/2026",
+        ] {
+            assert_eq!(parse_date(input), None, "{input}");
+        }
+        assert_eq!(leading_date("15/12/2026 8:13 PM"), day(2026, 12, 15));
+        assert_eq!(leading_date("2026-12-15T10:00:00Z"), day(2026, 12, 15));
+    }
+
+    #[test]
+    fn typed_values_are_checked() {
+        let mut e = Extraction::default();
+        apply_correction(&mut e, "total_amount", Some("-€50.00")).unwrap();
+        assert_eq!(e.total_amount.unwrap().to_string(), "-50.00");
+        apply_correction(&mut e, "document_date", Some("15/12/26")).unwrap();
+        assert_eq!(e.document_date, day(2026, 12, 15));
+        assert!(apply_correction(&mut e, "document_date", Some("15/12/1987")).is_err());
+        assert!(apply_correction(&mut e, "document_date", Some("0026-12-15")).is_err());
+        assert!(apply_correction(&mut e, "currency", Some("XXZ")).is_err());
+        apply_correction(&mut e, "currency", Some("Rs.")).unwrap();
+        assert_eq!(e.currency.as_deref(), Some("INR"));
+    }
+
+    #[test]
+    fn an_indian_gst_invoice_is_read() {
+        let (e, _) = deterministic_extract(
+            "Sharma Traders\nTAX INVOICE\nInvoice No: GST/2026/118\nInvoice Date: 15-12-2026\nDue Date: 30-12-2026\nTaxable Value: Rs. 1,000.00\nCGST @ 9%: ₹90.00\nSGST @ 9%: ₹90.00\nGrand Total: Rs. 1,180.00",
+        );
+        assert_eq!(e.document_number.as_deref(), Some("GST/2026/118"));
+        assert_eq!(e.document_date, day(2026, 12, 15));
+        assert_eq!(e.due_date, day(2026, 12, 30));
+        assert_eq!(e.currency.as_deref(), Some("INR"));
+        assert_eq!(e.subtotal.unwrap().to_string(), "1000.00");
+        assert_eq!(e.tax_amount.unwrap().to_string(), "180.00");
+        assert_eq!(e.total_amount.unwrap().to_string(), "1180.00");
+    }
+
+    #[test]
+    fn tax_lines_with_a_rate_are_read() {
+        for (text, expected) in [
+            ("CGST: ₹90.00\nSGST: ₹90.00", Some("180.00")),
+            ("VAT 20%: GBP 20.00", Some("20.00")),
+            ("GST 18.00%         INR 2,923.78", Some("2923.78")),
+            ("GST (6%) 1.50", Some("1.50")),
+            ("IGST 18% 180.00\nTotal tax: 180.00", Some("180.00")),
+            ("GST 18%", None),
+            ("GST Reg No: 000123456789", None),
+            ("VAT 123456789", None),
+        ] {
+            let (e, _) = deterministic_extract(text);
+            assert_eq!(
+                e.tax_amount.map(|v| v.to_string()).as_deref(),
+                expected,
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn payment_terms_and_order_references_do_not_change_the_type() {
+        for text in [
+            "Acme\nPayment Terms: Due on receipt\nINVOICE\nInvoice Number: INV-1",
+            "Acme\nPurchase Order: PO-7781\nINVOICE\nInvoice Number: INV-1",
+        ] {
+            let (e, _) = deterministic_extract(text);
+            assert_eq!(e.document_type, DocumentType::SupplierInvoice, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_document_number_needs_a_digit() {
+        for text in [
+            "Shop\nTAX INVOICE\nTotal 5.00",
+            "Shop\nInvoice No: -\nTotal 5.00",
+            "Shop\nPOWER BANK 5.00",
+            "Shop\nInvoice: 15/12/2026",
+        ] {
+            let (e, _) = deterministic_extract(text);
+            assert_eq!(e.document_number, None, "{text}");
+        }
+        let (e, _) = deterministic_extract("Shop\nINVOICE\nPurchase Order: PO-2026-372");
+        assert_eq!(e.document_number, None, "the order's number");
+        let (e, _) = deterministic_extract("Shop\nINVOICE\nInvoice No : 7781 Date : 15/12/2026");
+        assert_eq!(e.document_number.as_deref(), Some("7781"));
+    }
+
+    #[test]
+    fn a_receipt_without_labels_is_read() {
+        let (e, fields) = deterministic_extract(
+            "TAN WOON YANN\nBOOK TA K (TAMAN DAYA) SDN BHD\n789417-W\nTAX INVOICE\n25/12/2018 8:13:39 PM\nTotal RM 327.00\nCash 330.00\nRounding 0.00\nBalance due 0.00",
+        );
+        assert_eq!(
+            e.vendor.name.as_deref(),
+            Some("BOOK TA K (TAMAN DAYA) SDN BHD")
+        );
+        assert_eq!(e.document_date, day(2018, 12, 25));
+        assert_eq!(e.currency.as_deref(), Some("MYR"));
+        assert_eq!(e.total_amount.unwrap().to_string(), "327.00");
+        let date = fields
+            .iter()
+            .find(|f| f.field_key == "document_date")
+            .unwrap();
+        assert_eq!(date.confidence, Some(0.5), "unlabelled dates need a look");
+    }
+
+    #[test]
+    fn columns_on_one_line_are_separate_values() {
+        let (e, _) = deterministic_extract(
+            "Vellum & Ink Bookbinders                       INVOICE\n\nNo.                  INV-2026-7218\nDate                 29 April 2026\nDue                  June 13, 2026\nBilled to            Meridian Dental Clinic\n                          Subtotal       INR 16,243.24\n                       GST 18.00%         INR 2,923.78\n                      Grand Total        INR 19,167.02",
+        );
+        assert_eq!(e.vendor.name.as_deref(), Some("Vellum & Ink Bookbinders"));
+        assert_eq!(e.document_number.as_deref(), Some("INV-2026-7218"));
+        assert_eq!(e.document_date, day(2026, 4, 29));
+        assert_eq!(e.due_date, day(2026, 6, 13));
+        assert_eq!(e.buyer.name.as_deref(), Some("Meridian Dental Clinic"));
+        assert_eq!(e.subtotal.unwrap().to_string(), "16243.24");
+        assert_eq!(e.tax_amount.unwrap().to_string(), "2923.78");
+        assert_eq!(e.total_amount.unwrap().to_string(), "19167.02");
+    }
+
+    #[test]
+    fn currencies_are_named_by_the_document_only() {
+        for (text, expected) in [
+            ("Total $45.00", None),
+            ("BUY ALL 3\nTRY AGAIN\nTotal 45.00", None),
+            ("Total TRY 45.00", Some("TRY")),
+            ("Total CAD 45.00", Some("CAD")),
+            ("Currency: CAD", Some("CAD")),
+            ("Total (RM) 45.00", Some("MYR")),
+            ("ROOM 12\nTotal 45.00", None),
+            ("Total: 1,180.00 INR\nUSD accepted", Some("INR")),
+        ] {
+            assert_eq!(find_currency(text).as_deref(), expected, "{text}");
+        }
     }
 }
