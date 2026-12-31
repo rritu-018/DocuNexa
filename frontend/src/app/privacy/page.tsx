@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { EMAIL_ENABLED, OPERATOR_NAME, SUPPORT_EMAIL } from "@/lib/site";
+import { ANALYTICS_ENABLED, EMAIL_ENABLED, OPERATOR_NAME, SUPPORT_EMAIL } from "@/lib/site";
 import { LegalContact, LegalPage, type LegalSection } from "@/components/marketing/legal-page";
 
 export const metadata: Metadata = {
@@ -78,8 +78,11 @@ const sections: LegalSection[] = [
           <li>To keep an audit trail that can reconstruct who did what and when.</li>
         </ul>
         <p>
-          The application does not sell data, run advertising, or include a third-party analytics or
-          session-replay script. Where data-protection law such as the GDPR applies, the operator is
+          The application does not sell data, run advertising, or include a session-replay script.{" "}
+          {ANALYTICS_ENABLED
+            ? "Visits to the public pages are counted, as described under third parties. "
+            : "It includes no third-party analytics. "}
+          Where data-protection law such as the GDPR applies, the operator is
           responsible for choosing a lawful basis; typical bases are performance of a contract,
           legitimate interests in operating the service, or a legal obligation.
         </p>
@@ -93,9 +96,18 @@ const sections: LegalSection[] = [
       <>
         <p>
           By default the application keeps everything it needs in its own database and file storage.
-          There is no bundled analytics vendor, tag manager or marketing pixel.
+          There is no tag manager or marketing pixel.
         </p>
         <ul>
+          {ANALYTICS_ENABLED ? (
+            <li>
+              <strong>Visitor statistics.</strong> Vercel, which hosts this website, counts visits to
+              the public, sign-in and sign-up pages: the page, the site you came from, your country,
+              and your type of device, browser and operating system. It sets no cookies. Pages inside
+              your workspace, invitations and password reset links are not counted, and your documents
+              are never part of it.
+            </li>
+          ) : null}
           <li>
             <strong>Optional AI provider.</strong> If the operator configures an OpenAI-compatible
             endpoint, document text is sent to that provider only for workspaces where an owner or admin
