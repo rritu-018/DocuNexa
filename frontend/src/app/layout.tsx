@@ -8,6 +8,7 @@ import { SessionHint } from "@/components/session-hint";
 import { SiteAnalytics } from "@/components/site-analytics";
 import { BEFORE_PAINT } from "@/lib/session-hint";
 import { ANALYTICS_ENABLED, SITE_URL } from "@/lib/site";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
           {/* The counting script only exists on Vercel. */}
           {ANALYTICS_ENABLED ? <SiteAnalytics /> : null}
+          <SpeedInsights />
           <Toaster
             position="bottom-right"
             toastOptions={{
