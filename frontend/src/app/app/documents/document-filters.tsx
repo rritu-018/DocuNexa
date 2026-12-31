@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, X } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { filterKeys } from "./filter-keys";
-import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/primitives";
+import { TabRow, ViewTab } from "@/components/app/section-tabs";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -16,15 +16,15 @@ import {
 
 const processingOptions = [
   { value: "all", label: "Any status" },
-  { value: "review_required", label: "Review required" },
-  { value: "completed", label: "Completed" },
-  { value: "failed", label: "Failed" },
-  { value: "uploaded,queued,extracting,validating", label: "In progress" },
+  { value: "review_required", label: "To review" },
+  { value: "completed", label: "Ready" },
+  { value: "failed", label: "Could not read" },
+  { value: "uploaded,queued,extracting,validating", label: "Reading" },
 ];
 
 const reviewOptions = [
   { value: "all", label: "Any decision" },
-  { value: "not_reviewed", label: "Not reviewed" },
+  { value: "not_reviewed", label: "Not decided" },
   { value: "in_review", label: "In review" },
   { value: "approved", label: "Approved" },
   { value: "rejected", label: "Rejected" },
@@ -32,9 +32,9 @@ const reviewOptions = [
 
 const validationOptions = [
   { value: "all", label: "Any checks" },
-  { value: "invalid", label: "Needs correction" },
-  { value: "warnings", label: "Warnings" },
-  { value: "valid", label: "No issues" },
+  { value: "invalid", label: "With errors" },
+  { value: "warnings", label: "Things to check" },
+  { value: "valid", label: "Nothing found" },
 ];
 
 const typeOptions = [
@@ -60,26 +60,21 @@ const sortOptions = [
 /** One-click views. Each is one search parameter, and picking one drops the others. */
 const views = [
   { label: "All", key: null, value: null },
-  { label: "Needs review", key: "needs_review", value: "true" },
+  { label: "To review", key: "needs_review", value: "true" },
   { label: "Approved", key: "approved_only", value: "true" },
-  { label: "Possible duplicates", key: "has_duplicates", value: "true" },
-  { label: "Failed", key: "processing", value: "failed" },
+  { label: "Duplicates", key: "has_duplicates", value: "true" },
+  { label: "Could not read", key: "processing", value: "failed" },
 ] as const;
 
+/** Narrower than the views, so they stay folded away until they are used. */
+const fineKeys = ["processing", "review", "validation", "document_type"];
+
 export function DocumentFilters() {
-  const searchParams = useSearchParams();
-
-  // The panel is keyed by the committed search term so navigating (back/forward or
-  // "clear filters") re-seeds the input without a state-syncing effect.
-  return <DocumentFiltersPanel key={searchParams.get("search") ?? ""} />;
-}
-
-function DocumentFiltersPanel() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
-  const [search, setSearch] = useState(searchParams.get("search") ?? "");
+  const [opened, setOpened] = useState(false);
 
   const currentSort = `${searchParams.get("sort") ?? "created_at"}:${searchParams.get("direction") ?? "desc"}`;
 
@@ -107,87 +102,74 @@ function DocumentFiltersPanel() {
     update(patch);
   }
 
+  const fineCount = fineKeys.filter(
+    (key) => searchParams.has(key) && !(key === activeView.key && searchParams.get(key) === activeView.value),
+  ).length;
+  const open = opened || fineCount > 0;
+
   return (
-    <div className="space-y-3" aria-busy={pending}>
-      <div
-        className="scrollbar-thin -mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
-        role="group"
-        aria-label="Views"
-      >
+    <div className="space-y-4" aria-busy={pending}>
+      <TabRow label="Views">
         {views.map((view) => (
-          <button
-            key={view.label}
-            type="button"
-            aria-pressed={view === activeView}
-            onClick={() => openView(view)}
-            className="focus-ring -mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-[13.5px] font-medium text-muted -outline-offset-2! transition-colors hover:text-ink aria-pressed:border-accent aria-pressed:text-ink"
-          >
+          <ViewTab key={view.label} active={view === activeView} onClick={() => openView(view)}>
             {view.label}
-          </button>
+          </ViewTab>
         ))}
-      </div>
+      </TabRow>
 
       <div className="flex flex-wrap items-center gap-2">
-        <form
-          className="relative min-w-0 grow basis-full lg:basis-60"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            update({ search: search.trim() || null });
-          }}
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-3"
+          aria-expanded={open}
+          aria-controls="document-filters"
+          onClick={() => setOpened(!open)}
+          disabled={fineCount > 0}
         >
-          <span className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 text-muted">
-            {pending ? <Spinner className="size-3.5" /> : <Search className="size-3.5" />}
-          </span>
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search vendor, number or filename"
-            className="h-9 border-line px-9 text-[13.5px] sm:h-9"
-            aria-label="Search documents"
-            enterKeyHint="search"
-          />
-          {search ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
-                update({ search: null });
-              }}
-              className="focus-ring absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-ink"
-              aria-label="Clear search"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </form>
-
-        {/* One line on phones, scrolled sideways. */}
-        <div className="scrollbar-thin -mx-4 flex min-w-0 basis-[calc(100%+2rem)] items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:basis-auto sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
-          <FilterSelect
-            value={searchParams.get("processing") ?? "all"}
-            onChange={(value) => update({ processing: value })}
-            options={processingOptions}
-            label="Processing status"
-          />
-          <FilterSelect
-            value={searchParams.get("review") ?? "all"}
-            onChange={(value) => update({ review: value })}
-            options={reviewOptions}
-            label="Review decision"
-          />
-          <FilterSelect
-            value={searchParams.get("validation") ?? "all"}
-            onChange={(value) => update({ validation: value })}
-            options={validationOptions}
-            label="Checks"
-          />
-          <FilterSelect
-            value={searchParams.get("document_type") ?? "all"}
-            onChange={(value) => update({ document_type: value })}
-            options={typeOptions}
-            label="Document type"
-          />
+          <SlidersHorizontal /> Filter
+        </Button>
+        {open ? (
+          <div id="document-filters" className="contents">
+            <FilterSelect
+              value={searchParams.get("document_type") ?? "all"}
+              onChange={(value) => update({ document_type: value })}
+              options={typeOptions}
+              label="Document type"
+            />
+            <FilterSelect
+              value={searchParams.get("processing") ?? "all"}
+              onChange={(value) => update({ processing: value })}
+              options={processingOptions}
+              label="Status"
+            />
+            <FilterSelect
+              value={searchParams.get("review") ?? "all"}
+              onChange={(value) => update({ review: value })}
+              options={reviewOptions}
+              label="Decision"
+            />
+            <FilterSelect
+              value={searchParams.get("validation") ?? "all"}
+              onChange={(value) => update({ validation: value })}
+              options={validationOptions}
+              label="Checks"
+            />
+          </div>
+        ) : null}
+        {hasFilters ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setOpened(false);
+              startTransition(() => router.push(pathname));
+            }}
+          >
+            Clear
+          </Button>
+        ) : null}
+        <div className="ml-auto">
           <FilterSelect
             value={currentSort}
             onChange={(value) => {
@@ -197,15 +179,6 @@ function DocumentFiltersPanel() {
             options={sortOptions}
             label="Sort order"
           />
-          {hasFilters ? (
-            <button
-              type="button"
-              onClick={() => startTransition(() => router.push(pathname))}
-              className="focus-ring h-9 shrink-0 rounded-lg px-2 text-[13px] font-medium text-accent hover:underline"
-            >
-              Clear filters
-            </button>
-          ) : null}
         </div>
       </div>
     </div>
@@ -225,7 +198,7 @@ function FilterSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-9 w-auto shrink-0 border-line text-[13.5px] sm:h-9 sm:text-[13.5px]" aria-label={label}>
+      <SelectTrigger className="h-9 w-auto border-transparent bg-field text-[14px] sm:h-9 sm:text-[14px]" aria-label={label}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>

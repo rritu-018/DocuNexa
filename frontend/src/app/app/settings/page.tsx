@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/app/page-header";
+import { SettingsHeader } from "@/components/app/sections";
 import { Alert } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { WorkspaceSettings } from "@/lib/api/types";
@@ -19,11 +19,8 @@ export default async function SettingsPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Settings"
-        description="How this workspace checks documents, finds duplicates and uses AI. Every change is logged with your name."
-      />
+    <div className="space-y-6">
+      <SettingsHeader />
 
       {error ? (
         <Alert tone="danger" title="Could not load settings">
@@ -32,9 +29,12 @@ export default async function SettingsPage() {
       ) : null}
 
       {/* A new key after each save shows the values as the server stored them. */}
-      {settings ? <SettingsForm key={JSON.stringify(settings)} settings={settings} /> : null}
-      {/* Demo visitors have no password to change. */}
-      {settings && !settings.is_demo ? <PasswordForm /> : null}
+      {settings ? (
+        <SettingsForm key={JSON.stringify(settings)} settings={settings}>
+          {/* Demo visitors have no password to change. */}
+          {settings.is_demo ? null : <PasswordForm />}
+        </SettingsForm>
+      ) : null}
     </div>
   );
 }

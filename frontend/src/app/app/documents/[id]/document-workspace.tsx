@@ -1,59 +1,34 @@
 "use client";
 
-import { LocalTime } from "@/components/local-time";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  AlertCircle,
-  AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
   Check,
-  CheckCircle2,
   ChevronDown,
-  CircleSlash,
-  Clock3,
-  CopyCheck,
   Download,
   ExternalLink,
   FileText,
-  History,
-  Info,
   MoreHorizontal,
-  Pencil,
   RefreshCw,
   RotateCcw,
-  ShieldAlert,
   Trash2,
-  UserRound,
   Wand2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
-import type { AuditEvent, DocumentDetail, FieldRecord } from "@/lib/api/types";
-import { documentTypeOptions, fieldLabel, isEditableField, isRequestedField } from "@/lib/document-fields";
-import { outputFormatLabel, outputFormats } from "@/lib/output-formats";
-import { parseRequestedValue } from "@/lib/extraction-request";
-import {
-  formatDate,
-  formatFileSize,
-  formatMoney,
-  humanizeAction,
-  shortId,
-} from "@/lib/utils";
+import type { DocumentDetail, FieldRecord } from "@/lib/api/types";
+import { isEditableField, isRequestedField, sortFields } from "@/lib/document-fields";
+import { outputFormats } from "@/lib/output-formats";
+import { cn, formatMoney } from "@/lib/utils";
+import { LocalTime } from "@/components/local-time";
+import { documentName } from "@/components/app/document-table";
+import { TabRow, ViewTab } from "@/components/app/section-tabs";
 import { useSession } from "@/components/app/session-provider";
-import {
-  FileTypeIcon,
-  ProcessingBadge,
-  ReviewBadge,
-  SeverityBadge,
-  ValidationBadge,
-} from "@/components/app/status-badges";
-import { Badge } from "@/components/ui/badge";
+import { DocumentStatus } from "@/components/app/status-badges";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -69,74 +44,69 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Alert, EmptyState } from "@/components/ui/primitives";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
-import {
-  ApproveDialog,
-  ExtractionRequestDialog,
-  FieldEditorDialog,
-  RejectDialog,
-} from "./document-dialogs";
+import { EmptyState, Spinner } from "@/components/ui/primitives";
+import { ExtractionRequestDialog, OverrideDialog, RejectDialog } from "./document-dialogs";
+import { DocumentMore } from "./document-more";
+import { FieldRow, findingText, isError } from "./field-row";
 
 export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
   const router = useRouter();
+  const pathname = usePathname();
   const session = useSession();
-  const [tab, setTab] = useState("fields");
-  const [editField, setEditField] = useState<FieldRecord | null>(null);
-  const [approveOpen, setApproveOpen] = useState(false);
-  const [rejectOpen, setRejectOpen] = useState(false);
-  const [requestOpen, setRequestOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  // Side by side on a wide screen; one at a time on a narrow one.
+  const [pane, setPane] = useState<"data" | "file">("data");
+  const [editing, setEditing] = useState<string | null>(null);
+  const [showEmpty, setShowEmpty] = useState(false);
+  const [dialog, setDialog] = useState<"override" | "reject" | "request" | "delete" | null>(null);
   const [action, setAction] = useState<string | null>(null);
 
   const document = detail.document;
-  const activeMembership =
-    session.memberships.find((membership) => membership.workspace_id === session.active_workspace_id) ??
+  const membership =
+    session.memberships.find((item) => item.workspace_id === session.active_workspace_id) ??
     session.memberships[0];
-  const canManage =
-    activeMembership?.role === "owner" ||
-    activeMembership?.role === "admin" ||
-    activeMembership?.role === "member";
-  const canDelete = activeMembership?.role === "owner" || activeMembership?.role === "admin";
-  const mainFormat = document.output_format ?? "xlsx";
-  const resultUrl = (format: string) =>
-    `/api/v1/documents/${document.id}/result?format=${format}`;
+  const canManage = ["owner", "admin", "member"].includes(membership?.role ?? "");
+  const canDelete = ["owner", "admin"].includes(membership?.role ?? "");
 
-  const requested = useMemo(
-    () => detail.fields.filter((field) => isRequestedField(field.field_key)),
-    [detail.fields],
-  );
-  const fields = useMemo(
-    () =>
-      detail.fields.filter(
-        (field) => field.field_key !== "line_items" && !isRequestedField(field.field_key),
-      ),
-    [detail.fields],
-  );
-  const failedValidations = detail.validations.filter((validation) => validation.status === "failed");
-  const waivedValidations = detail.validations.filter((validation) => validation.status === "waived");
   const isApproved = document.review_status === "approved";
   const isRejected = document.review_status === "rejected";
-  const isProcessing = ["queued", "uploaded", "extracting", "validating"].includes(
-    document.processing_status,
-  );
+  const isProcessing = ["queued", "uploaded", "extracting", "validating"].includes(document.processing_status);
   const isFailed = document.processing_status === "failed";
   // Also when fields can be corrected: not while a run is active or has failed.
   const canDecide = ["completed", "review_required"].includes(document.processing_status);
-  const canValidate = canDecide && !isApproved;
+  const canRequest = canManage && !isProcessing && !isApproved;
   // Read by the built-in rules, which only match labels: an empty answer to a
   // request then means nobody looked, not that the document lacks the value.
   const readByRules = canDecide && document.provider === "deterministic-rules-v1";
   const unchecked = readByRules && document.extraction_instructions !== null;
   // Trying again only helps when the AI was asked and did not answer.
-  const aiNotAllowed = document.processing_warnings.some((warning) =>
-    warning.includes("does not allow outside AI"),
-  );
+  const aiNotAllowed = document.processing_warnings.some((warning) => warning.includes("does not allow outside AI"));
+  const blockers = isApproved ? 0 : detail.approval_blockers.length;
+  const pendingDuplicate = detail.duplicates.find((duplicate) => duplicate.status === "pending");
+  const next = detail.next_review_id ? `/app/documents/${detail.next_review_id}` : null;
   // Every refresh signs a new link. Keeping the first one stops the preview from
   // reloading, and losing its page, each time something is saved.
   const [previewUrl] = useState(detail.file_url);
+
+  const { requested, filled, empty } = useMemo(() => {
+    const standard = sortFields(
+      detail.fields.filter((field) => field.field_key !== "line_items" && !isRequestedField(field.field_key)),
+    );
+    const flagged = new Set(
+      detail.validations.filter((item) => item.status === "failed").map((item) => item.field_key),
+    );
+    const shown = (field: FieldRecord) => Boolean(field.current_value) || flagged.has(field.field_key);
+    return {
+      requested: detail.fields.filter((field) => isRequestedField(field.field_key)),
+      filled: standard.filter(shown),
+      empty: standard.filter((field) => !shown(field)),
+    };
+  }, [detail.fields, detail.validations]);
+
+  // Everything found is written under the field it is about. The rest goes on top.
+  const listed = new Set([...requested, ...filled, ...empty].map((field) => field.field_key));
+  const general = detail.validations.filter(
+    (item) => item.status === "failed" && !(item.field_key && listed.has(item.field_key)),
+  );
 
   useEffect(() => {
     if (!isProcessing) return;
@@ -144,14 +114,43 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
     return () => window.clearInterval(timer);
   }, [isProcessing, router]);
 
-  async function runAction(key: string, task: () => Promise<unknown>, message: string) {
+  async function run(key: string, task: () => Promise<unknown>, message: string) {
     setAction(key);
     try {
       await task();
       toast.success(message);
       router.refresh();
     } catch (caught) {
-      toast.error("Action failed", { description: errorMessage(caught) });
+      toast.error("That did not work", { description: errorMessage(caught) });
+    } finally {
+      setAction(null);
+    }
+  }
+
+  const retry = () => run("retry", () => api.post(`/api/v1/documents/${document.id}/retry`), "Reading it again");
+
+  /** After a decision the next waiting document opens by itself. */
+  function decided(word: "approved" | "rejected") {
+    setDialog(null);
+    const goesOn = next && ["not_reviewed", "in_review"].includes(document.review_status) && document.processing_status === "review_required";
+    toast.success(`${documentName(document)} ${word}`, {
+      action: goesOn ? { label: "Go back", onClick: () => router.push(pathname) } : undefined,
+    });
+    if (goesOn) router.push(next);
+    router.refresh();
+  }
+
+  async function approve() {
+    if (blockers > 0) {
+      setDialog("override");
+      return;
+    }
+    setAction("approve");
+    try {
+      await api.post(`/api/v1/documents/${document.id}/approve`, {});
+      decided("approved");
+    } catch (caught) {
+      toast.error("Could not approve this document", { description: errorMessage(caught) });
     } finally {
       setAction(null);
     }
@@ -177,589 +176,347 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
   }
 
   async function deleteDocument() {
-    setDeleting(true);
+    setAction("delete");
     try {
       await api.delete(`/api/v1/documents/${document.id}`);
       toast.success("Document deleted");
       router.push("/app/documents");
       router.refresh();
     } catch (caught) {
-      toast.error("Could not delete document", { description: errorMessage(caught) });
-      setDeleting(false);
+      toast.error("Could not delete the document", { description: errorMessage(caught) });
+      setAction(null);
     }
+  }
+
+  function row(field: FieldRecord) {
+    const asked = isRequestedField(field.field_key);
+    return (
+      <FieldRow
+        key={field.id}
+        documentId={document.id}
+        field={field}
+        findings={detail.validations.filter(
+          (item) => item.field_key === field.field_key && item.status !== "passed",
+        )}
+        editable={canDecide && isEditableField(field.field_key)}
+        editing={editing === field.id}
+        onEdit={() => setEditing(field.id)}
+        onClose={() => setEditing(null)}
+        onSaved={() => router.refresh()}
+        currency={document.currency}
+        unchecked={asked && unchecked}
+      />
+    );
   }
 
   // Browsers cannot render TIFF, iPhone photos or Office files.
   const isImage =
-    document.mime_type.startsWith("image/") &&
-    !["image/tiff", "image/heic"].includes(document.mime_type);
+    document.mime_type.startsWith("image/") && !["image/tiff", "image/heic"].includes(document.mime_type);
   const canPreview = isImage || ["application/pdf", "text/plain"].includes(document.mime_type);
-  const canRequest = canManage && !isProcessing && !isApproved;
+  const mainFormat = document.output_format ?? "xlsx";
+  const formats = [...outputFormats].sort((a, b) => Number(b.value === mainFormat) - Number(a.value === mainFormat));
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4">
-        <Link
-          href="/app/documents"
-          className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted transition-colors hover:text-ink"
-        >
-          <ArrowLeft className="size-3" /> Document library
-        </Link>
+    <div className="xl:grid xl:h-[calc(100svh-4rem)] xl:grid-cols-[minmax(0,1.15fr)_minmax(440px,1fr)] xl:gap-10">
+      <div className="mb-5 xl:hidden">
+        <TabRow label="Show">
+          <ViewTab active={pane === "data"} onClick={() => setPane("data")}>
+            Data
+          </ViewTab>
+          <ViewTab active={pane === "file"} onClick={() => setPane("file")}>
+            File
+          </ViewTab>
+        </TabRow>
+      </div>
 
-        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <ProcessBadges detail={detail} />
-              <span className="text-[12px] text-muted">Received <LocalTime value={document.created_at} /></span>
-            </div>
-            <div className="mt-2.5 flex items-start gap-3">
-              <FileTypeIcon filename={document.filename} className="mt-1.5 h-11 w-9.5" />
-              <div className="min-w-0">
-                <h1 className="max-w-[720px] truncate font-display text-[1.625rem] font-semibold! leading-9 text-ink">
-                  {document.filename}
-                </h1>
-                <p className="mt-1 text-[13.5px] text-muted">
-                  {document.vendor_name ??
-                    (document.extraction_instructions
-                      ? document.document_type_label
-                      : "Vendor not extracted")}
-                  {document.document_number ? ` · ${document.document_number}` : ""}
-                  {document.total_amount
-                    ? ` · ${formatMoney(document.total_amount, document.currency)}`
-                    : ""}
-                </p>
-              </div>
-            </div>
-          </div>
+      <section
+        aria-label="File"
+        className={cn(
+          "relative h-[calc(100svh-17rem)] min-h-[360px] overflow-hidden rounded-xl bg-sidebar xl:mb-5 xl:block xl:h-auto",
+          pane !== "file" && "hidden",
+        )}
+      >
+        {isImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={previewUrl} alt={document.filename} className="h-full w-full object-contain p-4" />
+        ) : canPreview ? (
+          <iframe
+            src={document.mime_type === "application/pdf" ? `${previewUrl}#toolbar=0&navpanes=0&view=FitH` : previewUrl}
+            title={document.filename}
+            className="h-full w-full border-0 bg-light"
+          />
+        ) : (
+          <EmptyState icon={<FileText />} title="No preview for this file" className="h-full" />
+        )}
+        <Button asChild size="icon" variant="secondary" className="absolute right-3 top-3 shadow-lift!">
+          <a
+            href={detail.file_url}
+            onClick={openOriginal}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open the file in a new tab"
+            title="Open in a new tab"
+          >
+            <ExternalLink />
+          </a>
+        </Button>
+      </section>
 
-          <div className="flex flex-wrap items-center gap-2 xl:shrink-0 xl:flex-nowrap">
-            {detail.next_review_id ? (
-              <Button asChild variant="ghost" size="sm">
-                <Link href={`/app/documents/${detail.next_review_id}`}>
-                  <span className="sm:hidden">Next</span>
-                  <span className="hidden sm:inline">Next in queue</span> <ArrowRight />
-                </Link>
-              </Button>
-            ) : null}
-            {isFailed ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={action === "retry"}
-                onClick={() =>
-                  runAction(
-                    "retry",
-                    () => api.post(`/api/v1/documents/${document.id}/retry`),
-                    "Processing queued for retry",
-                  )
-                }
+      <section
+        aria-label="Data"
+        className={cn("min-h-0 min-w-0 flex-col xl:flex", pane === "data" ? "flex" : "hidden")}
+      >
+        <div className="scrollbar-thin min-h-0 flex-1 xl:-mr-4 xl:overflow-y-auto xl:pl-3 xl:pr-7">
+          <header>
+            <div className="flex items-center justify-between gap-3">
+              <Link
+                href="/app/documents"
+                className="focus-ring inline-flex items-center gap-1.5 rounded text-[14px] text-muted transition-colors hover:text-ink"
               >
-                <RotateCcw /> Retry processing
-              </Button>
-            ) : null}
-            {canDecide ? (
-              <div className="flex">
-                <Button asChild variant="secondary" size="sm" className="rounded-r-none border-r-0">
-                  <a href={resultUrl(mainFormat)}>
-                    <Download /> Download {outputFormatLabel(mainFormat)}
-                  </a>
-                </Button>
+                <ArrowLeft className="size-3.5" aria-hidden /> Documents
+              </Link>
+              <div className="flex items-center gap-1">
+                {canDecide ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="sm">
+                        <Download /> Download <ChevronDown />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-44">
+                      {formats.map((format) => (
+                        <DropdownMenuItem key={format.value} asChild>
+                          <a href={`/api/v1/documents/${document.id}/result?format=${format.value}`}>{format.label}</a>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      className="rounded-l-none px-2"
-                      aria-label="Download in another format"
-                    >
-                      <ChevronDown />
+                    <Button variant="ghost" size="icon-sm" aria-label="More actions">
+                      <MoreHorizontal />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44">
-                    {outputFormats.map((format) => (
-                      <DropdownMenuItem key={format.value} asChild>
-                        <a href={resultUrl(format.value)}>{format.label}</a>
-                      </DropdownMenuItem>
-                    ))}
+                  <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuItem onSelect={() => setDialog("request")} disabled={!canRequest}>
+                      <Wand2 /> Ask for other data
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        run("validate", () => api.post(`/api/v1/documents/${document.id}/validate`), "Checked again")
+                      }
+                      disabled={!canDecide || isApproved || action === "validate"}
+                    >
+                      <RefreshCw /> Check again
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={() => setDialog("delete")}
+                      className="text-danger"
+                      disabled={!canDelete}
+                    >
+                      <Trash2 /> Delete
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
+            </div>
+            <div className="mt-3 flex items-start justify-between gap-6">
+              <h1 className="min-w-0 break-words font-display text-[1.875rem] leading-[1.15] text-ink">
+                {documentName(document)}
+              </h1>
+              {document.total_amount ? (
+                <p className="numeric shrink-0 font-display text-[1.875rem] leading-[1.15] text-ink">
+                  {formatMoney(document.total_amount, document.currency)}
+                </p>
+              ) : null}
+            </div>
+            <p className="mt-1.5 flex flex-wrap gap-x-4 text-[15px]">
+              <DocumentStatus document={document} />
+              <span className="text-muted">
+                {[document.document_type_label, document.document_number].filter(Boolean).join(" ")}
+              </span>
+            </p>
+          </header>
+
+          <div className="mt-5 space-y-2 empty:hidden">
+            {isProcessing ? (
+              <Notice>
+                <Spinner className="mr-2 size-3.5" /> Reading the file. The values appear here by themselves.
+              </Notice>
             ) : null}
-            {canDecide && !isApproved ? (
+            {isFailed ? (
+              <Notice
+                tone="danger"
+                action={
+                  <Button size="sm" loading={action === "retry"} onClick={retry}>
+                    {action === "retry" ? null : <RotateCcw />} Try again
+                  </Button>
+                }
+              >
+                {document.processing_error ?? "The file could not be read."}
+              </Notice>
+            ) : null}
+            {document.processing_warnings.map((warning) => (
+              <Notice
+                key={warning}
+                tone="warning"
+                action={
+                  unchecked && !aiNotAllowed && canRequest ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={action === "ask-again"}
+                      onClick={() =>
+                        run(
+                          "ask-again",
+                          () =>
+                            api.post(`/api/v1/documents/${document.id}/extract`, {
+                              instructions: document.extraction_instructions,
+                            }),
+                          "Reading it again",
+                        )
+                      }
+                    >
+                      Try again
+                    </Button>
+                  ) : null
+                }
+              >
+                {warning}
+              </Notice>
+            ))}
+            {isRejected && document.rejection_reason ? (
+              <Notice tone="danger">Rejected: “{document.rejection_reason}”</Notice>
+            ) : null}
+            {pendingDuplicate ? (
+              <Notice tone="warning" action={<NoticeLink href="/app/duplicates">Compare</NoticeLink>}>
+                Looks like {pendingDuplicate.other_filename}
+              </Notice>
+            ) : null}
+            {general.map((item) => (
+              <Notice key={item.id} tone={isError(item) ? "danger" : "warning"}>
+                {findingText(item, document.currency)}
+              </Notice>
+            ))}
+          </div>
+
+          {document.extraction_instructions ? (
+            <div className="mt-6 flex items-start justify-between gap-4 text-[14px]">
+              <p className="whitespace-pre-wrap break-words text-muted">
+                You asked for: <span className="text-ink-soft">{document.extraction_instructions}</span>
+              </p>
+              {canRequest ? (
+                <button
+                  type="button"
+                  onClick={() => setDialog("request")}
+                  className="focus-ring shrink-0 rounded font-medium text-ink-soft underline underline-offset-4 hover:text-ink"
+                >
+                  Change
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {requested.length > 0 ? (
+            <ul className="mt-3 border-b border-line pb-3">{requested.map(row)}</ul>
+          ) : null}
+          <ul className="mt-4">
+            {filled.map(row)}
+            {showEmpty ? empty.map(row) : null}
+          </ul>
+          {empty.length > 0 && !showEmpty ? (
+            <button
+              type="button"
+              onClick={() => setShowEmpty(true)}
+              className="focus-ring mt-1 rounded py-1.5 text-[14px] text-muted underline-offset-4 hover:text-ink hover:underline"
+            >
+              Show {empty.length} empty field{empty.length === 1 ? "" : "s"}
+            </button>
+          ) : null}
+          {readByRules && !document.extraction_instructions && document.processing_warnings.length === 0 ? (
+            <p className="mt-2 text-[14px] text-muted">Read without AI, so some values may be missing.</p>
+          ) : null}
+
+          <div className="mt-6 pb-6">
+            <DocumentMore detail={detail} />
+          </div>
+        </div>
+
+        {canDecide || next ? (
+          <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex min-h-18 items-center gap-2 border-t border-line bg-paper px-4 py-3 sm:-mx-6 sm:px-6 lg:bottom-0 xl:static xl:mx-0 xl:px-3">
+            {isApproved ? (
+              <p className="flex items-center gap-2 text-[15px] text-ink-soft">
+                <Check className="size-4" aria-hidden /> Approved{" "}
+                {document.approved_at ? <LocalTime value={document.approved_at} /> : null}
+              </p>
+            ) : canDecide ? (
               <Button
                 variant="secondary"
-                size="sm"
-                onClick={() => setRejectOpen(true)}
+                size="lg"
+                className="px-4 sm:px-6"
+                onClick={() => setDialog("reject")}
                 disabled={!detail.can_approve}
-                title={!detail.can_approve ? "Your role cannot reject documents" : undefined}
+                title={detail.can_approve ? undefined : "Your role cannot reject documents"}
               >
                 Reject
               </Button>
             ) : null}
-            {canDecide ? (
-              <Button
-                size="sm"
-                onClick={() => setApproveOpen(true)}
-                disabled={isApproved || !detail.can_approve}
-                title={
-                  !detail.can_approve
-                    ? "Your role cannot approve documents"
-                    : isApproved
-                      ? "Already approved"
-                      : undefined
-                }
-              >
-                <BadgeCheck />
-                {isApproved
-                  ? "Approved"
-                  : detail.approval_blockers.length > 0
-                    ? "Override & approve"
-                    : "Approve"}
-              </Button>
-            ) : null}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="secondary" size="icon" aria-label="More actions">
-                  <MoreHorizontal />
+            <div className="ml-auto flex items-center gap-2">
+              {next ? (
+                <Button asChild size="lg" className="px-3 sm:px-6" variant={isApproved || !canDecide ? "primary" : "ghost"}>
+                  <Link href={next}>
+                    {isApproved || !canDecide ? "Next" : "Skip"} {isApproved || !canDecide ? <ArrowRight /> : null}
+                  </Link>
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuItem asChild>
-                  <a href={detail.file_url} onClick={openOriginal} target="_blank" rel="noreferrer">
-                    <ExternalLink /> Open file in new tab
-                  </a>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() =>
-                    runAction(
-                      "validate",
-                      () => api.post(`/api/v1/documents/${document.id}/validate`),
-                      "Validation re-run",
-                    )
-                  }
-                  disabled={!canValidate || action === "validate"}
-                >
-                  <RefreshCw /> Re-run validation
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() =>
-                    runAction(
-                      "retry",
-                      () => api.post(`/api/v1/documents/${document.id}/retry`),
-                      "Processing queued for retry",
-                    )
-                  }
-                  disabled={!isFailed}
-                >
-                  <RotateCcw /> Retry processing
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setRequestOpen(true)} disabled={!canRequest}>
-                  <Wand2 /> Change what is extracted
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={() => setDeleteOpen(true)}
-                  className="text-danger"
-                  disabled={!canDelete}
-                >
-                  <Trash2 /> Delete document
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </div>
-
-      {isProcessing ? (
-        <Alert tone="info" icon={<Clock3 />} title="Processing is still running">
-          This page refreshes every five seconds. Extracted values appear when the worker completes.
-        </Alert>
-      ) : null}
-
-      {isFailed ? (
-        <Alert tone="danger" icon={<AlertCircle />} title="Processing failed">
-          <p>{document.processing_error ?? "The worker did not produce a usable extraction."}</p>
-          <p className="mt-1 text-[13px]">
-            The stored file is intact. Retrying creates a new attempt and keeps the failed run in the
-            history.
-          </p>
-        </Alert>
-      ) : null}
-
-      {document.processing_warnings.length > 0 ? (
-        <Alert tone="warning" icon={<AlertTriangle />} title="The extraction may be incomplete">
-          {document.processing_warnings.map((warning) => (
-            <p key={warning}>{warning}</p>
-          ))}
-          {unchecked && !aiNotAllowed && canRequest ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-2.5"
-              loading={action === "ask-again"}
-              onClick={() =>
-                runAction(
-                  "ask-again",
-                  () =>
-                    api.post(`/api/v1/documents/${document.id}/extract`, {
-                      instructions: document.extraction_instructions,
-                    }),
-                  "Asking the AI again",
-                )
-              }
-            >
-              <RotateCcw /> Try again
-            </Button>
-          ) : null}
-        </Alert>
-      ) : null}
-
-      {isRejected && document.rejection_reason ? (
-        <Alert tone="danger" icon={<CircleSlash />} title="Document rejected">
-          {document.rejection_reason}
-        </Alert>
-      ) : null}
-
-      {isApproved ? (
-        <Alert tone="success" icon={<CheckCircle2 />} title="Approved">
-          Approved {document.approved_at ? <LocalTime value={document.approved_at} exact /> : null}. The document is
-          available to approved-only exports.
-        </Alert>
-      ) : null}
-
-      {!isApproved && detail.approval_blockers.length > 0 ? (
-        <Alert tone="warning" icon={<ShieldAlert />} title="Critical validation blocks approval">
-          <ul className="mt-1 space-y-1">
-            {detail.approval_blockers.map((blocker) => (
-              <li key={blocker} className="font-mono text-[12.5px]">
-                {blocker}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1.5 text-[13px]">
-            Correct the field, or use an owner/admin override with a written reason.
-          </p>
-        </Alert>
-      ) : null}
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(380px,0.9fr)] xl:items-start">
-        <div className="space-y-4 xl:sticky xl:top-20">
-          <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-soft">
-            <div className="flex items-center justify-between border-b border-line/80 bg-surface px-3 py-2">
-              <div className="flex items-center gap-2 text-[12.5px] text-muted">
-                <FileText className="size-3.5" />
-                <span className="max-w-[260px] truncate">{document.filename}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <span className="mr-1 hidden text-[12px] text-muted sm:inline">
-                  {formatFileSize(document.file_size_bytes)}
-                </span>
-                <Button asChild variant="ghost" size="icon-sm" aria-label="Open file in a new tab">
-                  <a href={detail.file_url} onClick={openOriginal} target="_blank" rel="noreferrer">
-                    <ExternalLink className="size-3.5" />
-                  </a>
-                </Button>
-              </div>
-            </div>
-            <div className="h-[54vh] min-h-[360px] p-2 sm:h-[62vh] xl:h-[calc(100vh-16rem)] xl:min-h-[520px]">
-              {isImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={previewUrl}
-                  alt={`Scanned document ${document.filename}`}
-                  className="mx-auto h-full max-w-full rounded-sm bg-light object-contain shadow-sm"
-                />
-              ) : !canPreview ? (
-                <EmptyState
-                  icon={<FileText />}
-                  title="No preview for this file type"
-                  description="Download the original to compare it with the extracted values."
-                  className="h-full border-0 bg-transparent"
-                />
-              ) : (
-                <iframe
-                  src={`${previewUrl}#navpanes=0`}
-                  title={`Preview of ${document.filename}`}
-                  className="h-full w-full rounded-sm border-0 bg-light shadow-sm"
-                />
-              )}
-            </div>
-            <div className="flex items-center justify-between border-t border-line/80 bg-surface px-3 py-2 text-[12px] text-muted">
-              <span>Private preview · signed link expires in minutes</span>
-              <a href={detail.file_url} onClick={openOriginal} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-accent hover:underline">
-                <Download className="size-3" /> Open original
-              </a>
-            </div>
-          </div>
-
-          <DocumentFacts detail={detail} />
-        </div>
-
-        <Card className="overflow-hidden">
-          {/* One Tabs around both, so each tab is linked to its panel. */}
-          <Tabs value={tab} onValueChange={setTab}>
-          <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
-            <div className="flex items-center gap-2">
-                <TabsList>
-                  <TabsTrigger value="fields">Fields</TabsTrigger>
-                  <TabsTrigger value="checks">
-                    Checks
-                    {failedValidations.length > 0 ? (
-                      <span className="ml-1.5 rounded-full bg-danger/10 px-1.5 text-[11.5px] text-danger">
-                        {failedValidations.length}
-                      </span>
-                    ) : null}
-                  </TabsTrigger>
-                  <TabsTrigger value="details">Details</TabsTrigger>
-                  <TabsTrigger value="history">History</TabsTrigger>
-                </TabsList>
-            </div>
-          </div>
-
-            <TabsContent value="fields" className="mt-0">
-              <div className="flex items-start justify-between gap-3 border-b border-line bg-paper-deep/25 px-4 py-2.5">
-                <div className="min-w-0">
-                  <p className="text-[12px] text-muted">Your request</p>
-                  <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-relaxed text-ink-soft">
-                    {document.extraction_instructions ??
-                      "None. Only the standard fields were extracted."}
-                  </p>
-                </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setRequestOpen(true)}
-                  disabled={!canRequest}
-                >
-                  <Wand2 /> {document.extraction_instructions ? "Change" : "Ask for data"}
-                </Button>
-              </div>
-              {requested.length > 0 ? (
-                <div className="divide-y divide-line/70 border-b border-line">
-                  {requested.map((field) => (
-                    <FieldRow
-                      key={field.id}
-                      field={field}
-                      onEdit={() => setEditField(field)}
-                      editable={canDecide}
-                      currency={null}
-                      unchecked={unchecked}
-                    />
-                  ))}
-                </div>
               ) : null}
-              <div className="flex items-center justify-between border-b border-line bg-paper-deep/25 px-4 py-2">
-                <p className="text-[12px] text-muted">
-                  {fields.length} standard field{fields.length === 1 ? "" : "s"}
-                  {readByRules ? ", read without AI, so some may be missing" : ""}
-                </p>
-                <span className="inline-flex items-center gap-1 text-[12px] text-muted">
-                  <Pencil className="size-2.5" /> click to correct
-                </span>
-              </div>
-              <div className="divide-y divide-line/70">
-                {fields.map((field) => (
-                  <FieldRow
-                    key={field.id}
-                    field={field}
-                    onEdit={() => setEditField(field)}
-                    editable={canDecide && isEditableField(field.field_key)}
-                    currency={document.currency}
-                  />
-                ))}
-              </div>
-              {fields.length === 0 && requested.length === 0 ? (
-                <EmptyState
-                  icon={<Wand2 />}
-                  title="No extracted fields"
-                  description={
-                    isFailed
-                      ? "Processing failed before fields could be persisted. Retry to create a new attempt."
-                      : "The worker has not written field values yet."
-                  }
-                  className="border-0 bg-transparent"
-                />
-              ) : null}
-              <div className="border-t border-line bg-paper-deep/25 px-4 py-3">
-                <p className="text-[12px] leading-relaxed text-muted">
-                  Confidence is a provider signal, not a probability. Corrected values are stored
-                  separately from the original extraction and are never overwritten by later runs.
-                </p>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="checks" className="mt-0">
-              <div className="flex items-center justify-between border-b border-line bg-paper-deep/25 px-4 py-2">
-                <div className="flex items-center gap-2">
-                  <p className="text-[12px] text-muted">
-                    {detail.validations.length} rule result{detail.validations.length === 1 ? "" : "s"}
-                  </p>
-                  {waivedValidations.length > 0 ? (
-                    <Badge variant="info" className="py-0 text-[11.5px]">
-                      {waivedValidations.length} waived
-                    </Badge>
-                  ) : null}
-                </div>
+              {canDecide && !isApproved ? (
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  loading={action === "validate"}
-                  onClick={() =>
-                    runAction(
-                      "validate",
-                      () => api.post(`/api/v1/documents/${document.id}/validate`),
-                      "Validation re-run",
-                    )
-                  }
-                  disabled={!canValidate}
+                  size="lg"
+                  className="px-4 sm:px-6"
+                  variant={blockers > 0 ? "secondary" : "primary"}
+                  onClick={approve}
+                  loading={action === "approve"}
+                  disabled={!detail.can_approve}
+                  title={detail.can_approve ? undefined : "Your role cannot approve documents"}
                 >
-                  <RefreshCw /> Re-run
+                  {blockers > 0 ? "Approve anyway" : "Approve"}
                 </Button>
-              </div>
-              {detail.validations.length === 0 ? (
-                <EmptyState
-                  icon={<CheckCircle2 />}
-                  title="No validation results"
-                  description="Validation runs after extraction. Re-run it once the worker has completed."
-                  className="border-0 bg-transparent"
-                />
-              ) : (
-                <ul className="divide-y divide-line/70">
-                  {[...detail.validations]
-                    .sort((a, b) => {
-                      const rank = { critical: 0, error: 1, warning: 2, info: 3 };
-                      return (
-                        (rank[a.severity] ?? 4) - (rank[b.severity] ?? 4) ||
-                        a.rule_id.localeCompare(b.rule_id)
-                      );
-                    })
-                    .map((validation) => {
-                      const field = detail.fields.find((item) => item.field_key === validation.field_key);
-                      return (
-                        <li key={validation.id} className="px-4 py-3">
-                          <div className="flex items-start gap-2.5">
-                            <span
-                              className={cn(
-                                "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
-                                validation.status === "waived"
-                                  ? "bg-info-soft text-info"
-                                  : validation.status === "passed"
-                                    ? "bg-success-soft text-success"
-                                    : validation.severity === "critical"
-                                      ? "bg-danger-soft text-danger"
-                                      : "bg-warning-soft text-warning",
-                              )}
-                            >
-                              {validation.status === "passed" ? (
-                                <Check className="size-2.5" strokeWidth={3} />
-                              ) : validation.status === "waived" ? (
-                                <Info className="size-2.5" />
-                              ) : (
-                                <AlertTriangle className="size-2.5" />
-                              )}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <SeverityBadge severity={validation.severity} />
-                                <span className="font-mono text-[11.5px] text-muted">{validation.rule_id}</span>
-                                {validation.status === "waived" ? (
-                                  <Badge variant="info" className="py-0 text-[11.5px]">
-                                    Waived
-                                  </Badge>
-                                ) : null}
-                              </div>
-                              <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">
-                                {validation.message}
-                              </p>
-                              {validation.expected_value || validation.actual_value ? (
-                                <p className="mt-1 font-mono text-[12px] text-muted">
-                                  expected {validation.expected_value ?? "—"} · actual{" "}
-                                  {validation.actual_value ?? "—"}
-                                </p>
-                              ) : null}
-                              {validation.field_key ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (field && canDecide && isEditableField(field.field_key)) setEditField(field);
-                                    else setTab("fields");
-                                  }}
-                                  className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
-                                >
-                                  {fieldLabel(validation.field_key, field?.label)} <ArrowRight className="size-2.5" />
-                                </button>
-                              ) : null}
-                            </div>
-                          </div>
-                        </li>
-                      );
-                    })}
-                </ul>
-              )}
-            </TabsContent>
+              ) : null}
+            </div>
+          </div>
+        ) : null}
+      </section>
 
-            <TabsContent value="details" className="mt-0">
-              <DocumentDetails detail={detail} />
-            </TabsContent>
-
-            <TabsContent value="history" className="mt-0">
-              <HistoryList events={detail.activity} />
-            </TabsContent>
-          </Tabs>
-        </Card>
-      </div>
-
-      <FieldEditorDialog
-        key={editField?.id ?? "none"}
-        documentId={document.id}
-        field={editField}
-        open={Boolean(editField)}
-        onOpenChange={(open) => {
-          if (!open) setEditField(null);
-        }}
-        onSaved={() => router.refresh()}
-      />
-      {requestOpen ? (
+      {dialog === "request" ? (
         <ExtractionRequestDialog
           documentId={document.id}
           current={document.extraction_instructions}
-          open
-          onOpenChange={setRequestOpen}
+          onClose={() => setDialog(null)}
           onRequested={() => router.refresh()}
         />
       ) : null}
-      <ApproveDialog
-        detail={detail}
-        open={approveOpen}
-        onOpenChange={setApproveOpen}
-        onApproved={() => router.refresh()}
-      />
-      <RejectDialog
-        documentId={document.id}
-        open={rejectOpen}
-        onOpenChange={setRejectOpen}
-        onRejected={() => router.refresh()}
-      />
-
-      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+      {dialog === "override" ? (
+        <OverrideDialog detail={detail} onClose={() => setDialog(null)} onApproved={() => decided("approved")} />
+      ) : null}
+      {dialog === "reject" ? (
+        <RejectDialog documentId={document.id} onClose={() => setDialog(null)} onRejected={() => decided("rejected")} />
+      ) : null}
+      <Dialog open={dialog === "delete"} onOpenChange={(open) => setDialog(open ? "delete" : null)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Delete this document?</DialogTitle>
             <DialogDescription>
-              The record, extracted fields, validation results, duplicate links and private file will
-              be removed. Audit events are retained and cannot be deleted.
+              The file and its data are removed for good. Its history stays in the activity log.
             </DialogDescription>
           </DialogHeader>
-          <Alert tone="danger" title="This cannot be undone">
-            If the document was approved, deleting it does not recreate the export that may already
-            reference it.
-          </Alert>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setDeleteOpen(false)}>
+            <Button variant="ghost" onClick={() => setDialog(null)}>
               Cancel
             </Button>
-            <Button variant="danger" loading={deleting} onClick={deleteDocument}>
-              <Trash2 /> Delete permanently
+            <Button variant="danger" loading={action === "delete"} onClick={deleteDocument}>
+              Delete
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -768,366 +525,35 @@ export function DocumentWorkspace({ detail }: { detail: DocumentDetail }) {
   );
 }
 
-function ProcessBadges({ detail }: { detail: DocumentDetail }) {
-  const document = detail.document;
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <ProcessingBadge status={document.processing_status} label={document.processing_status_label} />
-      <ReviewBadge status={document.review_status} label={document.review_status_label} />
-      <ValidationBadge status={document.validation_status} label={document.validation_status_label} />
-      {detail.duplicates.some((duplicate) => duplicate.status === "pending") ? (
-        <Badge variant="accent">
-          <CopyCheck className="size-2.5" /> possible duplicate
-        </Badge>
-      ) : null}
-    </div>
-  );
-}
-
-function FieldRow({
-  field,
-  onEdit,
-  editable,
-  currency,
-  unchecked = false,
+function Notice({
+  tone = "neutral",
+  action,
+  children,
 }: {
-  field: FieldRecord;
-  onEdit: () => void;
-  editable: boolean;
-  currency: string | null;
-  /** No AI looked for this value. */
-  unchecked?: boolean;
+  tone?: "neutral" | "warning" | "danger";
+  action?: React.ReactNode;
+  children: React.ReactNode;
 }) {
-  const confidence = field.confidence;
-  // Decided by the server, which knows the threshold set for this workspace.
-  const lowConfidence = field.validation_messages.some((issue) => issue.rule_id === "CONF_LOW");
-  const requestedValue =
-    isRequestedField(field.field_key) && field.current_value
-      ? parseRequestedValue(field.current_value)
-      : null;
-  const isAmount = ["subtotal", "tax_amount", "total_amount"].includes(field.field_key);
-  const displayValue = isAmount && field.current_value
-    ? formatMoney(field.current_value, currency)
-    : field.field_key === "document_type"
-      ? (documentTypeOptions.find((option) => option.value === field.current_value)?.label ??
-        field.current_value)
-      : field.current_value;
-
+  const tones = {
+    neutral: "bg-field text-ink-soft",
+    warning: "bg-warning-soft text-warning",
+    danger: "bg-danger-soft text-danger",
+  };
   return (
-    <div className="group grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 px-4 py-2.5 transition-colors hover:bg-paper-deep/20">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <p className="text-[12px] font-medium text-muted">
-            {fieldLabel(field.field_key, field.label)}
-          </p>
-          {field.human_modified ? (
-            <span className="rounded-full bg-warning-soft px-1.5 py-px text-[11px] font-medium text-warning">
-              human edit
-            </span>
-          ) : null}
-          {["error", "critical"].includes(field.validation_status) ? (
-            <span className="text-[11px] text-danger">needs correction</span>
-          ) : null}
-        </div>
-        {requestedValue?.kind === "table" ? (
-          <div className="mt-1.5 max-h-80 overflow-auto rounded-lg border border-line">
-            <table className="w-full text-left text-[12.5px]">
-              <thead className="sticky top-0 bg-paper-deep text-[11.5px] text-muted">
-                <tr>
-                  {requestedValue.columns.map((column) => (
-                    <th key={column} className="px-2.5 py-1.5 font-semibold">
-                      {column.replace(/_/g, " ")}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line/70">
-                {requestedValue.rows.map((row, index) => (
-                  <tr key={index}>
-                    {requestedValue.columns.map((column) => (
-                      <td key={column} className="px-2.5 py-1.5 align-top text-ink-soft">
-                        {row[column] || "—"}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p
-            className={cn(
-              "mt-1 whitespace-pre-line break-words text-[14px] leading-snug",
-              field.current_value ? "font-medium text-ink" : "italic text-muted",
-            )}
-          >
-            {displayValue ||
-              (!field.label
-                ? "Not extracted"
-                : unchecked && !field.human_modified
-                  ? "Not checked: AI unavailable"
-                  : "Not found in the document")}
-          </p>
-        )}
-        {field.evidence ? (
-          <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-muted">
-            From the document: <mark className="marker">{field.evidence}</mark>
-          </p>
-        ) : field.source_page ? (
-          <p className="mt-1 text-[11.5px] text-muted">Source page {field.source_page}</p>
-        ) : null}
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-1">
-        {confidence !== null ? (
-          <span
-            className={cn(
-              "rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
-              lowConfidence ? "bg-warning-soft text-warning" : "bg-success-soft/70 text-success",
-            )}
-            title={`${field.confidence_basis} confidence`}
-          >
-            {Math.round(confidence * 100)}%
-          </span>
-        ) : (
-          <span className="text-[11px] text-muted">no score</span>
-        )}
-        {editable ? (
-          <button
-            type="button"
-            onClick={onEdit}
-            className="rounded p-1 text-muted opacity-0 transition-opacity hover:bg-paper-deep hover:text-ink group-hover:opacity-100 focus:opacity-100 [@media(hover:none)]:opacity-100"
-            aria-label={`Correct ${fieldLabel(field.field_key, field.label)}`}
-          >
-            <Pencil className="size-3" />
-          </button>
-        ) : null}
-      </div>
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className={cn("flex min-h-12 items-center justify-between gap-4 rounded-lg px-4 py-2.5 text-[15px]", tones[tone])}
+    >
+      <p className="min-w-0 break-words">{children}</p>
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }
 
-function DocumentFacts({ detail }: { detail: DocumentDetail }) {
-  const document = detail.document;
-  const facts = [
-    ["Type", document.document_type_label],
-    ["Number", document.document_number ?? "—"],
-    ["Vendor", document.vendor_name ?? "—"],
-    ["Document date", formatDate(document.document_date)],
-    ["Due date", formatDate(document.due_date)],
-    ["Currency", document.currency ?? "—"],
-    ["Payment terms", document.payment_terms ?? "—"],
-    ["Purchase order", document.purchase_order_number ?? "—"],
-  ];
+function NoticeLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-line bg-surface p-4">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[12px] font-semibold text-muted">Document facts</h2>
-        <span className="font-mono text-[11.5px] text-muted" title={document.sha256}>
-          sha256 {shortId(document.sha256, 10)}
-        </span>
-      </div>
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5">
-        {facts.map(([label, value]) => (
-          <div key={label} className="min-w-0">
-            <dt className="text-[11.5px] text-muted">{label}</dt>
-            <dd className="mt-0.5 truncate text-[13px] text-ink-soft" title={String(value)}>
-              {value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5">
-        <div className="flex items-center gap-1.5 text-[12px] text-muted">
-          <UserRound className="size-3" /> Uploaded by {detail.activity.find((a) => a.action === "document.uploaded")?.actor_name ?? "workspace member"}
-        </div>
-        <span className="text-[11.5px] text-muted">{formatDate(document.created_at)}</span>
-      </div>
-    </div>
-  );
-}
-
-function DocumentDetails({ detail }: { detail: DocumentDetail }) {
-  const document = detail.document;
-  const rows: [string, React.ReactNode][] = [
-    ["Document type", document.document_type_label],
-    ["Vendor", document.vendor_name ?? "—"],
-    ["Document number", document.document_number ?? "—"],
-    ["Document date", formatDate(document.document_date)],
-    ["Due date", formatDate(document.due_date)],
-    ["Currency", document.currency ?? "—"],
-    ["Subtotal", formatMoney(document.subtotal, document.currency)],
-    ["Tax", formatMoney(document.tax_amount, document.currency)],
-    ["Total", formatMoney(document.total_amount, document.currency)],
-    ["Purchase order", document.purchase_order_number ?? "—"],
-    ["Payment terms", document.payment_terms ?? "—"],
-    ["MIME type", document.mime_type],
-    ["File size", formatFileSize(document.file_size_bytes)],
-    ["Provider", document.provider ?? "—"],
-    ["Provider model", document.provider_model ?? "—"],
-    ["Read on", <LocalTime key="processed" value={document.processed_at} exact />],
-  ];
-
-  return (
-    <div className="space-y-5 p-4">
-      <section>
-        <h3 className="text-[12px] font-semibold text-muted">Standard values</h3>
-        <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
-          {rows.map(([label, value]) => (
-            <div key={label} className="min-w-0 border-b border-line/50 py-1.5">
-              <dt className="text-[11.5px] text-muted">{label}</dt>
-              <dd className="mt-0.5 break-words text-[13px] text-ink-soft">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section>
-        <div className="flex items-center justify-between">
-          <h3 className="text-[12px] font-semibold text-muted">Line items</h3>
-          <span className="text-[11.5px] text-muted">{detail.line_items.length} row{detail.line_items.length === 1 ? "" : "s"}</span>
-        </div>
-        {detail.line_items.length ? (
-          <div className="mt-2 overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[330px] text-left">
-              <thead className="bg-paper-deep/40 text-[11px] text-muted">
-                <tr>
-                  <th className="px-2.5 py-1.5 font-semibold">Description</th>
-                  <th className="px-2 py-1.5 text-right font-semibold">Qty</th>
-                  <th className="px-2 py-1.5 text-right font-semibold">Unit</th>
-                  <th className="px-2.5 py-1.5 text-right font-semibold">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line/70 text-[12.5px]">
-                {detail.line_items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="max-w-[180px] truncate px-2.5 py-1.5 text-ink-soft">{item.description}</td>
-                    <td className="px-2 py-1.5 text-right numeric text-muted">{item.quantity ?? "—"}</td>
-                    <td className="px-2 py-1.5 text-right numeric text-muted">{item.unit_price ?? "—"}</td>
-                    <td className="px-2.5 py-1.5 text-right numeric text-ink">{item.line_total ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="mt-2 text-[12.5px] text-muted">No line items were extracted.</p>
-        )}
-      </section>
-
-      <section>
-        <h3 className="text-[12px] font-semibold text-muted">Extraction runs</h3>
-        <ul className="mt-2 space-y-1.5">
-          {detail.extraction_runs.map((run) => (
-            <li key={run.id} className="rounded-lg border border-line px-2.5 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[12px] text-ink-soft">{run.provider}</span>
-                <Badge variant={run.status === "succeeded" ? "success" : "danger"} className="py-0 text-[11px]">
-                  {run.status}
-                </Badge>
-              </div>
-              <p className="mt-1 text-[11.5px] text-muted">
-                Attempt {run.attempt_number}
-                {run.processing_duration_ms ? ` · ${(run.processing_duration_ms / 1000).toFixed(2)}s` : ""}
-                {run.completed_at ? <> · <LocalTime value={run.completed_at} /></> : null}
-              </p>
-              {run.safe_error_message ? (
-                <p className="mt-1 text-[11.5px] text-danger">{run.safe_error_message}</p>
-              ) : null}
-            </li>
-          ))}
-          {detail.extraction_runs.length === 0 ? (
-            <li className="text-[12.5px] text-muted">No extraction runs recorded.</li>
-          ) : null}
-        </ul>
-      </section>
-
-      <section>
-        <h3 className="text-[12px] font-semibold text-muted">Duplicate candidates</h3>
-        {detail.duplicates.length ? (
-          <ul className="mt-2 space-y-2">
-            {detail.duplicates.map((duplicate) => (
-              <li key={duplicate.id} className="rounded-lg border border-line p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Link
-                    href={`/app/documents/${duplicate.other_document_id}`}
-                    className="truncate text-[13px] font-medium text-accent hover:underline"
-                  >
-                    {duplicate.other_filename}
-                  </Link>
-                  <Badge variant={duplicate.status === "pending" ? "warning" : "neutral"} className="py-0 text-[11px]">
-                    {duplicate.status}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-[12px] text-muted">
-                  Score {duplicate.score} · {duplicate.reasons.join(" · ")}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-[12.5px] text-muted">No duplicate candidates for this document.</p>
-        )}
-        <Link href="/app/duplicates" className="mt-2 inline-flex items-center gap-1 text-[12px] text-accent hover:underline">
-          Open duplicates <ArrowRight className="size-2.5" />
-        </Link>
-      </section>
-
-      <section>
-        <h3 className="text-[12px] font-semibold text-muted">File fingerprint</h3>
-        <p className="mt-1.5 break-all rounded-md bg-paper-deep/50 px-2 py-1.5 font-mono text-[11.5px] text-muted">
-          {document.sha256}
-        </p>
-      </section>
-    </div>
-  );
-}
-
-function HistoryList({ events }: { events: AuditEvent[] }) {
-  return (
-    <div className="p-4">
-      <ol className="relative space-y-0">
-        {events.map((event, index) => {
-          const reason =
-            typeof event.metadata?.reason === "string"
-              ? event.metadata.reason
-              : typeof event.metadata?.override_reason === "string"
-                ? event.metadata.override_reason
-                : null;
-          return (
-            <li key={event.id} className="relative flex gap-3 pb-4 last:pb-0">
-              {index < events.length - 1 ? (
-                <span className="absolute left-[9px] top-7 h-full w-px bg-line" aria-hidden />
-              ) : null}
-              <span className="relative z-10 mt-0.5 flex size-[19px] shrink-0 items-center justify-center rounded-full border border-line bg-paper text-muted">
-                <History className="size-2.5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[13px] font-medium text-ink-soft">{humanizeAction(event.action)}</p>
-                  <span className="text-[11.5px] text-muted"><LocalTime value={event.created_at} /></span>
-                </div>
-                <p className="mt-0.5 text-[12px] text-muted">
-                  {event.actor_name ?? "System"} · <LocalTime value={event.created_at} exact />
-                </p>
-                {reason ? (
-                  <p className="mt-1.5 rounded border border-line bg-paper-deep/40 px-2 py-1.5 text-[12px] italic leading-relaxed text-ink-soft">
-                    “{reason}”
-                  </p>
-                ) : null}
-                {typeof event.metadata?.waived_count === "number" && event.metadata.waived_count > 0 ? (
-                  <p className="mt-1 text-[11.5px] text-warning">
-                    {event.metadata.waived_count} critical issue
-                    {event.metadata.waived_count === 1 ? "" : "s"} waived
-                  </p>
-                ) : null}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-      {events.length === 0 ? (
-        <p className="py-6 text-center text-[13px] text-muted">No audit events for this document.</p>
-      ) : null}
-    </div>
+    <Link href={href} className="focus-ring rounded font-semibold underline underline-offset-4">
+      {children}
+    </Link>
   );
 }

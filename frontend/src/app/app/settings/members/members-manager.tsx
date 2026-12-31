@@ -1,9 +1,8 @@
 "use client";
 
-import { LocalTime } from "@/components/local-time";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Info, ShieldCheck, Trash2, UserCog } from "lucide-react";
+import { UserMinus } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import type { Invite, Member, WorkspaceRole } from "@/lib/api/types";
@@ -24,8 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Alert } from "@/components/ui/primitives";
-import { formatDate } from "@/lib/utils";
 import { InvitePanel } from "./invite-panel";
 
 const assignableRoles: { value: WorkspaceRole; label: string }[] = [
@@ -35,10 +32,10 @@ const assignableRoles: { value: WorkspaceRole; label: string }[] = [
 ];
 
 const roleNotes: Record<WorkspaceRole, string> = {
-  owner: "Full control, including settings, members and critical overrides.",
-  admin: "Manage settings, members and critical overrides.",
-  member: "Upload, correct and approve documents.",
-  reviewer: "Review and approve documents, but cannot upload.",
+  owner: "Can do everything",
+  admin: "Can also manage settings and members, and approve with errors",
+  member: "Can upload, correct and approve",
+  reviewer: "Can approve, but not upload",
 };
 
 export function MembersManager({
@@ -60,8 +57,8 @@ export function MembersManager({
 
   function blockedReason(member: Member) {
     if (!canManage) return "Only owners and admins can manage members.";
-    if (member.user_id === currentUserId) return "You cannot change your own membership.";
-    if (member.role === "owner") return "The workspace owner cannot be changed or removed.";
+    if (member.user_id === currentUserId) return "You cannot change your own role.";
+    if (member.role === "owner") return "The owner cannot be changed or removed.";
     if (viewerRole === "admin" && member.role === "admin") return "Only the owner can manage another admin.";
     return null;
   }
@@ -99,175 +96,64 @@ export function MembersManager({
   }
 
   return (
-    <div className="space-y-5">
-      {invites ? <InvitePanel invites={invites} roles={assignableRoles} /> : null}
-
-      <div className="overflow-hidden rounded-xl border border-line bg-surface">
-        <div className="divide-y divide-line/80 sm:hidden">
-          {members.map((member) => {
-            const blocked = blockedReason(member);
-            const busy = busyId === member.user_id;
-            const isSelf = member.user_id === currentUserId;
-            return (
-              <div key={member.user_id} className="px-4 py-3.5">
-                <div className="flex items-center gap-3">
-                  <Avatar name={member.display_name} size="md" />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[14px] font-medium text-ink">
-                      {member.display_name}
-                      {isSelf ? <span className="ml-1.5 rounded bg-paper-deep px-1 py-0.5 text-[11.5px] text-muted">you</span> : null}
-                    </p>
-                    <p className="truncate text-[13px] text-muted">{member.email}</p>
-                  </div>
-                </div>
-                <p className="mt-2 text-[12.5px] leading-relaxed text-muted">{roleNotes[member.role]}</p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {member.role === "owner" || blocked ? (
-                    <span className="inline-flex items-center gap-1.5 text-[13.5px] font-medium capitalize text-ink-soft">
-                      {member.role === "owner" ? <ShieldCheck className="size-3.5 text-warning" /> : null}
-                      {member.role}
-                    </span>
-                  ) : (
-                    <Select
-                      value={member.role}
-                      onValueChange={(value) => changeRole(member, value as WorkspaceRole)}
-                      disabled={busy}
-                    >
-                      <SelectTrigger className="h-10 w-[150px] text-[14px]" aria-label={`Role for ${member.display_name}`}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {assignableRoles.map((option) => (
-                          <SelectItem key={option.value} value={option.value}>
-                            {option.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                  <span className="text-[12.5px] text-muted">
-                    {member.documents_uploaded} upload{member.documents_uploaded === 1 ? "" : "s"} · joined{" "}
-                    {formatDate(member.joined_at)}
-                  </span>
-                </div>
-                {blocked ? <p className="mt-2 text-[12px] leading-relaxed text-muted">{blocked}</p> : null}
-                {!blocked ? (
+    <div className="space-y-10">
+      <ul className="divide-y divide-line border-b border-line">
+        {members.map((member) => {
+          const blocked = blockedReason(member);
+          const busy = busyId === member.user_id;
+          return (
+            <li key={member.user_id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
+              <Avatar name={member.display_name} size="md" />
+              <div className="min-w-0 flex-1 basis-48">
+                <p className="truncate text-[15px] font-medium text-ink">
+                  {member.display_name}
+                  {member.user_id === currentUserId ? <span className="font-normal text-muted"> (you)</span> : null}
+                </p>
+                <p className="truncate text-[14px] text-muted">{member.email}</p>
+              </div>
+              <p className="hidden w-64 text-[14px] text-muted lg:block">{roleNotes[member.role]}</p>
+              {blocked ? (
+                <p className="w-36 text-[15px] capitalize text-ink-soft" title={blocked}>
+                  {member.role}
+                </p>
+              ) : (
+                <Select
+                  value={member.role}
+                  onValueChange={(value) => changeRole(member, value as WorkspaceRole)}
+                  disabled={busy}
+                >
+                  <SelectTrigger className="h-10 w-36 text-[15px]" aria-label={`Role of ${member.display_name}`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {assignableRoles.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+              <div className="w-9">
+                {blocked ? null : (
                   <Button
                     variant="ghost"
-                    size="sm"
-                    className="mt-2 -ml-2 text-danger"
+                    size="icon"
                     disabled={busy}
+                    aria-label={`Remove ${member.display_name}`}
+                    title="Remove"
                     onClick={() => setRemoving(member)}
                   >
-                    <Trash2 /> Remove
+                    <UserMinus />
                   </Button>
-                ) : null}
+                )}
               </div>
-            );
-          })}
-        </div>
-        <div className="hidden overflow-x-auto sm:block">
-          <table className="w-full min-w-[820px] border-collapse text-left">
-            <thead>
-              <tr className="border-b border-line bg-paper-deep/35 text-[12px] text-muted">
-                <th className="px-4 py-2.5 font-semibold">Member</th>
-                <th className="px-3 py-2.5 font-semibold">Role</th>
-                <th className="px-3 py-2.5 font-semibold">Can do</th>
-                <th className="px-3 py-2.5 text-right font-semibold">Uploads</th>
-                <th className="px-3 py-2.5 font-semibold">Joined</th>
-                <th className="w-28 px-4 py-2.5 text-right font-semibold">Manage</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line/80">
-              {members.map((member) => {
-                const blocked = blockedReason(member);
-                const busy = busyId === member.user_id;
-                const isSelf = member.user_id === currentUserId;
-                return (
-                  <tr key={member.user_id} className="align-top">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <Avatar name={member.display_name} size="md" />
-                        <div className="min-w-0">
-                          <p className="flex items-center gap-1.5 text-[14px] font-medium text-ink">
-                            {member.display_name}
-                            {isSelf ? (
-                              <span className="rounded bg-paper-deep px-1 py-0.5 text-[11.5px] text-muted">you</span>
-                            ) : null}
-                          </p>
-                          <p className="truncate text-[12.5px] text-muted">{member.email}</p>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-3 py-3">
-                      {member.role === "owner" || blocked ? (
-                        <span className="inline-flex items-center gap-1.5">
-                          {member.role === "owner" ? <ShieldCheck className="size-3.5 text-warning" /> : null}
-                          <span className="text-[13px] font-medium capitalize text-ink-soft">
-                            {member.role}
-                          </span>
-                        </span>
-                      ) : (
-                        <Select
-                          value={member.role}
-                          onValueChange={(value) => changeRole(member, value as WorkspaceRole)}
-                          disabled={busy}
-                        >
-                          <SelectTrigger className="h-8 w-[130px] text-[13px]" aria-label={`Role for ${member.display_name}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {assignableRoles.map((option) => (
-                              <SelectItem key={option.value} value={option.value}>
-                                {option.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                      {member.role === "owner" || blocked ? (
-                        <p className="mt-1 max-w-[180px] text-[12px] leading-relaxed text-muted">{blocked}</p>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-3 max-w-[220px]">
-                      <p className="text-[12.5px] leading-relaxed text-muted">{roleNotes[member.role]}</p>
-                    </td>
-                    <td className="px-3 py-3 text-right text-[13px] numeric text-ink-soft">
-                      {member.documents_uploaded}
-                    </td>
-                    <td className="px-3 py-3">
-                      <p className="text-[13px] text-ink-soft">{formatDate(member.joined_at)}</p>
-                      <p className="text-[12px] text-muted"><LocalTime value={member.joined_at} /></p>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-danger"
-                        disabled={Boolean(blocked) || busy}
-                        title={blocked ?? undefined}
-                        onClick={() => setRemoving(member)}
-                      >
-                        <Trash2 /> Remove
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </li>
+          );
+        })}
+      </ul>
 
-      <div className="flex items-start gap-3 rounded-xl border border-line bg-surface-muted/60 p-4">
-        <UserCog className="mt-0.5 size-4 shrink-0 text-muted" />
-        <div>
-          <p className="text-[13.5px] font-medium text-ink">Who can change roles</p>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
-            Nobody can change their own role or remove the owner, and an admin can’t change another admin. Every change is logged.
-          </p>
-        </div>
-      </div>
+      {invites ? <InvitePanel invites={invites} roles={assignableRoles} /> : null}
 
       <Dialog
         open={Boolean(removing)}
@@ -277,21 +163,17 @@ export function MembersManager({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Remove this member?</DialogTitle>
+            <DialogTitle>Remove {removing?.display_name}?</DialogTitle>
             <DialogDescription>
-              {removing?.display_name} will lose access to this workspace immediately. Their uploaded
-              documents, corrections and audit events stay in place.
+              Their access ends now. The documents they added stay, and so does their history.
             </DialogDescription>
           </DialogHeader>
-          <Alert tone="danger" icon={<Info />} title="Access is revoked, history is kept">
-            The membership row is deleted. Audit events are append-only and cannot be removed.
-          </Alert>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setRemoving(null)}>
               Cancel
             </Button>
             <Button variant="danger" loading={Boolean(busyId)} onClick={removeMember}>
-              <Trash2 /> Remove member
+              Remove
             </Button>
           </DialogFooter>
         </DialogContent>

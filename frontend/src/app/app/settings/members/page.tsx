@@ -1,4 +1,4 @@
-import { PageHeader } from "@/components/app/page-header";
+import { SettingsHeader } from "@/components/app/sections";
 import { Alert } from "@/components/ui/primitives";
 import { requireSession, serverApi } from "@/lib/api/server";
 import type { Invite, Member, WorkspaceSettings } from "@/lib/api/types";
@@ -28,11 +28,8 @@ export default async function MembersPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Members"
-        description="Who can upload, review and approve documents in this workspace."
-      />
+    <div className="space-y-6">
+      <SettingsHeader />
 
       {error ? (
         <Alert tone="danger" title="Could not load members">

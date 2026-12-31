@@ -14,8 +14,9 @@ export function formatMoney(value: string | number | null | undefined, currency?
   // value the document does not contain.
   const digits = { minimumFractionDigits: 2, maximumFractionDigits: 4 };
   // Without a known currency only the number is shown, never a guessed symbol.
+  // The missing currency is reported by the checks, next to its own field.
   if (!currency) {
-    return `${new Intl.NumberFormat("en-US", digits).format(numeric)} (currency unknown)`;
+    return new Intl.NumberFormat("en-US", digits).format(numeric);
   }
   if (!/^[A-Z]{3}$/.test(currency)) {
     return `${new Intl.NumberFormat("en-US", digits).format(numeric)} ${currency}`;

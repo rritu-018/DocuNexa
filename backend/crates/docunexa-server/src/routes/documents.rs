@@ -514,14 +514,17 @@ pub async fn build_detail(
     )
     .map_err(ApiError::internal)?;
 
+    // The one added after this, then from the oldest again, so that going to the
+    // next one repeatedly passes every waiting document.
     let next_review_id: Option<Uuid> = sqlx::query_scalar(
         "SELECT id FROM documents
          WHERE workspace_id = $1 AND id <> $2 AND processing_status = 'review_required'
            AND review_status IN ('not_reviewed', 'in_review')
-         ORDER BY created_at ASC LIMIT 1",
+         ORDER BY (created_at, id) < ($3, $2), created_at, id LIMIT 1",
     )
     .bind(workspace.workspace_id)
     .bind(doc.id)
+    .bind(doc.created_at)
     .fetch_optional(&state.pool)
     .await?;
 

@@ -76,12 +76,12 @@ export function InvitePanel({
   }
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 sm:p-5" aria-labelledby="invite-title">
-      <h2 id="invite-title" className="text-[15px] font-semibold text-ink">
+    <section className="max-w-[760px]" aria-labelledby="invite-title">
+      <h2 id="invite-title" className="font-display text-[1.25rem] text-ink">
         Invite someone
       </h2>
-      <p className="mt-1 text-[13.5px] leading-relaxed text-muted">
-        You get a link to send them yourself. It works once, only for that address, for 7 days.
+      <p className="mt-1 text-[14px] text-muted">
+        You get a link to send them. It works once, for 7 days.
       </p>
       <form onSubmit={invite} className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px_auto] sm:items-end">
         <div>
@@ -125,7 +125,7 @@ export function InvitePanel({
 
       {link ? (
         <div className="mt-4" role="status">
-          <Label htmlFor="invite-link">Send this link to {link.email}. It is shown only now.</Label>
+          <Label htmlFor="invite-link">Send this link to {link.email} now. It is not shown again.</Label>
           <div className="flex gap-2">
             <Input id="invite-link" readOnly value={link.url} onFocus={(event) => event.target.select()} />
             <Button type="button" variant="secondary" onClick={() => copy(link.url)}>

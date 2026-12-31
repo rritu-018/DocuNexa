@@ -22,13 +22,13 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
-import { PageHeader } from "@/components/app/page-header";
+import { SettingsHeader } from "@/components/app/sections";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { ActivityResponse, AuditEvent } from "@/lib/api/types";
+import { fieldLabel } from "@/lib/document-fields";
 import { cn, humanizeAction } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -63,11 +63,8 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
   const groups = groupByDay(events);
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Activity"
-        description="Everything people and DocuNexa did here. Events cannot be edited or deleted."
-      />
+    <div className="space-y-6">
+      <SettingsHeader />
 
       {error ? (
         <Alert tone="danger" title="Could not load the activity log">
@@ -79,48 +76,34 @@ export default async function ActivityPage({ searchParams }: { searchParams: Sea
         <>
           {events.length === 0 ? (
             <EmptyState
-              icon={<History />}
-              title={page > 1 ? "No further activity" : "No activity recorded yet"}
-              description={
-                page > 1
-                  ? "This page is past the end of the log."
-                  : "Sign in, upload a document, or make a review decision and it will appear here."
-              }
+              title={page > 1 ? "That is everything" : "Nothing yet"}
               action={
                 page > 1 ? (
                   <Button asChild variant="secondary">
                     <Link href="/app/activity">First page</Link>
                   </Button>
-                ) : (
-                  <Button asChild>
-                    <Link href="/app/documents/upload">
-                      <UploadCloud /> Upload a document
-                    </Link>
-                  </Button>
-                )
+                ) : null
               }
             />
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-9">
               {groups.map((group) => (
                 <section key={group.day}>
-                  <h2 className="mb-2 text-[13.5px] font-semibold text-ink">{group.label}</h2>
-                  <Card>
-                    <ol className="divide-y divide-line">
-                      {group.events.map((event) => (
-                        <ActivityRow key={event.id} event={event} />
-                      ))}
-                    </ol>
-                  </Card>
+                  <h2 className="mb-2 font-display text-[1.125rem] text-ink">{group.label}</h2>
+                  <ol>
+                    {group.events.map((event) => (
+                      <ActivityRow key={event.id} event={event} />
+                    ))}
+                  </ol>
                 </section>
               ))}
             </div>
           )}
 
           {events.length > 0 ? (
-            <div className="flex items-center justify-between">
-              <p className="text-[12.5px] text-muted">
-                Showing events {offset + 1}–{offset + events.length}
+            <div className={cn("flex items-center justify-between", page <= 1 && !hasMore && "hidden")}>
+              <p className="numeric text-[13.5px] text-muted">
+                {offset + 1}–{offset + events.length}
               </p>
               <nav className="flex items-center gap-2" aria-label="Activity pagination">
                 <Button asChild variant="secondary" size="sm" disabled={page <= 1}>
@@ -167,8 +150,8 @@ function ActivityRow({ event }: { event: AuditEvent }) {
   return (
     <li
       className={cn(
-        "flex items-start gap-3 px-5 py-2.5 text-[13px]",
-        href && "row-link transition-colors hover:bg-surface-muted",
+        "-mx-3 flex items-start gap-3.5 rounded-lg px-3 py-2.5 text-[14px]",
+        href && "row-link transition-colors hover:bg-ink/[0.045]",
       )}
     >
       <span className="mt-0.5 shrink-0 text-muted [&_svg]:size-4" aria-hidden>
@@ -177,11 +160,11 @@ function ActivityRow({ event }: { event: AuditEvent }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {href ? (
-            <Link href={href} className="row-target text-[14px] font-medium text-ink">
+            <Link href={href} className="row-target text-[15px] text-ink">
               {humanizeAction(event.action)}
             </Link>
           ) : (
-            <span className="text-[14px] font-medium text-ink">{humanizeAction(event.action)}</span>
+            <span className="text-[15px] text-ink">{humanizeAction(event.action)}</span>
           )}
           {detail}
         </div>
@@ -205,7 +188,7 @@ function detailLine(event: AuditEvent) {
   if (typeof metadata.waived_count === "number" && metadata.waived_count > 0) {
     pieces.push(
       <Badge key="waived" variant="warning">
-        {metadata.waived_count} critical waived
+        approved with {metadata.waived_count} error{metadata.waived_count === 1 ? "" : "s"}
       </Badge>,
     );
   }
@@ -248,8 +231,8 @@ function detailLine(event: AuditEvent) {
   }
   if (typeof metadata.field_key === "string") {
     pieces.push(
-      <span key="field" className="font-mono text-[12px] text-muted">
-        {metadata.field_key}
+      <span key="field" className="text-muted">
+        {fieldLabel(metadata.field_key)}
       </span>,
     );
   }

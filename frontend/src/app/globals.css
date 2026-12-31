@@ -30,9 +30,10 @@
   --accent: oklch(44% 0.13 274);
   --rail: oklch(21% 0.016 268);
   --sidebar: oklch(99.5% 0.003 75);
-  --sidebar-width: 232px;
+  --sidebar-width: 240px;
   --radius-control: 999px;
   --radius-badge: 999px;
+  --field: oklch(99.5% 0.003 75);
   --raised: oklch(99.5% 0.003 75);
   --raised-hover: oklch(96% 0.008 75);
   --raised-line: oklch(78% 0.012 75);
@@ -77,7 +78,7 @@
 }
 
 :root[data-sidebar="collapsed"] {
-  --sidebar-width: 68px;
+  --sidebar-width: 72px;
 }
 
 :root.dark {
@@ -120,8 +121,10 @@
 }
 
 /*
- * Inside the app, surfaces are flat and controls have tight corners; the public
- * pages keep their pills. Set on the root so dialogs and menus follow too.
+ * Inside the app the colours come from the dusk photograph: slate, fog and
+ * apricot. The main action is plain ink or fog, so apricot is free to mean one
+ * thing, that something waits on a person. Surfaces are flat and corners tight;
+ * the public pages keep their pills. Set on the root so dialogs and menus follow.
  */
 :root:has([data-app]) {
   --radius-control: 0.5rem;
@@ -129,6 +132,41 @@
   --shadow-card: none;
   --shadow-raised: none;
   --shadow-primary: none;
+  --paper: oklch(97% 0.006 75);
+  --sidebar: oklch(93.5% 0.009 75);
+  --field: oklch(92.5% 0.009 75);
+  --line: oklch(88.5% 0.008 75);
+  --brand: oklch(25% 0.02 266);
+  --brand-hover: oklch(35% 0.025 266);
+  --brand-ink: oklch(98% 0.004 75);
+}
+
+:root.dark:has([data-app]) {
+  --paper: oklch(23% 0.014 262);
+  --paper-deep: oklch(32% 0.017 262);
+  --sidebar: oklch(19.5% 0.013 262);
+  --surface: oklch(26.5% 0.015 262);
+  --surface-muted: oklch(29% 0.016 262);
+  --field: oklch(28.5% 0.016 262);
+  --raised: oklch(33% 0.017 262);
+  --raised-hover: oklch(38% 0.018 262);
+  --raised-line: transparent;
+  --line: oklch(33% 0.015 262);
+  --brand: oklch(94% 0.012 70);
+  --brand-hover: oklch(100% 0 0);
+  --brand-ink: oklch(22% 0.022 268);
+}
+
+/* Bars and text laid over the bright part of the photograph, in either theme. */
+.on-dusk {
+  --ink: var(--day-ink);
+  --ink-soft: var(--day-soft);
+  --muted: var(--day-soft);
+  --field: color-mix(in oklab, var(--fog) 55%, transparent);
+  --brand: var(--day-ink);
+  --brand-hover: oklch(32% 0.025 268);
+  --brand-ink: var(--light);
+  --focus: var(--day-ink);
 }
 
 /* Map palette onto Tailwind utilities (bg-brand, text-ink, shadow-lift, ...) */
@@ -147,6 +185,7 @@
   --color-accent: var(--accent);
   --color-rail: var(--rail);
   --color-sidebar: var(--sidebar);
+  --color-field: var(--field);
   --color-logo-line: var(--logo-line);
   --color-raised: var(--raised);
   --color-raised-hover: var(--raised-hover);
@@ -400,11 +439,95 @@
   border-radius: 999px;
 }
 
-/* Sidebar nav: active item is marked by background only, no movement */
-.side-link[aria-current="page"] {
-  --glyph-cell: var(--accent);
-  background: color-mix(in oklab, var(--ink) 9%, transparent);
+/* The page you are on: its icon shows the picked cell in apricot. */
+.side-link[aria-current="page"],
+.side-tab[aria-current="page"] {
+  --glyph-cell: var(--warning-fill);
   color: var(--ink);
+}
+
+.side-link[aria-current="page"] {
+  background: color-mix(in oklab, var(--ink) 9%, transparent);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+/* Home: the photograph, and what lies on the desk in front of it. */
+.desk-fog {
+  background:
+    linear-gradient(to bottom, transparent 55%, var(--paper) 98%),
+    /* The sky goes on behind the top bar, however the photograph is cropped. */
+    linear-gradient(to bottom, oklch(85% 0.095 70 / 0.8), transparent 7rem),
+    radial-gradient(ellipse 60% 75% at 12% 52%, color-mix(in oklab, var(--fog) 72%, transparent), transparent 85%);
+}
+
+.desk-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(2.5rem, 3.6vw + 1rem, 3.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.028em;
+  color: var(--ink);
+}
+
+/* A filter, because the folded corner would clip a box-shadow. */
+.sheet-link {
+  filter: drop-shadow(0 1px 1px oklch(15% 0.03 268 / 0.25)) drop-shadow(0 14px 18px oklch(15% 0.03 268 / 0.28));
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.sheet-link:hover {
+  transform: translateY(-6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-link {
+    transition: none;
+  }
+}
+
+/* A value someone should look at, marked as on paper. */
+.mark-check,
+.mark-error {
+  padding: 0.12em 0.4em;
+  margin-left: -0.4em;
+  border-radius: 0.25em;
+  box-decoration-break: clone;
+  background: color-mix(in oklab, var(--warning-fill) 24%, transparent);
+}
+
+.mark-error {
+  background: var(--danger-soft);
+}
+
+/* Highlighter pen. */
+.sheet-mark {
+  padding: 0.1em 0.4em;
+  margin-left: -0.4em;
+  border-radius: 0.2em;
+  background: oklch(86% 0.11 70);
+  color: var(--well-ink);
+}
+
+/* A sheet of paper. */
+.sheet {
+  background: var(--well);
+  color: var(--well-ink);
+  /* The corner is folded over, like the file icons. */
+  clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%);
+}
+
+.sheet::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(to top right, oklch(84% 0.014 72) 50%, transparent 50%);
+  border-bottom-left-radius: 5px;
 }
 
 /* A row whose first link covers all of it, so anywhere on the row opens it. */
@@ -423,7 +546,7 @@
 }
 
 .row-link:has(.row-target:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus, var(--accent));
   outline-offset: -2px;
 }
 

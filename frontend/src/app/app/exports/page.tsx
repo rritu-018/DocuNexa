@@ -6,7 +6,7 @@ import { ExportWorkspace } from "./export-workspace";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Exports" };
+export const metadata = { title: "Export" };
 
 export default async function ExportsPage() {
   let exports: ExportRecord[] | null = null;
@@ -18,11 +18,8 @@ export default async function ExportsPage() {
   }
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Exports"
-        description="Download the data of many documents as one file."
-      />
+    <div className="space-y-6">
+      <PageHeader title="Export" />
 
       {error ? (
         <Alert tone="danger" title="Could not load exports">

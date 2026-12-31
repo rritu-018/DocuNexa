@@ -1,27 +1,18 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowRight,
-  CheckCircle2,
-  FileText,
-  Files,
-  Info,
-  Trash2,
-  UploadCloud,
-  X,
-} from "lucide-react";
+import { AlertCircle, Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
+import { FileTypeIcon } from "@/components/app/status-badges";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/feedback";
 import { Label } from "@/components/ui/input";
-import { Alert } from "@/components/ui/primitives";
 import { ExtractionRequestInput } from "@/components/app/extraction-request-input";
 import type { UploadResponse, UploadResult } from "@/lib/api/types";
-import { formatFileSize, cn } from "@/lib/utils";
+import { FILES_DROPPED, takeFiles } from "@/lib/dropped-files";
+import { formatFileSize } from "@/lib/utils";
 
 /** A hint for the file picker. The server decides from the file's content. */
 const ACCEPTED_EXT = [
@@ -29,6 +20,14 @@ const ACCEPTED_EXT = [
   ".docx", ".doc", ".xlsx", ".xls", ".pptx", ".odt", ".ods", ".odp",
   ".txt", ".rtf", ".csv", ".tsv", ".md", ".json", ".xml", ".html", ".htm", ".log", ".eml",
 ];
+
+/** What to expect when no AI reads the files. */
+const withoutAi = {
+  failing: "The AI is not answering right now, so some values may be missing. You can read a file again later.",
+  "not-allowed":
+    "AI is off in this workspace, so only labels written exactly as in the file are found. An owner or admin can turn it on in Settings.",
+  "not-configured": "This site has no AI set up, so only labels written exactly as in the file are found.",
+};
 
 interface PendingFile {
   id: string;
@@ -50,7 +49,6 @@ export function UploadWorkspace({
   const xhrRef = useRef<XMLHttpRequest | null>(null);
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [instructions, setInstructions] = useState("");
-  const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [results, setResults] = useState<UploadResult[] | null>(null);
@@ -62,19 +60,19 @@ export function UploadWorkspace({
     const next = [...files];
     for (const file of Array.from(incoming)) {
       if (next.filter((entry) => !entry.error).length >= maxFiles) {
-        setError(`A batch can contain at most ${maxFiles} files.`);
+        setError(`You can upload ${maxFiles} files at a time.`);
         break;
       }
       const extension = `.${file.name.split(".").pop()?.toLowerCase() ?? ""}`;
       let fileError: string | null = null;
       if (!ACCEPTED_EXT.includes(extension)) {
-        fileError = "Unsupported type. Use a PDF, image, Office or text file.";
+        fileError = "This type cannot be read";
       } else if (file.size === 0) {
-        fileError = "This file is empty.";
+        fileError = "This file is empty";
       } else if (file.size > maxMegabytes * 1024 * 1024) {
-        fileError = `Larger than the ${maxMegabytes} MB limit.`;
+        fileError = `Larger than ${maxMegabytes} MB`;
       } else if (next.some((entry) => entry.file.name === file.name && entry.file.size === file.size)) {
-        fileError = "Already added to this batch.";
+        fileError = "Already added";
       }
       next.push({
         id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2, 6)}`,
@@ -84,6 +82,17 @@ export function UploadWorkspace({
     }
     setFiles(next);
   }, [files, maxFiles, maxMegabytes]);
+
+  // Files dropped on any page of the app end up here.
+  useEffect(() => {
+    function take() {
+      const dropped = takeFiles();
+      if (dropped.length > 0 && !uploading) addFiles(dropped);
+    }
+    take();
+    window.addEventListener(FILES_DROPPED, take);
+    return () => window.removeEventListener(FILES_DROPPED, take);
+  }, [addFiles, uploading]);
 
   function removeFile(id: string) {
     if (uploading) return;
@@ -125,17 +134,14 @@ export function UploadWorkspace({
         payload = null;
       }
       if (xhr.status >= 200 && xhr.status < 300 && payload && "results" in payload) {
-        setResults(payload.results);
-        const failed = payload.results.filter((result) => result.status === "failed");
-        if (failed.length === 0) {
-          toast.success("Upload complete", {
-            description: `${payload.results.length} document${payload.results.length === 1 ? "" : "s"} queued for processing.`,
-          });
-        } else {
-          toast.warning("Upload finished with issues", {
-            description: `${failed.length} file${failed.length === 1 ? "" : "s"} could not be accepted.`,
-          });
+        const only = payload.results.length === 1 ? payload.results[0] : null;
+        if (only?.document_id && only.status !== "failed") {
+          // One file: straight to it, where its values appear as they are read.
+          router.push(`/app/documents/${only.document_id}`);
+          router.refresh();
+          return;
         }
+        setResults(payload.results);
         setFiles([]);
         router.refresh();
       } else {
@@ -143,14 +149,13 @@ export function UploadWorkspace({
           (payload && "error" in payload ? payload.error?.message : null) ??
           `Upload failed with status ${xhr.status}.`;
         setError(message);
-        toast.error("Upload failed", { description: message });
       }
     };
 
     xhr.onerror = () => {
       setUploading(false);
       xhrRef.current = null;
-      setError("The upload was interrupted. Check that the API is still running and try again.");
+      setError("The upload was interrupted. Try again.");
     };
 
     xhr.onabort = () => {
@@ -163,305 +168,145 @@ export function UploadWorkspace({
     xhr.send(form);
   }
 
-  function cancel() {
-    xhrRef.current?.abort();
+  const validCount = files.filter((entry) => !entry.error).length;
+
+  if (results) {
+    const failed = results.filter((result) => result.status === "failed").length;
+    return (
+      <div className="space-y-5">
+        <p className="text-[16px] text-ink-soft" role="status">
+          {results.length - failed} uploaded{failed > 0 ? `, ${failed} not accepted` : ""}
+        </p>
+        <ul className="divide-y divide-line border-y border-line">
+          {results.map((result, index) => (
+            <li key={`${result.filename}-${index}`} className="flex items-center gap-3.5 py-3">
+              {result.status === "failed" ? (
+                <AlertCircle className="size-4.5 shrink-0 text-danger" aria-hidden />
+              ) : (
+                <Check className="size-4.5 shrink-0 text-muted" aria-hidden />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-medium text-ink">{result.filename}</p>
+                {result.error ? <p className="text-[14px] text-danger">{result.error}</p> : null}
+              </div>
+              {result.document_id ? (
+                <Button asChild size="sm" variant="ghost">
+                  <Link href={`/app/documents/${result.document_id}`}>Open</Link>
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        <div className="flex gap-2">
+          <Button asChild>
+            <Link href="/app/documents">See all documents</Link>
+          </Button>
+          <Button variant="ghost" onClick={() => setResults(null)}>
+            Upload more
+          </Button>
+        </div>
+      </div>
+    );
   }
 
-  const validCount = files.filter((entry) => !entry.error).length;
-  const invalidCount = files.length - validCount;
-  const totalBytes = files.reduce((sum, entry) => sum + entry.file.size, 0);
-
   return (
-    <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
-      <div className="space-y-4">
-        <div className="rounded-xl border border-line bg-surface p-5">
-          <Label htmlFor="extraction-request">What data do you need?</Label>
-          <p className="mb-3 text-[13.5px] leading-relaxed text-muted">
-            Describe it in your own words. It applies to every file in this batch and can be changed
-            later. Leave it empty to extract the standard invoice and receipt fields.
-          </p>
-          <ExtractionRequestInput
-            id="extraction-request"
-            value={instructions}
-            onChange={setInstructions}
-            disabled={uploading}
-          />
-          {ai === "not-allowed" && instructions.trim() ? (
-            <Alert
-              tone="warning"
-              title="This workspace has not allowed AI"
-              icon={<AlertCircle />}
-              className="mt-3"
-            >
-              Only labels that appear in the document exactly as you typed them can be found. An
-              owner or admin can allow AI under Settings, AI permissions.
-            </Alert>
-          ) : null}
-          {ai === "not-configured" && instructions.trim() ? (
-            <Alert
-              tone="warning"
-              title="No AI provider is configured"
-              icon={<AlertCircle />}
-              className="mt-3"
-            >
-              Only labels that appear in the document exactly as you typed them can be found. Set{" "}
-              <code>OPENAI_API_KEY</code> and <code>DOCUNEXA_PROVIDER=auto</code> on the server to
-              have requests understood.
-            </Alert>
-          ) : null}
-        </div>
-
-        <div
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={(event) => {
-            event.preventDefault();
-            setDragging(false);
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
-          }}
-          className={cn(
-            "relative flex min-h-[240px] flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed px-6 py-10 text-center transition-colors",
-            dragging
-              ? "border-accent bg-success-soft/50"
-              : "border-line-strong bg-surface hover:border-ink/25 hover:bg-surface-muted/60",
-          )}
+    <div className="space-y-8">
+      <div>
+        {/* Dropping works on the whole window, so this is only a button. */}
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className={`focus-ring flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-line-strong px-6 text-center transition-colors hover:border-ink/50 hover:bg-ink/[0.03] disabled:opacity-50 ${files.length > 0 ? "h-24" : "h-64"}`}
         >
-          <span
-            className={cn(
-              "relative flex size-14 items-center justify-center rounded-2xl border shadow-sm",
-              dragging ? "scale-105 border-accent/30 bg-surface text-accent" : "border-line bg-paper text-accent",
-            )}
-          >
-            <UploadCloud className="size-6" />
-          </span>
-          <h2 className="relative mt-5 font-display text-xl font-semibold text-ink">
-            {dragging ? "Drop to add documents" : "Drop documents here"}
-          </h2>
-          <p className="relative mt-2 max-w-sm text-[14px] leading-relaxed text-muted">
-            PDF, images, Word, Excel, PowerPoint, OpenDocument or text. Up to {maxFiles} files per
-            batch, {maxMegabytes} MB each. The server checks each file&apos;s real type before storing it.
-          </p>
-          <div className="relative mt-5 flex items-center gap-2">
-            <Button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}>
-              <Files /> Choose files
-            </Button>
-            <span className="text-[12.5px] text-muted">or drag and drop</span>
-          </div>
-          <input
-            ref={inputRef}
-            type="file"
-            multiple
-            accept={ACCEPTED_EXT.join(",")}
-            className="sr-only"
-            aria-label="Choose files to upload"
-            onChange={(event) => {
-              if (event.target.files?.length) addFiles(event.target.files);
-              event.target.value = "";
-            }}
-          />
-        </div>
-
-        {error ? (
-          <Alert tone="danger" title="Upload problem" icon={<AlertCircle />}>
-            {error}
-          </Alert>
-        ) : null}
-
+          {files.length > 0 ? (
+            <span className="flex items-center gap-2 text-[15px] font-medium text-ink">
+              <Plus className="size-4" aria-hidden /> Add more
+            </span>
+          ) : (
+            <>
+              <Plus className="size-8 text-ink" strokeWidth={1.5} aria-hidden />
+              <span className="mt-3 font-display text-[1.5rem] text-ink">Choose files or drop them here</span>
+              <span className="mt-1.5 text-[14px] text-muted">
+                PDF, photo, Office or text, up to {maxMegabytes} MB each
+              </span>
+            </>
+          )}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={ACCEPTED_EXT.join(",")}
+          className="sr-only"
+          tabIndex={-1}
+          aria-label="Choose files to upload"
+          onChange={(event) => {
+            if (event.target.files?.length) addFiles(event.target.files);
+            event.target.value = "";
+          }}
+        />
         {files.length > 0 ? (
-          <div className="overflow-hidden rounded-xl border border-line bg-surface">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <div>
-                <p className="text-[13.5px] font-medium text-ink">
-                  {files.length} file{files.length === 1 ? "" : "s"} in this batch
-                </p>
-                <p className="mt-0.5 text-[12.5px] text-muted">
-                  {(totalBytes / 1024 / 1024).toFixed(1)} MB total
-                  {invalidCount > 0 ? ` · ${invalidCount} need attention` : ""}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setFiles([])}
-                disabled={uploading}
-              >
-                Clear
-              </Button>
-            </div>
-            <ul className="divide-y divide-line/80">
-              {files.map((entry) => (
-                <li key={entry.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-paper text-accent">
-                    <FileText className="size-3.5" />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-ink">{entry.file.name}</p>
-                    <p className="mt-0.5 text-[12px] text-muted">
-                      {formatFileSize(entry.file.size)}
-                      {entry.error ? ` · ${entry.error}` : " · ready"}
-                    </p>
-                  </div>
-                  {entry.error ? <AlertCircle className="size-3.5 shrink-0 text-danger" /> : null}
-                  <button
-                    type="button"
-                    onClick={() => removeFile(entry.id)}
-                    disabled={uploading}
-                    className="rounded p-1.5 text-muted hover:bg-paper-deep hover:text-danger disabled:opacity-40"
-                    aria-label={`Remove ${entry.file.name}`}
-                  >
-                    <Trash2 className="size-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <div className="space-y-3 border-t border-line px-4 py-3">
-              {uploading ? (
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between text-[12.5px] text-muted">
-                    <span>Uploading and verifying…</span>
-                    <span className="numeric">{progress}%</span>
-                  </div>
-                  <Progress value={progress} />
+          <ul className="mt-3 divide-y divide-line">
+            {files.map((entry) => (
+              <li key={entry.id} className="flex items-center gap-3.5 py-3">
+                <FileTypeIcon filename={entry.file.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-medium text-ink">{entry.file.name}</p>
+                  <p className={`text-[13.5px] ${entry.error ? "text-danger" : "text-muted"}`}>
+                    {entry.error ?? formatFileSize(entry.file.size)}
+                  </p>
                 </div>
-              ) : null}
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[12.5px] text-muted">
-                  {validCount} file{validCount === 1 ? "" : "s"} will be queued for processing.
-                </p>
-                <div className="flex gap-2">
-                  {uploading ? (
-                    <Button type="button" variant="secondary" size="sm" onClick={cancel}>
-                      <X /> Cancel
-                    </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={upload}
-                    disabled={validCount === 0 || uploading}
-                    loading={uploading}
-                  >
-                    {uploading ? null : <UploadCloud />}
-                    {uploading ? "Uploading" : "Upload batch"}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : null}
-
-        {results ? (
-          <div className="overflow-hidden rounded-xl border border-line bg-surface">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <div>
-                <p className="text-[13.5px] font-medium text-ink">Upload results</p>
-                <p className="mt-0.5 text-[12.5px] text-muted">
-                  {results.filter((result) => result.status !== "failed").length} accepted ·{" "}
-                  {results.filter((result) => result.status === "failed").length} rejected
-                </p>
-              </div>
-              <Button asChild variant="ghost" size="sm">
-                <Link href="/app/review">
-                  Review queue <ArrowRight />
-                </Link>
-              </Button>
-            </div>
-            <ul className="divide-y divide-line/80">
-              {results.map((result, index) => (
-                <li key={`${result.filename}-${index}`} className="flex items-center gap-3 px-4 py-3">
-                  {result.status === "failed" ? (
-                    <AlertCircle className="size-4 shrink-0 text-danger" />
-                  ) : (
-                    <CheckCircle2 className="size-4 shrink-0 text-accent" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-medium text-ink">{result.filename}</p>
-                    <p className="mt-0.5 text-[12px] text-muted">
-                      {result.error ?? (result.status === "queued" ? "Queued for processing" : result.status)}
-                    </p>
-                  </div>
-                  {result.document_id ? (
-                    <Button asChild size="sm" variant="secondary">
-                      <Link href={`/app/documents/${result.document_id}`}>Open</Link>
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => removeFile(entry.id)}
+                  disabled={uploading}
+                  aria-label={`Remove ${entry.file.name}`}
+                >
+                  <X />
+                </Button>
+              </li>
+            ))}
+          </ul>
         ) : null}
       </div>
 
-      <aside className="space-y-4">
-        <div className="rounded-xl border border-line bg-surface p-5">
-          <h2 className="text-[13.5px] font-semibold text-ink">What happens next</h2>
-          <ol className="mt-4 space-y-4">
-            {[
-              {
-                title: "We check the file",
-                body: "DocuNexa looks at what the file really is and stores it privately.",
-              },
-              {
-                title: "It gets read",
-                body: "OCR turns scans and photos into text, then what you asked for is extracted. This usually takes a few seconds.",
-              },
-              {
-                title: "You get your data",
-                body: "Anything missing or uncertain is flagged. Totals and dates on invoices are checked too.",
-              },
-              {
-                title: "You decide",
-                body: "Compare the data with the file, fix what's wrong, then approve or reject it.",
-              },
-            ].map((step, index) => (
-              <li key={step.title} className="flex gap-3">
-                <span className="w-4 shrink-0 text-[15px] font-semibold text-accent">{index + 1}</span>
-                <div>
-                  <p className="text-[15px] font-semibold text-ink">{step.title}</p>
-                  <p className="mt-0.5 text-[14px] leading-relaxed text-muted">{step.body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
+      <div>
+        <Label htmlFor="extraction-request" className="text-[16px] text-ink">
+          What data do you need?
+        </Label>
+        <p className="mb-3 text-[14.5px] text-muted">Leave this empty for the usual invoice and receipt fields.</p>
+        <ExtractionRequestInput
+          id="extraction-request"
+          value={instructions}
+          onChange={setInstructions}
+          disabled={uploading}
+        />
+        {ai && ai !== "on" ? <p className="mt-3 text-[14px] text-warning">{withoutAi[ai]}</p> : null}
+      </div>
 
-        {ai === "failing" ? (
-          <Alert tone="warning" title="The AI is not answering right now" icon={<AlertCircle />}>
-            Files you upload are read by the built-in rules until it does, and values may be missing.
-            You can try again later from the document&apos;s page.
-          </Alert>
-        ) : null}
+      {error ? (
+        <p role="alert" className="rounded-lg bg-danger-soft px-4 py-3 text-[15px] text-danger">
+          {error}
+        </p>
+      ) : null}
 
-        {ai === "not-allowed" || ai === "not-configured" ? (
-          <div className="rounded-xl border border-warning/30 bg-warning-soft p-4">
-            <div className="flex items-start gap-2.5">
-              <Info className="mt-0.5 size-3.5 shrink-0 text-warning" />
-              <div>
-                <p className="text-[13px] font-medium text-warning">Running without AI</p>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-ink-soft">
-                  {ai === "not-allowed"
-                    ? "This workspace has not allowed AI."
-                    : "This site has no AI service set up."}{" "}
-                  Expect gaps: built-in rules read clearly labelled invoices, but often miss the
-                  shop, date or total on receipts and scans. For requests they only find labels you
-                  type exactly as they appear in the file.
-                  {ai === "not-allowed"
-                    ? " An owner or admin can allow AI under Settings, AI permissions."
-                    : null}
-                </p>
-              </div>
-            </div>
+      {uploading ? (
+        <div className="flex items-center gap-4">
+          <div className="flex-1">
+            <Progress value={progress} />
           </div>
-        ) : null}
-
-      </aside>
+          <span className="numeric text-[14px] text-muted">{progress}%</span>
+          <Button variant="secondary" onClick={() => xhrRef.current?.abort()}>
+            Cancel
+          </Button>
+        </div>
+      ) : (
+        <Button size="lg" className="w-full sm:w-auto" onClick={upload} disabled={validCount === 0}>
+          {validCount > 1 ? `Upload ${validCount} files` : "Upload"}
+        </Button>
+      )}
     </div>
   );
 }

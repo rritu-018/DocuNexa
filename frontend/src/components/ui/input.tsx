@@ -47,9 +47,9 @@ export function Label({
 }
 
 export function FieldHint({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("mt-1.5 text-xs leading-relaxed text-muted", className)} {...props} />;
+  return <p className={cn("mt-1.5 text-[13.5px] leading-relaxed text-muted", className)} {...props} />;
 }
 
 export function FieldError({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("mt-1.5 text-xs leading-relaxed text-danger", className)} {...props} />;
+  return <p className={cn("mt-1.5 text-[13.5px] leading-relaxed text-danger", className)} {...props} />;
 }

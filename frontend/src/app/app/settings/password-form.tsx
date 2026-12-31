@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
+import { SettingsSection } from "@/components/app/settings-section";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError, FieldHint, Input, Label } from "@/components/ui/input";
 
 export function PasswordForm() {
@@ -41,19 +40,8 @@ export function PasswordForm() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div>
-          <CardTitle className="flex items-center gap-2">
-            <KeyRound className="size-3.5 text-accent" /> Your password
-          </CardTitle>
-          <p className="mt-1 text-[13.5px] text-muted">
-            This is for your account, in every workspace. Changing it signs out your other devices.
-          </p>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-3">
+    <SettingsSection title="Password" description="Changing it signs out your other devices.">
+        <form onSubmit={submit} className="grid gap-4">
           <div>
             <Label htmlFor="current-password">Current password</Label>
             <Input
@@ -99,14 +87,13 @@ export function PasswordForm() {
             />
             {errors.confirm ? <FieldError>{errors.confirm}</FieldError> : null}
           </div>
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" variant="secondary" loading={saving}>
               Change password
             </Button>
             {errors.form ? <FieldError>{errors.form}</FieldError> : null}
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </SettingsSection>
   );
 }

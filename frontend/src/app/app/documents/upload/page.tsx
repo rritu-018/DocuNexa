@@ -1,13 +1,10 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
-import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/primitives";
+import { EmptyState } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
 import type { WorkspaceSettings } from "@/lib/api/types";
 import { UploadWorkspace } from "./upload-workspace";
 
-export const metadata = { title: "Upload documents" };
+export const metadata = { title: "Upload" };
 
 export const dynamic = "force-dynamic";
 
@@ -25,31 +22,22 @@ export default async function UploadPage() {
         ? "not-allowed"
         : "not-configured";
 
-  return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Upload documents"
-        description="Add your files and say what data you need. You check the result next to the file."
-        actions={
-          <Button asChild variant="ghost">
-            <Link href="/app/documents">
-              <ArrowLeft /> Back to library
-            </Link>
-          </Button>
-        }
+  if (settings?.role === "reviewer") {
+    return (
+      <EmptyState
+        title="Reviewers cannot upload"
+        description="Ask an owner or admin of this workspace for the member role."
       />
-      {settings?.role === "reviewer" ? (
-        <Alert tone="neutral" title="Your role cannot upload">
-          Reviewers check and approve documents. Ask an owner or admin of this workspace for the
-          member role to add files.
-        </Alert>
-      ) : (
-        <UploadWorkspace
-          ai={ai}
-          maxFiles={settings?.max_files_per_upload ?? 10}
-          maxMegabytes={settings?.max_upload_mb ?? 15}
-        />
-      )}
+    );
+  }
+  return (
+    <div className="mx-auto max-w-[760px] space-y-6">
+      <PageHeader title="Upload" />
+      <UploadWorkspace
+        ai={ai}
+        maxFiles={settings?.max_files_per_upload ?? 10}
+        maxMegabytes={settings?.max_upload_mb ?? 15}
+      />
     </div>
   );
 }

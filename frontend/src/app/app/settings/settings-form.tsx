@@ -2,25 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  BadgeCheck,
-  Bot,
-  Clock3,
-  CopyCheck,
-  HardDrive,
-  Info,
-  RotateCcw,
-  Save,
-  ShieldCheck,
-  SlidersHorizontal,
-  Sparkles,
-} from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiError, errorMessage } from "@/lib/api/client";
 import type { TrainingScope, WorkspaceSettings } from "@/lib/api/types";
-import { Badge } from "@/components/ui/badge";
+import { SettingsSection } from "@/components/app/settings-section";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FieldError, FieldHint, Input, Label } from "@/components/ui/input";
 import {
   Select,
@@ -30,15 +16,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Checkbox, Switch } from "@/components/ui/toggle";
-import { Alert } from "@/components/ui/primitives";
 
 const trainingScopes: { value: TrainingScope; label: string }[] = [
-  { value: "none", label: "Do not use for training" },
-  { value: "own_model_only", label: "Only for a model this workspace uses" },
-  { value: "shared_model", label: "For the model all workspaces share" },
+  { value: "none", label: "No" },
+  { value: "own_model_only", label: "Yes, for a model only this workspace uses" },
+  { value: "shared_model", label: "Yes, for the model all workspaces share" },
 ];
 
-export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
+export function SettingsForm({ settings, children }: { settings: WorkspaceSettings; children?: React.ReactNode }) {
   const router = useRouter();
   const canManage = settings.role === "owner" || settings.role === "admin";
 
@@ -110,7 +95,7 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
           ? { external_api_allowed: externalApi, training_scope: trainingScope }
           : {}),
       });
-      toast.success("Settings updated", { description: "The change is recorded in the activity log." });
+      toast.success("Settings saved");
       router.refresh();
     } catch (caught) {
       if (caught instanceof ApiError) setFieldErrors(caught.fieldErrors);
@@ -121,360 +106,218 @@ export function SettingsForm({ settings }: { settings: WorkspaceSettings }) {
   }
 
   return (
-    <div className="space-y-5">
+    <div>
       {!canManage ? (
-        <Alert tone="neutral" icon={<Info />} title="Read-only for your role">
-          Your role is <span className="font-medium capitalize">{settings.role}</span>. Only workspace
-          owners and admins can change these settings. You can still read every value.
-        </Alert>
+        <p className="mb-6 rounded-lg bg-field px-4 py-3 text-[15px] text-ink-soft">
+          Only owners and admins can change these settings.
+        </p>
       ) : null}
 
-      {error ? (
-        <Alert tone="danger" title="Settings not saved">
-          {error}
-        </Alert>
+      <SettingsSection title="Workspace">
+        <div>
+          <Label htmlFor="workspace-name">Name</Label>
+          <Input
+            id="workspace-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={120}
+            disabled={!canManage}
+          />
+          {fieldErrors.workspace_name ? <FieldError>{fieldErrors.workspace_name}</FieldError> : null}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="AI" description="For documents you add from now on.">
+        {settings.provider.failing ? (
+          <p className="rounded-lg bg-warning-soft px-4 py-3 text-[14.5px] text-warning">
+            The AI did not answer for the last few documents, so the built-in rules read them.
+          </p>
+        ) : null}
+        <div className="flex items-start justify-between gap-6">
+          <div>
+            <Label htmlFor="external-api" className="mb-0">
+              Read documents with AI
+            </Label>
+            <FieldHint>
+              Sends the text of each document to an outside AI service. When off, built-in rules read it here.
+            </FieldHint>
+          </div>
+          <Switch id="external-api" checked={externalApi} onCheckedChange={setExternalApi} disabled={!canManage} />
+        </div>
+        <div>
+          <Label htmlFor="training-scope">Train DocuNexa&apos;s own model with approved documents</Label>
+          <Select
+            value={trainingScope}
+            onValueChange={(value) => setTrainingScope(value as TrainingScope)}
+            disabled={!canManage}
+          >
+            <SelectTrigger id="training-scope">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {trainingScopes.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {fieldErrors.training_scope ? (
+            <FieldError>{fieldErrors.training_scope}</FieldError>
+          ) : (
+            <FieldHint>
+              Emails, phone numbers and bank details are masked first. Turning this off deletes the saved copies, but
+              a trained model keeps what it learned.
+            </FieldHint>
+          )}
+        </div>
+      </SettingsSection>
+
+      <SettingsSection title="Checks" description="What gets marked for a person to look at.">
+        <Slider
+          id="threshold"
+          label="Mark values the reader is less sure of than"
+          shown={`${Math.round(threshold * 100)}%`}
+          min={0}
+          max={1}
+          step={0.01}
+          value={threshold}
+          onChange={setThreshold}
+          disabled={!canManage}
+        />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="rounding-tolerance">Totals may be off by</Label>
+            <Input
+              id="rounding-tolerance"
+              value={rounding}
+              onChange={(event) => setRounding(event.target.value)}
+              inputMode="decimal"
+              disabled={!canManage}
+            />
+            {fieldErrors.rounding_tolerance ? <FieldError>{fieldErrors.rounding_tolerance}</FieldError> : null}
+          </div>
+          <div>
+            <Label htmlFor="future-days">Days a date may lie ahead</Label>
+            <Input
+              id="future-days"
+              type="number"
+              min={0}
+              max={3650}
+              value={futureDays}
+              onChange={(event) => setFutureDays(event.target.value)}
+              disabled={!canManage}
+            />
+            {fieldErrors.suspicious_future_days ? <FieldError>{fieldErrors.suspicious_future_days}</FieldError> : null}
+          </div>
+        </div>
+        <fieldset>
+          <legend className="mb-2.5 text-[14px] font-medium text-ink">Document types you expect</legend>
+          <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
+            {settings.document_types.map((option) => (
+              <label key={option.value} className="flex cursor-pointer items-center gap-2.5 text-[15px] text-ink-soft">
+                <Checkbox
+                  checked={types.includes(option.value)}
+                  disabled={!canManage}
+                  onCheckedChange={(value) => {
+                    if (value === true) setTypes((current) => [...current, option.value]);
+                    else setTypes((current) => current.filter((item) => item !== option.value));
+                  }}
+                />
+                {option.label}
+              </label>
+            ))}
+          </div>
+          {fieldErrors.enabled_document_types ? (
+            <FieldError>{fieldErrors.enabled_document_types}</FieldError>
+          ) : (
+            <FieldHint>Other types are still read, and marked.</FieldHint>
+          )}
+        </fieldset>
+      </SettingsSection>
+
+      <SettingsSection title="Duplicates">
+        <div className="flex items-center justify-between gap-6">
+          <Label htmlFor="duplicates" className="mb-0">
+            Look for duplicates
+          </Label>
+          <Switch
+            id="duplicates"
+            checked={duplicatesEnabled}
+            onCheckedChange={setDuplicatesEnabled}
+            disabled={!canManage}
+          />
+        </div>
+        {duplicatesEnabled ? (
+          <Slider
+            id="min-score"
+            label="Show pairs that score at least"
+            hint="Lower finds more pairs, and more that are not duplicates."
+            shown={`${minScore} of 100`}
+            min={1}
+            max={100}
+            step={1}
+            value={minScore}
+            onChange={setMinScore}
+            disabled={!canManage}
+          />
+        ) : null}
+      </SettingsSection>
+
+      {children}
+
+      {error || dirty ? (
+        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-4 flex flex-wrap items-center justify-end gap-2 rounded-xl bg-raised p-3 pl-5 shadow-lift lg:bottom-5">
+          <p role={error ? "alert" : "status"} className={`mr-auto text-[15px] ${error ? "text-danger" : "text-ink"}`}>
+            {error ?? "Unsaved changes"}
+          </p>
+          <Button variant="ghost" onClick={reset} disabled={saving}>
+            Discard
+          </Button>
+          <Button onClick={save} loading={saving} disabled={!dirty}>
+            Save
+          </Button>
+        </div>
       ) : null}
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(300px,0.7fr)] xl:items-start">
-        <div className="space-y-5">
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <SlidersHorizontal className="size-3.5 text-accent" /> Workspace identity
-                </CardTitle>
-                <p className="mt-1 text-[13.5px] text-muted">
-                  Shown in the sidebar, exports and every audit event.
-                </p>
-              </div>
-              {settings.is_demo ? <Badge variant="accent">Demo workspace</Badge> : null}
-            </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <Label htmlFor="workspace-name">Workspace name</Label>
-                <Input
-                  id="workspace-name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  maxLength={120}
-                  disabled={!canManage}
-                />
-                {fieldErrors.workspace_name ? (
-                  <FieldError>{fieldErrors.workspace_name}</FieldError>
-                ) : (
-                  <FieldHint>Between 1 and 120 characters.</FieldHint>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <BadgeCheck className="size-3.5 text-accent" /> Validation &amp; review
-                </CardTitle>
-                <p className="mt-1 text-[13.5px] text-muted">
-                  These values feed the validation rules that run after every extraction.
-                </p>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div>
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="threshold" className="mb-0">
-                    Review confidence threshold
-                  </Label>
-                  <span className="rounded-full bg-paper-deep px-2 py-0.5 text-[13px] font-medium tabular-nums text-ink-soft">
-                    {Math.round(threshold * 100)}%
-                  </span>
-                </div>
-                <input
-                  id="threshold"
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={threshold}
-                  onChange={(event) => setThreshold(Number(event.target.value))}
-                  disabled={!canManage}
-                  className="mt-2 w-full accent-accent"
-                />
-                <FieldHint>
-                  Extracted values below this confidence are flagged for review. Confidence is a
-                  provider signal, not a probability.
-                </FieldHint>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="rounding-tolerance">Rounding tolerance</Label>
-                  <Input
-                    id="rounding-tolerance"
-                    value={rounding}
-                    onChange={(event) => setRounding(event.target.value)}
-                    inputMode="decimal"
-                    disabled={!canManage}
-                  />
-                  {fieldErrors.rounding_tolerance ? (
-                    <FieldError>{fieldErrors.rounding_tolerance}</FieldError>
-                  ) : (
-                    <FieldHint>A decimal such as 0.02. Totals within this gap pass arithmetic checks.</FieldHint>
-                  )}
-                </div>
-                <div>
-                  <Label htmlFor="future-days">Future-date allowance (days)</Label>
-                  <Input
-                    id="future-days"
-                    type="number"
-                    min={0}
-                    max={3650}
-                    value={futureDays}
-                    onChange={(event) => setFutureDays(event.target.value)}
-                    disabled={!canManage}
-                  />
-                  {fieldErrors.suspicious_future_days ? (
-                    <FieldError>{fieldErrors.suspicious_future_days}</FieldError>
-                  ) : (
-                    <FieldHint>Document dates beyond this many days in the future are flagged.</FieldHint>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <Label>Enabled document types</Label>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {settings.document_types.map((option) => {
-                    const checked = types.includes(option.value);
-                    return (
-                      <label
-                        key={option.value}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-line bg-paper-deep/25 px-3 py-2.5 text-[13.5px] text-ink-soft transition-colors hover:border-line-strong"
-                      >
-                        <Checkbox
-                          checked={checked}
-                          disabled={!canManage}
-                          onCheckedChange={(value) => {
-                            if (value === true) setTypes((current) => [...current, option.value]);
-                            else setTypes((current) => current.filter((item) => item !== option.value));
-                          }}
-                        />
-                        {option.label}
-                      </label>
-                    );
-                  })}
-                </div>
-                {fieldErrors.enabled_document_types ? (
-                  <FieldError>{fieldErrors.enabled_document_types}</FieldError>
-                ) : (
-                  <FieldHint>Disabled types still process, but validation reports them as out of scope.</FieldHint>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <CopyCheck className="size-3.5 text-accent" /> Duplicate detection
-                </CardTitle>
-                <p className="mt-1 text-[13.5px] text-muted">
-                  Controls the heuristic that compares each new document with the existing library.
-                </p>
-              </div>
-              <Switch
-                checked={duplicatesEnabled}
-                onCheckedChange={setDuplicatesEnabled}
-                disabled={!canManage}
-                aria-label="Enable duplicate detection"
-              />
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="min-score" className="mb-0">
-                    Minimum match score
-                  </Label>
-                  <span className="rounded-full bg-paper-deep px-2 py-0.5 text-[13px] font-medium tabular-nums text-ink-soft">
-                    {minScore}
-                  </span>
-                </div>
-                <input
-                  id="min-score"
-                  type="range"
-                  min={1}
-                  max={100}
-                  step={1}
-                  value={minScore}
-                  onChange={(event) => setMinScore(Number(event.target.value))}
-                  disabled={!canManage || !duplicatesEnabled}
-                  className="mt-2 w-full accent-accent"
-                />
-                <FieldHint>
-                  Pairs scoring at or above this value appear under Duplicates. A lower score
-                  surfaces more pairs but adds noise.
-                </FieldHint>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <ShieldCheck className="size-3.5 text-accent" /> AI permissions
-                </CardTitle>
-                <p className="mt-1 text-[13.5px] text-muted">
-                  Both are off until an owner or admin turns them on. Changes apply to documents
-                  processed from then on.
-                </p>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <Label htmlFor="external-api" className="mb-0">
-                    Send document text to an outside AI service
-                  </Label>
-                  <FieldHint>When off, DocuNexa&apos;s built-in rules read every document.</FieldHint>
-                </div>
-                <Switch
-                  id="external-api"
-                  checked={externalApi}
-                  onCheckedChange={setExternalApi}
-                  disabled={!canManage}
-                />
-              </div>
-              <div>
-                <Label htmlFor="training-scope">Use approved documents to train DocuNexa&apos;s own model</Label>
-                <Select
-                  value={trainingScope}
-                  onValueChange={(value) => setTrainingScope(value as TrainingScope)}
-                  disabled={!canManage}
-                >
-                  <SelectTrigger id="training-scope">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {trainingScopes.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {fieldErrors.training_scope ? (
-                  <FieldError>{fieldErrors.training_scope}</FieldError>
-                ) : (
-                  <FieldHint>
-                    Emails, phone numbers and bank details are masked first. Turning this off deletes
-                    the saved training copies, but a model that is already trained keeps what it learned.
-                  </FieldHint>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-
-          {canManage ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[13px] text-muted">
-                {dirty ? "You have unsaved changes." : "All changes are saved."}
-              </p>
-              <div className="flex items-center gap-2">
-                <Button variant="ghost" onClick={reset} disabled={!dirty || saving}>
-                  <RotateCcw /> Discard
-                </Button>
-                <Button onClick={save} loading={saving} disabled={!dirty}>
-                  <Save /> Save settings
-                </Button>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        <div className="space-y-5">
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Bot className="size-3.5 text-accent" /> Extraction provider
-                </CardTitle>
-                <p className="mt-1 text-[13.5px] text-muted">Configured outside the workspace.</p>
-              </div>
-              <Badge variant={settings.provider.mode === "ai" ? "success" : "info"}>
-                {settings.provider.mode === "ai" ? "AI enabled" : "Deterministic"}
-              </Badge>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <InfoRow label="Provider" value={settings.provider.label} />
-              <InfoRow label="Model" value={settings.provider.model ?? "Not configured"} />
-              <p className="rounded-lg border border-line bg-paper-deep/35 px-3 py-2.5 text-[12.5px] leading-relaxed text-muted">
-                {settings.provider.note}
-              </p>
-              {settings.provider.failing ? (
-                <Alert tone="warning" title="The AI is not answering">
-                  It did not answer the last few documents, so the built-in rules read them. Check
-                  the AI account&apos;s status, quota and model name.
-                </Alert>
-              ) : null}
-              {settings.provider.mode === "ai" ? null : (
-                <p className="text-[12px] leading-relaxed text-muted">
-                  Demo and heuristic values are labelled in the review view. No AI result is invented
-                  when credentials are absent.
-                </p>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <HardDrive className="size-3.5 text-accent" /> Storage &amp; retention
-                </CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <InfoRow label="Backend" value={settings.storage_backend} />
-              <InfoRow label="File access" value="Signed, user-bound URLs" />
-              <InfoRow label="Audit log" value="Append-only in PostgreSQL" />
-              <p className="text-[12px] leading-relaxed text-muted">
-                Files are stored privately. The browser never receives a durable path or storage key.
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Sparkles className="size-3.5 text-accent" /> Workspace ID
-                </CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <p className="break-all rounded-md bg-paper-deep/50 px-2.5 py-2 font-mono text-[12.5px] text-muted">
-                {settings.workspace_id}
-              </p>
-              <p className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
-                <Clock3 className="size-3" /> Role: <span className="font-medium capitalize">{settings.role}</span>
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
     </div>
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function Slider({
+  id,
+  label,
+  hint,
+  shown,
+  onChange,
+  ...input
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  shown: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (value: number) => void;
+  disabled: boolean;
+}) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-line/60 pb-2 last:border-0 last:pb-0">
-      <span className="text-[12.5px] text-muted">{label}</span>
-      <span className="truncate text-[13px] font-medium text-ink-soft" title={value}>
-        {value}
-      </span>
+    <div>
+      <div className="flex items-baseline justify-between gap-4">
+        <Label htmlFor={id} className="mb-0">
+          {label}
+        </Label>
+        <span className="numeric shrink-0 text-[15px] font-medium text-ink">{shown}</span>
+      </div>
+      <input
+        id={id}
+        type="range"
+        {...input}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="mt-3 w-full accent-brand"
+      />
+      {hint ? <FieldHint>{hint}</FieldHint> : null}
     </div>
   );
 }
