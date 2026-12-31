@@ -4,27 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Activity,
   Building2,
   Check,
   ChevronsUpDown,
   CircleHelp,
-  CopyCheck,
   CreditCard,
-  FileOutput,
-  FileStack,
-  History,
-  LayoutDashboard,
   LogOut,
   Menu,
-  Plus,
-  Settings,
-  ShieldCheck,
-  Users,
   PanelLeftClose,
   PanelLeftOpen,
+  Plus,
+  Settings,
+  Users,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
@@ -33,7 +25,7 @@ import { markSignedIn } from "@/lib/session-hint";
 import { toggleSidebar, useSidebarCollapsed } from "@/lib/sidebar";
 import { cn, initials } from "@/lib/utils";
 import { Logo, LogoMark } from "@/components/brand";
-import { PinnedThemeToggle } from "@/components/theme-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar } from "@/components/ui/primitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,7 +47,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/feedback";
 import { Input, Label } from "@/components/ui/input";
-import { SidebarNote } from "./sidebar-note";
+import {
+  ActivityGlyph,
+  BillingGlyph,
+  DocumentsGlyph,
+  DuplicatesGlyph,
+  ExportsGlyph,
+  MembersGlyph,
+  OverviewGlyph,
+  ReviewGlyph,
+  SettingsGlyph,
+  type GlyphIcon,
+} from "./glyphs";
 import { SessionProvider, useSession } from "./session-provider";
 
 interface QueueCounts {
@@ -64,19 +67,21 @@ interface QueueCounts {
 }
 
 const primaryNav = [
-  { label: "Overview", href: "/app", icon: LayoutDashboard, exact: true },
-  { label: "Documents", href: "/app/documents", icon: FileStack },
-  { label: "Review", href: "/app/review", icon: ShieldCheck, countKey: "pending_review" as const },
-  { label: "Duplicates", href: "/app/duplicates", icon: CopyCheck, countKey: "pending_duplicates" as const },
-  { label: "Exports", href: "/app/exports", icon: FileOutput },
-  { label: "Activity", href: "/app/activity", icon: History },
+  { label: "Overview", href: "/app", icon: OverviewGlyph, exact: true },
+  { label: "Documents", href: "/app/documents", icon: DocumentsGlyph },
+  { label: "Review", href: "/app/review", icon: ReviewGlyph, countKey: "pending_review" as const },
+  { label: "Duplicates", href: "/app/duplicates", icon: DuplicatesGlyph, countKey: "pending_duplicates" as const },
+  { label: "Exports", href: "/app/exports", icon: ExportsGlyph },
+  { label: "Activity", href: "/app/activity", icon: ActivityGlyph },
 ];
 
 const manageNav = [
-  { label: "Settings", href: "/app/settings", icon: Settings, exact: true },
-  { label: "Members", href: "/app/settings/members", icon: Users },
-  { label: "Plan & billing", href: "/app/settings/billing", icon: CreditCard },
+  { label: "Settings", href: "/app/settings", icon: SettingsGlyph, exact: true },
+  { label: "Members", href: "/app/settings/members", icon: MembersGlyph },
+  { label: "Plan & billing", href: "/app/settings/billing", icon: BillingGlyph },
 ];
+
+const DOCUMENT_PAGE = /^\/app\/documents\/(?!upload)/;
 
 export function AppShell({
   session,
@@ -127,8 +132,7 @@ export function AppShell({
 
   return (
     <SessionProvider session={session}>
-      <div className="min-h-screen bg-paper">
-        <PinnedThemeToggle />
+      <div data-app className="min-h-screen bg-paper">
         <aside className="fixed inset-y-0 left-0 z-40 app-sidebar hidden w-(--sidebar-width) flex-col border-r border-line bg-sidebar text-ink/75 transition-[width] duration-200 ease-out motion-reduce:transition-none lg:flex">
           <SidebarContent counts={counts} collapsed={collapsed} />
         </aside>
@@ -161,8 +165,15 @@ export function AppShell({
             onInteract={() => setTopbarVisible(true)}
             visible={topbarVisible}
           />
-          <main id="main-content" tabIndex={-1} className="mx-auto outline-none w-full max-w-[1480px] px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-            <DemoBanner />
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className={cn(
+              "mx-auto w-full px-4 pb-16 pt-4 outline-none sm:px-6 lg:px-8 lg:pt-6",
+              // The file and its data sit side by side there, so they get the full width.
+              DOCUMENT_PAGE.test(pathname) ? "max-w-[1600px]" : "max-w-[1240px]",
+            )}
+          >
             {/* The workspace is part of the key, so a form filled in for one
                 workspace cannot be saved into another after switching. */}
             <div key={`${session.active_workspace_id}:${pathname}`}>{children}</div>
@@ -176,7 +187,7 @@ export function AppShell({
 interface NavEntry {
   label: string;
   href: string;
-  icon: LucideIcon;
+  icon: GlyphIcon;
   exact?: boolean;
 }
 
@@ -199,19 +210,14 @@ function NavItem({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "focus-ring side-link relative flex items-center h-10 gap-3 rounded-[10px] px-3 text-[14.5px] transition-colors active:bg-ink/[0.12] collapsed:h-11 collapsed:justify-center collapsed:px-0",
-        active
-          ? "font-semibold"
-          : "group font-medium text-ink/75 hover:bg-ink/[0.07] hover:text-ink",
+        "focus-ring side-link relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[14px] transition-colors collapsed:h-11 collapsed:justify-center collapsed:px-0",
+        active ? "font-semibold" : "font-medium text-ink-soft hover:bg-ink/[0.06] hover:text-ink",
       )}
     >
-      <item.icon className={cn(
-          "size-[18px] shrink-0 transition-colors collapsed:size-[22px]",
-          active ? "text-accent" : "text-muted group-hover:text-ink",
-        )} />
+      <item.icon className={cn("size-[18px] collapsed:size-[21px]", !active && "text-muted")} />
       <span className="flex-1 whitespace-nowrap collapsed:sr-only">{item.label}</span>
       {count > 0 ? (
-        <span className="numeric min-w-5 rounded-full bg-ink/15 px-1.5 py-0.5 text-center text-[12px] font-semibold text-ink collapsed:absolute collapsed:right-0.5 collapsed:top-0.5 collapsed:min-w-4 collapsed:bg-brand collapsed:px-1 collapsed:py-0 collapsed:text-[11px] collapsed:text-brand-ink">
+        <span className="numeric text-[13px] font-semibold text-warning collapsed:absolute collapsed:right-0.5 collapsed:top-0.5 collapsed:min-w-4 collapsed:rounded-full collapsed:bg-warning-fill collapsed:px-1 collapsed:text-center collapsed:text-[11px] collapsed:text-day-ink">
           {count}
         </span>
       ) : null}
@@ -241,18 +247,21 @@ function SidebarContent({
 }) {
   return (
     <>
-      <div className="flex h-16 items-center border-b border-line px-5 collapsed:justify-center collapsed:px-0">
-        <Logo href="/app" className="collapsed:[&>span]:sr-only collapsed:[&>svg]:h-10" />
+      <div className="flex h-14 shrink-0 items-center px-5 collapsed:justify-center collapsed:px-0">
+        <Logo
+          href="/app"
+          className="gap-2.5 [&>span]:text-[19px] [&>svg]:h-[22px] collapsed:[&>span]:sr-only collapsed:[&>svg]:h-8"
+        />
       </div>
-      <div className="px-3 pt-4">
+      <div className="px-3 pb-3 pt-1">
         <WorkspaceSwitcher />
       </div>
 
-      <nav className="scrollbar-thin mt-5 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 collapsed:pt-1" aria-label="Workspace">
-        <p className="px-2 pb-2 text-[12px] font-semibold text-muted collapsed:hidden">
-          Workspace
-        </p>
-        <ul className="space-y-1">
+      <nav
+        className="scrollbar-thin flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-3 pb-4 pt-1"
+        aria-label="Workspace"
+      >
+        <ul className="space-y-0.5">
           {primaryNav.map((item) => (
             <NavItem
               key={item.href}
@@ -263,19 +272,31 @@ function SidebarContent({
             />
           ))}
         </ul>
-
-        <p className="mt-6 px-2 pb-2 text-[12px] font-semibold text-muted collapsed:hidden">
-          Manage
-        </p>
-        <ul className="space-y-1 collapsed:mt-3 collapsed:border-t collapsed:border-line collapsed:pt-3">
+        <ul className="mt-auto space-y-0.5 pt-6" aria-label="Manage this workspace">
           {manageNav.map((item) => (
             <NavItem key={item.href} item={item} collapsed={collapsed} onNavigate={onNavigate} />
           ))}
         </ul>
       </nav>
-
-      <SidebarNote onNavigate={onNavigate} />
+      {onNavigate ? <DemoNote onNavigate={onNavigate} /> : null}
     </>
+  );
+}
+
+/** On phones the top bar has no room for this, so the menu carries it. */
+function DemoNote({ onNavigate }: { onNavigate: () => void }) {
+  const session = useSession();
+  const active =
+    session.memberships.find((m) => m.workspace_id === session.active_workspace_id) ??
+    session.memberships[0];
+  if (!active?.is_demo) return null;
+  return (
+    <p className="border-t border-line px-5 py-4 text-[13px] leading-relaxed text-muted md:hidden">
+      Everything in this demo is fictional.{" "}
+      <Link href="/signup" onClick={onNavigate} className="font-medium text-accent hover:underline">
+        Create your own workspace
+      </Link>
+    </p>
   );
 }
 
@@ -294,7 +315,7 @@ function WorkspaceSwitcher() {
 
   /** A document belongs to one workspace, so its page is not found in another. */
   function leaveDocument() {
-    if (/^\/app\/documents\/(?!upload)/.test(pathname)) router.push("/app/documents");
+    if (DOCUMENT_PAGE.test(pathname)) router.push("/app/documents");
   }
 
   async function switchWorkspace(workspaceId: string) {
@@ -339,18 +360,18 @@ function WorkspaceSwitcher() {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="focus-ring flex w-full items-center gap-2.5 rounded-lg border border-line bg-ink/[0.045] px-2.5 py-2 text-left transition-colors hover:bg-ink/[0.075] collapsed:justify-center collapsed:border-0 collapsed:bg-transparent collapsed:p-0"
+            className="focus-ring flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-ink/[0.06] data-[state=open]:bg-ink/[0.06] collapsed:justify-center collapsed:p-0"
             title={active?.workspace_name}
             disabled={switching}
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-ink/15 text-[12px] font-semibold text-ink collapsed:size-11 collapsed:rounded-[10px] collapsed:text-[14px]">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent/15 text-[11.5px] font-semibold text-accent collapsed:size-9 collapsed:text-[13px]">
               {initials(active?.workspace_name ?? "Workspace")}
             </span>
             <span className="min-w-0 flex-1 collapsed:sr-only">
               <span className="block truncate text-[13px] font-medium text-ink">
                 {active?.workspace_name ?? "No workspace"}
               </span>
-              <span className="block text-[12px] capitalize text-ink/70">
+              <span className="block text-[12px] capitalize text-muted">
                 {active?.role ?? "member"}{active?.is_demo ? ", demo" : ""}
               </span>
             </span>
@@ -452,11 +473,11 @@ function Topbar({
       onFocus={onInteract}
       onPointerEnter={onInteract}
       className={cn(
-        "sticky top-0 z-30 border-b border-line bg-paper transition-transform duration-300 ease-out motion-reduce:transition-none",
+        "sticky top-0 z-30 bg-paper transition-transform duration-300 ease-out motion-reduce:transition-none",
         !visible && "-translate-y-full",
       )}
     >
-      <div className="flex h-14 items-center justify-between gap-2 pl-4 pr-14 sm:h-16 sm:pl-6 sm:pr-16 lg:pl-8 lg:pr-16">
+      <div className="flex h-14 items-center justify-between gap-2 px-4 sm:px-6 lg:px-5">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -469,19 +490,29 @@ function Topbar({
           <button
             type="button"
             onClick={toggleSidebar}
-            className="focus-ring -ml-2 hidden rounded-md p-2 text-muted transition-colors hover:bg-paper-deep hover:text-ink lg:block"
+            className="focus-ring hidden rounded-md p-2 text-muted transition-colors hover:bg-paper-deep hover:text-ink lg:block"
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <PanelLeftOpen className="size-4.5" /> : <PanelLeftClose className="size-4.5" />}
           </button>
-          <div className="hidden items-center gap-2 text-[13px] text-muted sm:flex">
-            <span className="font-medium text-ink-soft">{active?.workspace_name ?? "Workspace"}</span>
-            {active?.is_demo ? <Badge variant="accent" className="ml-1 py-0 text-[12px]">Demo data</Badge> : null}
-          </div>
           <span className="sm:hidden">
             <LogoMark />
           </span>
+          {active?.is_demo ? (
+            <p className="flex min-w-0 items-center gap-2.5 text-[13px] text-muted">
+              <Badge variant="accent">
+                Demo data
+              </Badge>
+              <span className="hidden truncate xl:inline">Everything here is fictional.</span>
+              <Link
+                href="/signup"
+                className="hidden shrink-0 font-medium text-accent underline-offset-4 hover:underline md:inline"
+              >
+                Create your own workspace
+              </Link>
+            </p>
+          ) : null}
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -491,7 +522,7 @@ function Topbar({
           >
             <CircleHelp className="size-3.5" /> Help
           </Link>
-          <span className="hidden h-5 w-px bg-line sm:block" />
+          <ThemeToggle className="size-9 text-muted transition-colors hover:bg-paper-deep hover:text-ink" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
@@ -536,31 +567,5 @@ function Topbar({
         </div>
       </div>
     </header>
-  );
-}
-
-function DemoBanner() {
-  const session = useSession();
-  const active =
-    session.memberships.find((m) => m.workspace_id === session.active_workspace_id) ??
-    session.memberships[0];
-  if (!active?.is_demo) return null;
-
-  return (
-    <div className="mb-5 flex flex-col gap-2 rounded-lg bg-accent/10 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-start gap-2.5">
-        <Activity className="mt-0.5 size-3.5 shrink-0 text-accent" />
-        <p className="text-[13px] leading-relaxed text-ink-soft">
-          <span className="font-semibold text-ink">Demo workspace.</span> Every document, vendor and amount
-          here is fictional and generated for this visit.
-        </p>
-      </div>
-      <Link
-        href="/signup"
-        className="shrink-0 text-[13px] font-semibold text-accent underline-offset-4 hover:underline"
-      >
-        Create your own workspace
-      </Link>
-    </div>
   );
 }

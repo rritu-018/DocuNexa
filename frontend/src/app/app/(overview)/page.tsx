@@ -1,31 +1,17 @@
 import { LocalTime } from "@/components/local-time";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  Clock3,
-  CopyCheck,
-  Download,
-  FileStack,
-  FileText,
-  ListChecks,
-  Plus,
-  ScanLine,
-  ThumbsUp,
-  Timer,
-  Upload,
-} from "lucide-react";
-import { PageHeader, SectionHeading, Stat } from "@/components/app/page-header";
-import { ProcessingBadge } from "@/components/app/status-badges";
+import { ChevronRight, Plus, ScanLine, Upload } from "lucide-react";
+import { DuplicatesGlyph, FailedGlyph, ReviewGlyph, type GlyphIcon } from "@/components/app/glyphs";
+import { PageHeader, SectionHeading } from "@/components/app/page-header";
+import { DocumentStatus, FileTypeIcon } from "@/components/app/status-badges";
 import { TrendChart } from "@/components/app/trend-chart";
-import { Badge, processingTone } from "@/components/ui/badge";
+import { processingTone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Alert, EmptyState } from "@/components/ui/primitives";
 import { serverApi } from "@/lib/api/server";
-import type { DashboardResponse } from "@/lib/api/types";
-import { formatMoney, humanizeAction, percent } from "@/lib/utils";
+import type { AuditEvent, DashboardMetrics, DashboardResponse, StatusCount } from "@/lib/api/types";
+import { formatMoney, humanizeAction } from "@/lib/utils";
 
 export const metadata = { title: "Overview" };
 
@@ -40,6 +26,10 @@ function statusFill(status: string) {
   return STATUS_FILL[processingTone(status)] ?? "bg-muted";
 }
 
+function plural(count: number, one: string, many = `${one}s`) {
+  return count === 1 ? one : many;
+}
+
 export default async function DashboardPage() {
   let dashboard: DashboardResponse | null = null;
   let error: string | null = null;
@@ -52,7 +42,7 @@ export default async function DashboardPage() {
   if (!dashboard) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Overview" description="What came in and what still needs you." />
+        <PageHeader title="Overview" />
         <Alert tone="danger" title="Dashboard unavailable">
           {error}
         </Alert>
@@ -61,32 +51,19 @@ export default async function DashboardPage() {
   }
 
   const { metrics, trend, status_distribution, recent_documents, recent_activity, days } = dashboard;
-  const totalStatusCount = status_distribution.reduce((sum, item) => sum + item.count, 0);
-  const processingSeconds =
-    metrics.avg_processing_ms && metrics.avg_processing_ms > 0
-      ? `${(metrics.avg_processing_ms / 1000).toFixed(1)}s`
-      : "—";
-  const openItems = metrics.pending_review + metrics.failed_processing;
-  const needsAttention = metrics.pending_review + metrics.pending_duplicates + metrics.failed_processing;
+  const uploaded = trend.reduce((sum, point) => sum + point.uploaded, 0);
+  const approved = trend.reduce((sum, point) => sum + point.approved, 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Overview"
-        description={`The last ${days} days: what came in, what was decided, and what still needs you.`}
         actions={
-          <>
-            <Button asChild variant="secondary">
-              <Link href="/app/documents">
-                <FileStack /> Documents
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link href="/app/documents/upload">
-                <Plus /> Upload
-              </Link>
-            </Button>
-          </>
+          <Button asChild>
+            <Link href="/app/documents/upload">
+              <Plus /> Upload
+            </Link>
+          </Button>
         }
       />
 
@@ -105,365 +82,221 @@ export default async function DashboardPage() {
         />
       ) : (
         <>
-          {needsAttention > 0 ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface px-5 py-4 shadow-card sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3.5">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-warning-fill text-day-ink">
-                  <ListChecks className="size-[18px]" />
-                </span>
-                <div>
-                  <p className="text-[15px] font-semibold text-ink">
-                    {needsAttention} item{needsAttention === 1 ? "" : "s"} need{needsAttention === 1 ? "s" : ""} attention
-                  </p>
-                  <p className="mt-0.5 text-[13.5px] text-muted">
-                    {metrics.pending_review} to review, {metrics.pending_duplicates} possible duplicate
-                    {metrics.pending_duplicates === 1 ? "" : "s"}, {metrics.failed_processing} failed
-                  </p>
-                </div>
-              </div>
-              <div className="flex shrink-0 flex-row-reverse items-center justify-end gap-2 pl-[54px] sm:flex-row sm:pl-0">
-                <Button asChild variant="ghost" size="sm">
-                  <Link href="/app/duplicates">Duplicates</Link>
-                </Button>
-                <Button asChild variant="tonal" size="sm">
-                  <Link href="/app/review">Open review</Link>
-                </Button>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <Stat
-              label="Awaiting review"
-              value={metrics.pending_review}
-              hint={
-                metrics.pending_duplicates > 0
-                  ? `${metrics.pending_duplicates} duplicate candidate${metrics.pending_duplicates === 1 ? "" : "s"} open`
-                  : "No duplicate candidates open"
-              }
-              icon={<Clock3 />}
-              href="/app/review"
-              tone={metrics.pending_review > 0 ? "warn" : "good"}
-            />
-            <Stat
-              label="Processed"
-              value={metrics.processed_documents}
-              hint={`${percent(metrics.processed_documents, metrics.total_documents)}% of ${metrics.total_documents} documents`}
-              icon={<CheckCircle2 />}
-              tone="good"
-            />
-            <Stat
-              label="Approved"
-              value={metrics.approved_documents}
-              hint={`${percent(metrics.approved_documents, Math.max(metrics.processed_documents, 1))}% of processed documents`}
-              icon={<ThumbsUp />}
-            />
-            <Stat
-              label="Processing failed"
-              value={metrics.failed_processing}
-              hint={
-                metrics.failed_processing > 0
-                  ? "Open a failed document to retry"
-                  : "No failed runs in this workspace"
-              }
-              icon={<AlertTriangle />}
-              href="/app/documents?processing=failed"
-              tone={metrics.failed_processing > 0 ? "bad" : "default"}
-            />
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+            <NeedsYou metrics={metrics} />
+            <DocumentsByStatus metrics={metrics} statuses={status_distribution} />
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-[1.55fr_1fr]">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
             <Card>
-              <CardHeader className="flex-col gap-3 sm:flex-row sm:gap-4">
-                <div>
-                  <CardTitle>Intake and approvals</CardTitle>
-                  <p className="mt-1 text-[13.5px] text-muted">
-                    Uploaded versus approved documents, last {days} days
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-4 pt-0.5 text-[13px] text-ink-soft">
-                  <span className="flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-[3px] bg-chart-1" /> Uploaded
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <span className="size-2.5 rounded-[3px] bg-chart-2" /> Approved
-                  </span>
-                </div>
-              </CardHeader>
-              <CardContent className="pb-3 pt-4">
-                <TrendChart data={trend} />
-              </CardContent>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-[13px] text-muted">
-                <span className="inline-flex items-center gap-1.5">
-                  <Timer className="size-3.5" />
-                  Average processing: <span className="font-medium text-ink-soft">{processingSeconds}</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <ScanLine className="size-3.5" />
-                  Active runs: <span className="font-medium text-ink-soft">{metrics.active_processing}</span>
-                </span>
+              <div className="px-5 pb-3 pt-4">
+                <SectionHeading title="Recent documents" action={<ViewAll href="/app/documents" />} />
               </div>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <div>
-                  <CardTitle>Where documents are</CardTitle>
-                  <p className="mt-1 text-[13.5px] text-muted">Every document in this workspace, by status</p>
-                </div>
-                <Badge variant="outline">{totalStatusCount} total</Badge>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div
-                  className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full"
-                  role="img"
-                  aria-label="Document status distribution"
-                >
-                  {status_distribution.map((status) => {
-                    const width = totalStatusCount ? (status.count / totalStatusCount) * 100 : 0;
-                    const tone = statusFill(status.status);
-                    if (width <= 0) return null;
-                    return (
-                      <span
-                        key={status.status}
-                        title={`${status.label}: ${status.count}`}
-                        className={`h-full ${tone}`}
-                        style={{ width: `${width}%` }}
-                      />
-                    );
-                  })}
-                </div>
-                <div className="space-y-1">
-                  {status_distribution.map((status) => {
-                    const tone = statusFill(status.status);
-                    return (
-                      <div
-                        key={status.status}
-                        className="-mx-1.5 flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-[13px] transition-colors hover:bg-paper-deep/40"
-                      >
-                        <span className={`size-2 shrink-0 rounded-full ${tone}`} />
-                        <span className="flex-1 text-ink-soft">{status.label}</span>
-                        <span className="numeric font-semibold text-ink">{status.count}</span>
-                        <span className="numeric w-9 text-right text-[12.5px] text-muted">
-                          {percent(status.count, totalStatusCount)}%
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div
-                  className="border-t border-line pt-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[13px] text-muted">Waiting on a person</span>
-                    <span className="text-[13px] font-semibold text-ink-soft">
-                      {openItems > 0 ? `${openItems} open item${openItems === 1 ? "" : "s"}` : "All clear"}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
-                    {openItems > 0
-                      ? "These are documents to review and files that could not be read."
-                      : "Nothing is waiting on a person right now."}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-            <Card className="overflow-hidden">
-              <CardHeader className="pb-3">
-                <SectionHeading
-                  title="Recent documents"
-                  description="The newest files in this workspace"
-                  action={
-                    <Button asChild variant="ghost" size="sm">
-                      <Link href="/app/documents">
-                        View all
-                      </Link>
-                    </Button>
-                  }
-                />
-              </CardHeader>
-              <div className="divide-y divide-line/80 sm:hidden">
+              <ul className="divide-y divide-line border-t border-line">
                 {recent_documents.slice(0, 6).map((document) => (
-                  <Link
+                  <li
                     key={document.id}
-                    href={`/app/documents/${document.id}`}
-                    className="flex min-w-0 items-center gap-3 px-4 py-3"
+                    className="row-link grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-5 py-2.5 transition-colors hover:bg-surface-muted sm:grid-cols-[minmax(0,1fr)_auto_150px_110px]"
                   >
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/12 text-accent">
-                      <FileText className="size-3.5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium text-ink">
-                        {document.vendor_name ?? document.filename}
-                      </span>
-                      <span className="mt-0.5 block truncate text-[12.5px] text-muted">
-                        {document.document_number ?? document.filename} · <LocalTime value={document.created_at} />
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-[13.5px] font-medium numeric text-ink">
-                        {formatMoney(document.total_amount, document.currency)}
-                      </span>
-                      <span className="mt-0.5 block text-[12px] text-muted">{document.document_type_label}</span>
-                    </span>
-                  </Link>
-                ))}
-              </div>
-              <div className="hidden overflow-x-auto sm:block">
-                <table className="w-full min-w-[620px] border-collapse text-left">
-                  <thead>
-                    <tr className="border-y border-line bg-paper-deep/30 text-[12px] text-muted">
-                      <th className="px-5 py-2.5 font-semibold">Document</th>
-                      <th className="px-3 py-2.5 font-semibold">Type</th>
-                      <th className="px-3 py-2.5 text-right font-semibold">Total</th>
-                      <th className="px-3 py-2.5 font-semibold">Status</th>
-                      <th className="px-5 py-2.5 text-right font-semibold">Received</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line/80">
-                    {recent_documents.slice(0, 6).map((document) => (
-                      <tr key={document.id} className="group transition-colors hover:bg-paper-deep/30">
-                        <td className="px-5 py-3">
-                          <Link href={`/app/documents/${document.id}`} className="flex min-w-0 items-center gap-3">
-                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent/12 text-accent">
-                              <FileText className="size-3.5" />
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block max-w-[240px] truncate text-[13.5px] font-medium text-ink group-hover:text-accent">
-                                {document.vendor_name ?? document.filename}
-                              </span>
-                              <span className="mt-0.5 block max-w-[240px] truncate text-[12.5px] text-muted">
-                                {document.document_number ?? document.filename}
-                              </span>
-                            </span>
-                          </Link>
-                        </td>
-                        <td className="px-3 py-3 text-[13px] text-muted">{document.document_type_label}</td>
-                        <td className="px-3 py-3 text-right text-[13px] font-medium numeric text-ink-soft">
-                          {formatMoney(document.total_amount, document.currency)}
-                        </td>
-                        <td className="px-3 py-3">
-                          <ProcessingBadge
-                            status={document.processing_status}
-                            label={document.processing_status_label}
-                          />
-                        </td>
-                        <td className="px-5 py-3 text-right text-[12.5px] text-muted">
-                          <LocalTime value={document.created_at} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <SectionHeading
-                  title="Recent activity"
-                  description="What people and DocuNexa did"
-                  action={
-                    <Button asChild variant="ghost" size="sm">
-                      <Link href="/app/activity">
-                        View all
-                      </Link>
-                    </Button>
-                  }
-                />
-              </CardHeader>
-              <CardContent className="pt-2">
-                <div className="relative space-y-0">
-                  {recent_activity.slice(0, 7).map((event, index) => (
-                    <div key={event.id} className="relative flex gap-3 pb-4 last:pb-0">
-                      {index < Math.min(recent_activity.length, 7) - 1 ? (
-                        <span className="absolute left-[5px] top-4 h-full w-px bg-line" aria-hidden />
-                      ) : null}
-                      <span className="relative mt-1.5 size-[11px] shrink-0 rounded-full border-2 border-surface bg-line-strong ring-1 ring-line" />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[13px] leading-snug text-ink-soft">
-                          {humanizeAction(event.action)}
-                        </p>
-                        <p className="mt-0.5 truncate text-[12px] text-muted">
-                          {event.actor_name ?? "System"} · <LocalTime value={event.created_at} />
+                    <div className="flex min-w-0 items-center gap-3">
+                      <FileTypeIcon filename={document.filename} />
+                      <div className="min-w-0">
+                        <Link
+                          href={`/app/documents/${document.id}`}
+                          className="row-target block truncate text-[14px] font-medium text-ink"
+                        >
+                          {document.vendor_name ?? document.filename}
+                        </Link>
+                        <p className="truncate text-[12.5px] text-muted">
+                          {document.document_type_label}
+                          {document.document_number ? `, ${document.document_number}` : ""}
                         </p>
                       </div>
                     </div>
+                    <span className="numeric text-right text-[13.5px] font-medium text-ink">
+                      {formatMoney(document.total_amount, document.currency)}
+                    </span>
+                    <span className="hidden pl-4 sm:block">
+                      <DocumentStatus document={document} />
+                    </span>
+                    <span className="hidden text-right text-[12.5px] text-muted sm:block">
+                      <LocalTime value={document.created_at} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+
+            <Card>
+              <div className="px-5 pb-3 pt-4">
+                <SectionHeading title="Activity" action={<ViewAll href="/app/activity" />} />
+              </div>
+              <ul className="space-y-3.5 border-t border-line px-5 py-4">
+                {collapseRepeats(recent_activity)
+                  .slice(0, 6)
+                  .map(({ event, times }) => (
+                    <li key={event.id}>
+                      <p className="flex items-baseline justify-between gap-3 text-[13.5px] text-ink">
+                        {humanizeAction(event.action)}
+                        {times > 1 ? <span className="numeric text-[12.5px] text-muted">{times} times</span> : null}
+                      </p>
+                      <p className="truncate text-[12.5px] text-muted">
+                        {event.actor_name ?? "System"}, <LocalTime value={event.created_at} />
+                      </p>
+                    </li>
                   ))}
-                  {recent_activity.length === 0 ? (
-                    <p className="py-6 text-center text-[13px] text-muted">No activity recorded yet.</p>
-                  ) : null}
-                </div>
-              </CardContent>
+                {recent_activity.length === 0 ? (
+                  <li className="py-4 text-center text-[13px] text-muted">No activity recorded yet.</li>
+                ) : null}
+              </ul>
             </Card>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            <QuickAction
-              href="/app/review"
-              icon={<Clock3 />}
-              title="Work the review queue"
-              description="One document at a time, next to its data."
-              count={metrics.pending_review}
-            />
-            <QuickAction
-              href="/app/duplicates"
-              icon={<CopyCheck />}
-              title="Resolve duplicate candidates"
-              description="Compare the two records and confirm, dismiss or defer."
-              count={metrics.pending_duplicates}
-            />
-            <QuickAction
-              href="/app/exports"
-              icon={<Download />}
-              title="Export approved data"
-              description="Download approved data as Excel, CSV, PDF and more."
-            />
-          </div>
+          <Card className="px-5 pb-3 pt-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+              <h2 className="text-[14.5px] font-semibold text-ink">Last {days} days</h2>
+              <p className="flex items-center gap-5 text-[13px] text-muted">
+                <span className="flex items-center gap-2">
+                  <span className="size-2 rounded-[2.5px] bg-chart-1" />
+                  <span>
+                    <span className="numeric font-semibold text-ink">{uploaded}</span> uploaded
+                  </span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="size-2 rounded-[2.5px] bg-chart-2" />
+                  <span>
+                    <span className="numeric font-semibold text-ink">{approved}</span> approved
+                  </span>
+                </span>
+              </p>
+            </div>
+            <div className="mt-4">
+              <TrendChart data={trend} />
+            </div>
+          </Card>
         </>
       )}
     </div>
   );
 }
 
-function QuickAction({
-  href,
-  icon,
-  title,
-  description,
-  count,
-}: {
-  href: string;
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-  count?: number;
-}) {
+function ViewAll({ href }: { href: string }) {
   return (
-    <Link
-      href={href}
-      className="focus-ring group flex items-center gap-4 rounded-xl border border-line bg-surface p-5 shadow-card transition-colors duration-150 hover:border-raised-line hover:bg-surface-muted"
-    >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/12 text-accent [&_svg]:size-[18px]">
-        {icon}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="text-[14px] font-semibold text-ink">{title}</span>
-          {count !== undefined && count > 0 ? (
-            <span className="rounded-full bg-warning-soft px-1.5 py-0.5 text-[12px] font-semibold text-warning">
-              {count}
-            </span>
-          ) : null}
-        </span>
-        <span className="mt-0.5 block text-[12.5px] leading-relaxed text-muted">{description}</span>
-      </span>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-raised-line bg-raised text-ink-soft shadow-raised transition-colors group-hover:border-transparent group-hover:bg-brand group-hover:text-brand-ink">
-        <ArrowRight className="size-3.5" />
-      </span>
+    <Link href={href} className="focus-ring rounded text-[13px] font-medium text-accent hover:underline">
+      View all
     </Link>
   );
+}
+
+/** Everything that waits on a person, as the links that deal with it. */
+function NeedsYou({ metrics }: { metrics: DashboardMetrics }) {
+  const items: { icon: GlyphIcon; count: number; label: string; href: string }[] = [
+    {
+      icon: ReviewGlyph,
+      count: metrics.pending_review,
+      label: `${plural(metrics.pending_review, "document")} to review`,
+      href: "/app/review",
+    },
+    {
+      icon: DuplicatesGlyph,
+      count: metrics.pending_duplicates,
+      label: `possible ${plural(metrics.pending_duplicates, "duplicate")}`,
+      href: "/app/duplicates",
+    },
+    {
+      icon: FailedGlyph,
+      count: metrics.failed_processing,
+      label: `${plural(metrics.failed_processing, "file")} could not be read`,
+      href: "/app/documents?processing=failed",
+    },
+  ].filter((item) => item.count > 0);
+
+  return (
+    <Card className="flex flex-col">
+      <h2 className="px-5 pb-3 pt-4 text-[14.5px] font-semibold text-ink">Needs you</h2>
+      {items.length > 0 ? (
+        <ul className="flex flex-1 flex-col divide-y divide-line border-t border-line">
+          {items.map((item) => (
+            <li key={item.href} className="flex-1">
+              <Link
+                href={item.href}
+                className="focus-ring group flex h-full min-h-14 items-center gap-3.5 px-5 -outline-offset-2! transition-colors hover:bg-surface-muted"
+              >
+                <item.icon className="text-ink-soft [--glyph-cell:var(--warning-fill)]" />
+                <span className="flex-1 text-[14px] text-ink-soft">
+                  <span className="numeric font-semibold text-ink">{item.count}</span> {item.label}
+                </span>
+                <ChevronRight className="size-4 text-muted transition-colors group-hover:text-ink" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="flex flex-1 items-center border-t border-line px-5 py-6 text-[14px] text-muted">
+          Nothing is waiting. New uploads that need checking appear here.
+        </p>
+      )}
+    </Card>
+  );
+}
+
+function DocumentsByStatus({ metrics, statuses }: { metrics: DashboardMetrics; statuses: StatusCount[] }) {
+  const present = statuses.filter((status) => status.count > 0);
+  const seconds =
+    metrics.avg_processing_ms && metrics.avg_processing_ms > 0
+      ? `${(metrics.avg_processing_ms / 1000).toFixed(1)} s`
+      : null;
+
+  return (
+    <Card className="flex flex-col justify-between gap-6 p-5">
+      <p className="flex items-baseline gap-2.5">
+        <span className="numeric font-display text-[2.5rem] leading-none text-ink">{metrics.total_documents}</span>
+        <span className="text-[14px] text-muted">
+          {plural(metrics.total_documents, "document")}, {metrics.approved_documents} approved
+        </span>
+      </p>
+
+      <div>
+        {/* The outline of the logo: square on the left, round on the right. */}
+        <div className="flex h-7 gap-1 overflow-hidden rounded-l-md rounded-r-[14px]" aria-hidden>
+          {present.map((status) => (
+            <span
+              key={status.status}
+              title={`${status.label}: ${status.count}`}
+              className={`min-w-1.5 ${statusFill(status.status)}`}
+              style={{ flexGrow: status.count, flexBasis: 0 }}
+            />
+          ))}
+        </div>
+        <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2">
+          {present.map((status) => (
+            <li key={status.status} className="flex items-center gap-2 text-[13px] text-muted">
+              <span className={`size-2 rounded-[2.5px] ${statusFill(status.status)}`} aria-hidden />
+              <span>
+                <span className="numeric font-semibold text-ink">{status.count}</span> {status.label}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <p className="text-[13px] text-muted">
+        {metrics.active_processing > 0
+          ? `Reading ${metrics.active_processing} ${plural(metrics.active_processing, "file")} now. `
+          : "No files are being read right now. "}
+        {seconds ? `A file takes ${seconds} on average.` : null}
+      </p>
+    </Card>
+  );
+}
+
+/** Ten uploads in a row by one person read as one line, not ten. */
+function collapseRepeats(events: AuditEvent[]) {
+  const rows: { event: AuditEvent; times: number }[] = [];
+  for (const event of events) {
+    const last = rows[rows.length - 1];
+    if (last && last.event.action === event.action && last.event.actor_name === event.actor_name) last.times += 1;
+    else rows.push({ event, times: 1 });
+  }
+  return rows;
 }

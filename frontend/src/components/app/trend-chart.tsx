@@ -23,7 +23,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
   const steps = Math.ceil(peak / step);
   const ticks = Array.from({ length: steps + 1 }, (_, index) => index * step);
   return (
-    <div className="relative h-[260px] w-full">
+    <div className="relative h-[200px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 8, right: 0, left: -22, bottom: 0 }} barGap={2} barCategoryGap="22%">
           <CartesianGrid vertical={false} stroke="var(--line)" />

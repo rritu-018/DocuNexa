@@ -5,10 +5,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight,
   CheckCircle2,
   CopyCheck,
-  ExternalLink,
   GitCompareArrows,
   Loader2,
   ShieldQuestion,
@@ -17,7 +15,7 @@ import {
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api/client";
 import type { DuplicateCandidate, DuplicateSide } from "@/lib/api/types";
-import { Badge } from "@/components/ui/badge";
+import { FileTypeIcon, Status } from "@/components/app/status-badges";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -95,38 +93,31 @@ export function DuplicatesDesk({ candidates }: { candidates: DuplicateCandidate[
   }
 
   const tabs: { value: Filter; label: string }[] = [
-    { value: "pending", label: `Pending · ${counts.pending}` },
-    { value: "confirmed", label: `Confirmed · ${counts.confirmed}` },
-    { value: "not_duplicate", label: `Dismissed · ${counts.not_duplicate}` },
-    { value: "deferred", label: `Deferred · ${counts.deferred}` },
-    { value: "all", label: `All · ${counts.all}` },
+    { value: "pending", label: "Pending" },
+    { value: "confirmed", label: "Confirmed" },
+    { value: "not_duplicate", label: "Dismissed" },
+    { value: "deferred", label: "Deferred" },
+    { value: "all", label: "All" },
   ];
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-line bg-surface p-1.5">
+      <div
+        className="scrollbar-thin -mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
+        role="group"
+        aria-label="Views"
+      >
         {tabs.map((tab) => (
           <button
             key={tab.value}
             type="button"
+            aria-pressed={filter === tab.value}
             onClick={() => setFilter(tab.value)}
-            className={`focus-ring rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors ${
-              filter === tab.value
-                ? "bg-paper-deep text-ink-soft shadow-sm"
-                : "text-muted hover:bg-paper-deep hover:text-ink"
-            }`}
+            className="focus-ring -mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-[13.5px] font-medium text-muted -outline-offset-2! transition-colors hover:text-ink aria-pressed:border-accent aria-pressed:text-ink"
           >
-            {tab.label}
+            {tab.label} <span className="numeric ml-1 font-normal text-muted">{counts[tab.value]}</span>
           </button>
         ))}
-      </div>
-
-      <div className="rounded-lg border border-line bg-surface-muted/70 px-4 py-3">
-        <p className="text-[13px] leading-relaxed text-muted">
-          <span className="font-medium text-ink-soft">A score is a heuristic, not a probability.</span>{" "}
-          It is computed from vendor, document number, date, amount and file fingerprint. Confirming a
-          pair does not delete, merge or lock either document.
-        </p>
       </div>
 
       {visible.length === 0 ? (
@@ -149,59 +140,49 @@ export function DuplicatesDesk({ candidates }: { candidates: DuplicateCandidate[
                 key={candidate.id}
                 className="overflow-hidden rounded-xl border border-line bg-surface"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-paper-deep/25 px-4 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={statusVariant(candidate.status)} dot>
+                    <Status tone={statusVariant(candidate.status)}>
                       {statusLabels[candidate.status] ?? candidate.status}
-                    </Badge>
+                    </Status>
                     <span className="text-[12.5px] text-muted">
-                      flagged <LocalTime value={candidate.created_at} />
-                      {candidate.resolved_at ? <> · resolved <LocalTime value={candidate.resolved_at} /></> : null}
+                      Flagged <LocalTime value={candidate.created_at} />
+                      {candidate.resolved_at ? <>, decided <LocalTime value={candidate.resolved_at} /></> : null}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[12px] text-muted">match score</span>
-                    <span className="rounded-full border border-line-strong bg-surface px-2 py-0.5 text-[13px] font-semibold tabular-nums text-ink-soft">
-                      {candidate.match_score}
-                    </span>
-                  </div>
+                  <span
+                    className="text-[13px] text-muted"
+                    title="Worked out from vendor, number, date, amount and file. It is a guide, not a probability."
+                  >
+                    Match score <span className="numeric font-semibold text-ink">{candidate.match_score}</span>
+                  </span>
                 </div>
 
                 <div className="grid gap-px bg-line md:grid-cols-[1fr_auto_1fr]">
-                  <DuplicateSidePanel side={candidate.document} label="This document" />
+                  <DuplicateSidePanel side={candidate.document} label="First document" />
                   <div className="flex items-center justify-center bg-surface px-3 py-2 text-muted">
                     <GitCompareArrows className="size-4" aria-hidden />
                     <span className="sr-only">compared with</span>
                   </div>
-                  <DuplicateSidePanel side={candidate.candidate} label="Candidate" />
+                  <DuplicateSidePanel side={candidate.candidate} label="Second document" />
                 </div>
 
-                <div className="flex flex-col gap-3 border-t border-line px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
-                  <div className="min-w-0">
-                    <p className="text-[12px] font-semibold text-muted">
-                      Why it was flagged
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      {candidate.match_reasons.length > 0 ? (
-                        candidate.match_reasons.map((reason) => (
-                          <span
-                            key={reason}
-                            className="rounded-full border border-line bg-paper-deep/40 px-2 py-0.5 text-[12px] text-ink-soft"
-                          >
-                            {reason}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-[12.5px] text-muted">No reasons were recorded.</span>
-                      )}
-                    </div>
-                  </div>
+                <div className="flex flex-col gap-3 border-t border-line px-5 py-3 lg:flex-row lg:items-center lg:justify-between">
+                  <p className="min-w-0 text-[13px] text-muted">
+                    {candidate.match_reasons.length > 0 ? (
+                      <>
+                        Flagged for: <span className="text-ink-soft">{candidate.match_reasons.join(", ")}</span>
+                      </>
+                    ) : (
+                      "No reasons were recorded."
+                    )}
+                  </p>
 
                   {isOpen ? (
                     <div className="flex flex-wrap items-center gap-2">
                       {candidate.status === "pending" ? (
                         <Button
-                          variant="secondary"
+                          variant="ghost"
                           size="sm"
                           onClick={() => resolve(candidate, "deferred")}
                           disabled={busy}
@@ -210,7 +191,7 @@ export function DuplicatesDesk({ candidates }: { candidates: DuplicateCandidate[
                         </Button>
                       ) : null}
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         onClick={() => setConfirmation({ candidate, resolution: "not_duplicate" })}
                         disabled={busy}
@@ -294,47 +275,27 @@ export function DuplicatesDesk({ candidates }: { candidates: DuplicateCandidate[
 
 function DuplicateSidePanel({ side, label }: { side: DuplicateSide; label: string }) {
   return (
-    <div className="min-w-0 bg-surface p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold text-muted">{label}</p>
-        <Link
-          href={`/app/documents/${side.id}`}
-          className="inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
-        >
-          Open <ExternalLink className="size-2.5" />
-        </Link>
+    <div className="row-link min-w-0 bg-surface p-5 transition-colors hover:bg-surface-muted">
+      <p className="text-[12.5px] text-muted">{label}</p>
+      <div className="mt-2 flex items-start gap-3">
+        <FileTypeIcon filename={side.filename} />
+        <div className="min-w-0 flex-1">
+          <Link
+            href={`/app/documents/${side.id}`}
+            className="row-target block truncate text-[14px] font-medium text-ink"
+          >
+            {side.vendor_name ?? side.filename}
+          </Link>
+          <p className="truncate text-[12.5px] text-muted">{side.document_number ?? side.filename}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="numeric text-[14px] font-medium text-ink">{formatMoney(side.total_amount, side.currency)}</p>
+          <p className="text-[12.5px] text-muted">{formatDate(side.document_date)}</p>
+        </div>
       </div>
-      <Link
-        href={`/app/documents/${side.id}`}
-        className="mt-2 block truncate text-[14px] font-medium text-ink hover:text-accent"
-      >
-        {side.vendor_name ?? side.filename}
-      </Link>
-      <p className="mt-0.5 truncate font-mono text-[12px] text-muted">
-        {side.document_number ?? side.filename}
+      <p className="mt-3 pl-11 text-[13px] text-muted first-letter:uppercase">
+        {side.processing_status.replace(/_/g, " ")}, {side.review_status.replace(/_/g, " ")}
       </p>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="text-[15px] font-medium numeric text-ink">
-            {formatMoney(side.total_amount, side.currency)}
-          </p>
-          <p className="mt-0.5 text-[12px] text-muted">{formatDate(side.document_date)}</p>
-        </div>
-        <div className="flex flex-wrap justify-end gap-1">
-          <Badge variant="outline" className="py-0 text-[11.5px] capitalize">
-            {side.processing_status.replace(/_/g, " ")}
-          </Badge>
-          <Badge variant="outline" className="py-0 text-[11.5px] capitalize">
-            {side.review_status.replace(/_/g, " ")}
-          </Badge>
-        </div>
-      </div>
-      <Link
-        href={`/app/documents/${side.id}`}
-        className="mt-3 inline-flex items-center gap-1 text-[12px] text-muted hover:text-ink"
-      >
-        Inspect record <ArrowRight className="size-2.5" />
-      </Link>
     </div>
   );
 }

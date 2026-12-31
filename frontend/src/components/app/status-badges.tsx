@@ -1,4 +1,5 @@
 import { Badge, processingTone, reviewTone, validationTone } from "@/components/ui/badge";
+import type { DocumentListItem } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 
 export function ProcessingBadge({ status, label }: { status: string; label?: string }) {
@@ -48,20 +49,70 @@ export function SeverityBadge({ severity }: { severity: string }) {
   );
 }
 
-const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "tif", "tiff", "bmp", "gif"];
+const DOT = {
+  neutral: "bg-line-strong",
+  outline: "bg-line-strong",
+  accent: "bg-accent",
+  success: "bg-chart-2",
+  warning: "bg-warning-fill",
+  danger: "bg-danger",
+  info: "bg-chart-1",
+};
 
+/** A status in a list: a small cell and plain words, so a column of them stays quiet. */
+export function Status({ tone, children }: { tone: keyof typeof DOT; children: React.ReactNode }) {
+  return (
+    <span className="flex w-fit items-center gap-2 whitespace-nowrap text-[13px] text-ink-soft">
+      <span className={cn("size-2 shrink-0 rounded-[2.5px]", DOT[tone])} aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+type StatusFields = Pick<
+  DocumentListItem,
+  "processing_status" | "processing_status_label" | "review_status" | "review_status_label"
+>;
+
+/** Where a document is now: a person's decision once there is one, the reading until then. */
+export function DocumentStatus({ document }: { document: StatusFields }) {
+  const read = document.processing_status === "completed" || document.processing_status === "review_required";
+  if (!read || document.review_status === "not_reviewed") {
+    return <Status tone={processingTone(document.processing_status)}>{document.processing_status_label}</Status>;
+  }
+  return <Status tone={reviewTone(document.review_status)}>{document.review_status_label}</Status>;
+}
+
+/** What the checks found, in one line. */
+export function DocumentChecks({
+  document,
+}: {
+  document: Pick<DocumentListItem, "validation_status_label" | "issue_count" | "critical_count">;
+}) {
+  const { issue_count: issues, critical_count: critical } = document;
+  if (issues === 0) {
+    return <span className="whitespace-nowrap text-[13px] text-muted">{document.validation_status_label}</span>;
+  }
+  return (
+    <span className={cn("whitespace-nowrap text-[13px]", critical > 0 ? "text-danger" : "text-warning")}>
+      {issues} issue{issues === 1 ? "" : "s"}
+      {critical > 0 ? `, ${critical} critical` : ""}
+    </span>
+  );
+}
+
+/** A page with a folded corner, naming the kind of file. */
 export function FileTypeIcon({ filename, className }: { filename: string; className?: string }) {
   const extension = filename.includes(".") ? (filename.split(".").pop() ?? "").toLowerCase() : "";
-  const isImage = IMAGE_EXTENSIONS.includes(extension);
   return (
     <span
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-md border text-[11.5px] font-semibold uppercase tracking-wide",
-        isImage ? "border-info/20 bg-info-soft text-info" : "border-danger/15 bg-danger-soft/60 text-danger",
+        "flex h-9 w-8 shrink-0 items-center justify-center rounded-[5px] rounded-tr-xl bg-paper-deep text-[10.5px] font-bold uppercase text-ink-soft",
         className,
       )}
+      aria-hidden
     >
-      {isImage ? "IMG" : extension.slice(0, 4) || "FILE"}
+      {extension.slice(0, 4) || "file"}
     </span>
   );
 }

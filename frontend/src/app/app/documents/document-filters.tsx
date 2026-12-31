@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { filterKeys } from "./filter-keys";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/primitives";
 import {
   Select,
   SelectContent,
@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 
 const processingOptions = [
-  { value: "all", label: "Any processing status" },
+  { value: "all", label: "Any status" },
   { value: "review_required", label: "Review required" },
   { value: "completed", label: "Completed" },
   { value: "failed", label: "Failed" },
@@ -23,7 +23,7 @@ const processingOptions = [
 ];
 
 const reviewOptions = [
-  { value: "all", label: "Any review status" },
+  { value: "all", label: "Any decision" },
   { value: "not_reviewed", label: "Not reviewed" },
   { value: "in_review", label: "In review" },
   { value: "approved", label: "Approved" },
@@ -31,14 +31,14 @@ const reviewOptions = [
 ];
 
 const validationOptions = [
-  { value: "all", label: "Any validation" },
+  { value: "all", label: "Any checks" },
   { value: "invalid", label: "Needs correction" },
   { value: "warnings", label: "Warnings" },
   { value: "valid", label: "No issues" },
 ];
 
 const typeOptions = [
-  { value: "all", label: "Any document type" },
+  { value: "all", label: "Any type" },
   { value: "supplier_invoice", label: "Supplier invoice" },
   { value: "sales_invoice", label: "Sales invoice" },
   { value: "receipt", label: "Receipt" },
@@ -51,21 +51,30 @@ const typeOptions = [
 const sortOptions = [
   { value: "created_at:desc", label: "Newest first" },
   { value: "created_at:asc", label: "Oldest first" },
-  { value: "document_date:desc", label: "Document date ↓" },
+  { value: "document_date:desc", label: "Latest document date" },
   { value: "total_amount:desc", label: "Largest total" },
   { value: "vendor_name:asc", label: "Vendor A–Z" },
   { value: "updated_at:desc", label: "Recently updated" },
 ];
 
-export function DocumentFilters({ total }: { total: number }) {
+/** One-click views. Each is one search parameter, and picking one drops the others. */
+const views = [
+  { label: "All", key: null, value: null },
+  { label: "Needs review", key: "needs_review", value: "true" },
+  { label: "Approved", key: "approved_only", value: "true" },
+  { label: "Possible duplicates", key: "has_duplicates", value: "true" },
+  { label: "Failed", key: "processing", value: "failed" },
+] as const;
+
+export function DocumentFilters() {
   const searchParams = useSearchParams();
 
   // The panel is keyed by the committed search term so navigating (back/forward or
   // "clear filters") re-seeds the input without a state-syncing effect.
-  return <DocumentFiltersPanel key={searchParams.get("search") ?? ""} total={total} />;
+  return <DocumentFiltersPanel key={searchParams.get("search") ?? ""} />;
 }
 
-function DocumentFiltersPanel({ total }: { total: number }) {
+function DocumentFiltersPanel() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -87,45 +96,74 @@ function DocumentFiltersPanel({ total }: { total: number }) {
 
   const hasFilters = filterKeys.some((key) => searchParams.has(key));
 
+  const activeView = views.find((view) => view.key && searchParams.get(view.key) === view.value) ?? views[0];
+
+  function openView(view: (typeof views)[number]) {
+    const patch: Record<string, string | null> = {};
+    for (const other of views) {
+      if (other.key && searchParams.get(other.key) === other.value) patch[other.key] = null;
+    }
+    if (view.key) patch[view.key] = view.value;
+    update(patch);
+  }
+
   return (
-    <div className="rounded-xl border border-line bg-surface p-3">
-      <div className="flex flex-col gap-2.5">
+    <div className="space-y-3" aria-busy={pending}>
+      <div
+        className="scrollbar-thin -mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 sm:mx-0 sm:px-0"
+        role="group"
+        aria-label="Views"
+      >
+        {views.map((view) => (
+          <button
+            key={view.label}
+            type="button"
+            aria-pressed={view === activeView}
+            onClick={() => openView(view)}
+            className="focus-ring -mb-px whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-[13.5px] font-medium text-muted -outline-offset-2! transition-colors hover:text-ink aria-pressed:border-accent aria-pressed:text-ink"
+          >
+            {view.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
         <form
-          className="flex w-full min-w-0 items-center gap-2 sm:max-w-[440px]"
+          className="relative min-w-0 grow basis-full lg:basis-60"
+          role="search"
           onSubmit={(event) => {
             event.preventDefault();
             update({ search: search.trim() || null });
           }}
         >
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted" />
-            <Input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search vendor, document number or filename…"
-              className="h-9 pl-9 text-[14px]"
-              aria-label="Search documents"
-            />
-            {search ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearch("");
-                  update({ search: null });
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-ink"
-                aria-label="Clear search"
-              >
-                <X className="size-3" />
-              </button>
-            ) : null}
-          </div>
-          <Button type="submit" size="sm" variant="secondary" loading={pending}>
-            Search
-          </Button>
+          <span className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 text-muted">
+            {pending ? <Spinner className="size-3.5" /> : <Search className="size-3.5" />}
+          </span>
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search vendor, number or filename"
+            className="h-9 border-line px-9 text-[13.5px] sm:h-9"
+            aria-label="Search documents"
+            enterKeyHint="search"
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                update({ search: null });
+              }}
+              className="focus-ring absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted hover:text-ink"
+              aria-label="Clear search"
+            >
+              <X className="size-3.5" />
+            </button>
+          ) : null}
         </form>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* One line on phones, scrolled sideways. */}
+        <div className="scrollbar-thin -mx-4 flex min-w-0 basis-[calc(100%+2rem)] items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:basis-auto sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
           <FilterSelect
             value={searchParams.get("processing") ?? "all"}
             onChange={(value) => update({ processing: value })}
@@ -136,13 +174,13 @@ function DocumentFiltersPanel({ total }: { total: number }) {
             value={searchParams.get("review") ?? "all"}
             onChange={(value) => update({ review: value })}
             options={reviewOptions}
-            label="Review status"
+            label="Review decision"
           />
           <FilterSelect
             value={searchParams.get("validation") ?? "all"}
             onChange={(value) => update({ validation: value })}
             options={validationOptions}
-            label="Validation status"
+            label="Checks"
           />
           <FilterSelect
             value={searchParams.get("document_type") ?? "all"}
@@ -158,51 +196,14 @@ function DocumentFiltersPanel({ total }: { total: number }) {
             }}
             options={sortOptions}
             label="Sort order"
-            className="min-w-[150px]"
           />
-        </div>
-      </div>
-
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line/70 pt-2.5">
-        <p className="text-[12.5px] text-muted">
-          <span className="font-medium text-ink-soft">{total}</span> document{total === 1 ? "" : "s"} match
-          {hasFilters ? " the current filters" : " in this workspace"}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted">
-            <input
-              type="checkbox"
-              checked={searchParams.get("needs_review") === "true"}
-              onChange={(event) => update({ needs_review: event.target.checked ? "true" : null })}
-              className="size-3.5 rounded border-line-strong accent-accent"
-            />
-            Needs review
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted">
-            <input
-              type="checkbox"
-              checked={searchParams.get("approved_only") === "true"}
-              onChange={(event) => update({ approved_only: event.target.checked ? "true" : null })}
-              className="size-3.5 rounded border-line-strong accent-accent"
-            />
-            Approved only
-          </label>
-          <label className="flex cursor-pointer items-center gap-1.5 text-[12.5px] text-muted">
-            <input
-              type="checkbox"
-              checked={searchParams.get("has_duplicates") === "true"}
-              onChange={(event) => update({ has_duplicates: event.target.checked ? "true" : null })}
-              className="size-3.5 rounded border-line-strong accent-accent"
-            />
-            Has duplicates
-          </label>
           {hasFilters ? (
             <button
               type="button"
               onClick={() => startTransition(() => router.push(pathname))}
-              className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[12.5px] text-warning hover:bg-warning-soft"
+              className="focus-ring h-9 shrink-0 rounded-lg px-2 text-[13px] font-medium text-accent hover:underline"
             >
-              <SlidersHorizontal className="size-3" /> Clear filters
+              Clear filters
             </button>
           ) : null}
         </div>
@@ -216,17 +217,15 @@ function FilterSelect({
   onChange,
   options,
   label,
-  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   options: { value: string; label: string }[];
   label: string;
-  className?: string;
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={`h-9 w-auto min-w-[126px] text-[13px] ${className ?? ""}`} aria-label={label}>
+      <SelectTrigger className="h-9 w-auto shrink-0 border-line text-[13.5px] sm:h-9 sm:text-[13.5px]" aria-label={label}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>
