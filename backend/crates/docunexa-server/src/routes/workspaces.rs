@@ -172,6 +172,15 @@ async fn update_member(
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
+    // Demoted below the roles that may invite: their open invitations go with the
+    // privilege, so none can be accepted after the fact.
+    if !new_role.can_manage_workspace() {
+        sqlx::query("DELETE FROM workspace_invites WHERE workspace_id = $1 AND invited_by = $2")
+            .bind(workspace.workspace_id)
+            .bind(user_id)
+            .execute(&mut *tx)
+            .await?;
+    }
     audit::record(
         &mut *tx,
         workspace.workspace_id,
@@ -218,6 +227,12 @@ async fn remove_member(
     }
     let mut tx = state.pool.begin().await?;
     sqlx::query("DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2")
+        .bind(workspace.workspace_id)
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await?;
+    // A removed member cannot leave a working invitation behind.
+    sqlx::query("DELETE FROM workspace_invites WHERE workspace_id = $1 AND invited_by = $2")
         .bind(workspace.workspace_id)
         .bind(user_id)
         .execute(&mut *tx)

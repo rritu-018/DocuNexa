@@ -247,19 +247,43 @@ async fn accept_invite(
     )?;
     let mut tx = state.pool.begin().await?;
     // Deleting the row makes the link work once, even for two clicks at a time.
-    let row: Option<(Uuid, String, String)> = sqlx::query_as(
+    let row: Option<(Uuid, String, String, Option<Uuid>)> = sqlx::query_as(
         "DELETE FROM workspace_invites WHERE token_hash = $1 AND expires_at > now()
-         RETURNING workspace_id, email, role",
+         RETURNING workspace_id, email, role, invited_by",
     )
     .bind(auth::sha256_hex(&body.token))
     .fetch_optional(&mut *tx)
     .await?;
-    let (workspace_id, email, role) = row.ok_or_else(unusable)?;
+    let (workspace_id, email, role, invited_by) = row.ok_or_else(unusable)?;
     if email != ctx.user.email.to_lowercase() {
         // Leaving without a commit keeps the invitation for the right person.
         return Err(ApiError::Forbidden(format!(
             "This invitation is for {email}. Sign in with that address to accept it."
         )));
+    }
+    // The link is only as good as the standing of the person who sent it. An
+    // invitation must not outlive the membership it came from: if its author has
+    // since been removed from the workspace, or demoted below the roles that may
+    // invite, the link grants nothing. Without this a removed admin could leave a
+    // working invitation to an address they control and walk back in.
+    let inviter_may_invite = match invited_by {
+        Some(inviter) => {
+            let role: Option<String> = sqlx::query_scalar(
+                "SELECT role FROM workspace_members WHERE workspace_id = $1 AND user_id = $2",
+            )
+            .bind(workspace_id)
+            .bind(inviter)
+            .fetch_optional(&mut *tx)
+            .await?;
+            role.and_then(|r| WorkspaceRole::parse(&r).ok())
+                .is_some_and(WorkspaceRole::can_manage_workspace)
+        }
+        None => false,
+    };
+    if !inviter_may_invite {
+        // Commit the deletion: the link is void and should not linger for retry.
+        tx.commit().await?;
+        return Err(unusable());
     }
     let joined = sqlx::query(
         "INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)

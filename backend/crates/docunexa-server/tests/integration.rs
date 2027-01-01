@@ -3002,6 +3002,134 @@ async fn invitations_work_once_and_only_for_the_invited_address() {
 }
 
 #[tokio::test]
+async fn an_invitation_does_not_outlive_the_member_who_sent_it() {
+    let app = TestApp::new().await;
+    let suffix = Uuid::new_v4().simple().to_string();
+    let invites = "/api/v1/workspaces/invites".to_string();
+    let ask = |email: &str, role: &str| Some(json!({"email": email, "role": role}));
+    let accept = async |token: &str, cookie: &str| {
+        call(
+            &app,
+            Method::POST,
+            "/api/v1/invites/accept".into(),
+            cookie,
+            Some(json!({"token": token})),
+        )
+        .await
+        .0
+    };
+
+    let owner = app
+        .signup(&format!("own-{suffix}@example.com"), "Owner", "Finance")
+        .await;
+    let admin = app
+        .signup(&format!("adm-{suffix}@example.com"), "Admin", "Other")
+        .await;
+    // The owner makes `admin` an admin of the workspace.
+    let (status, body) = call(
+        &app,
+        Method::POST,
+        invites.clone(),
+        &owner.cookie,
+        ask(&format!("adm-{suffix}@example.com"), "admin"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(
+        accept(&body["path"].as_str().unwrap()[8..], &admin.cookie).await,
+        StatusCode::OK
+    );
+
+    // While still an admin, they invite two addresses they control.
+    let mut planted = Vec::new();
+    for who in ["demote", "remove"] {
+        let req = app.json_request(
+            Method::POST,
+            &invites,
+            Some(&admin.cookie),
+            ask(&format!("{who}-{suffix}@evil.example"), "admin"),
+            Some(owner.workspace_id),
+        );
+        let (status, _, bytes) = app.send(req).await;
+        assert_eq!(status, StatusCode::CREATED);
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        planted.push(body["path"].as_str().unwrap()[8..].to_string());
+    }
+
+    // The owner demotes the admin to reviewer: their pending invite is gone and
+    // the link no longer grants anything.
+    let demoted = app
+        .signup(&format!("demote-{suffix}@evil.example"), "D", "D")
+        .await;
+    let (status, _) = call(
+        &app,
+        Method::PATCH,
+        format!("/api/v1/workspaces/members/{}", admin.user_id),
+        &owner.cookie,
+        Some(json!({"role": "reviewer"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        accept(&planted[0], &demoted.cookie).await,
+        StatusCode::NOT_FOUND,
+        "a demoted member's invitation is void"
+    );
+
+    // Promote back to admin, re-invite, then remove the admin from the workspace
+    // entirely: the standing invitation must also stop working.
+    let (status, _) = call(
+        &app,
+        Method::PATCH,
+        format!("/api/v1/workspaces/members/{}", admin.user_id),
+        &owner.cookie,
+        Some(json!({"role": "admin"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let req = app.json_request(
+        Method::POST,
+        &invites,
+        Some(&admin.cookie),
+        ask(&format!("remove-{suffix}@evil.example"), "admin"),
+        Some(owner.workspace_id),
+    );
+    let (status, _, bytes) = app.send(req).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let reissued = serde_json::from_slice::<Value>(&bytes).unwrap()["path"]
+        .as_str()
+        .unwrap()[8..]
+        .to_string();
+    let (status, _) = call(
+        &app,
+        Method::DELETE,
+        format!("/api/v1/workspaces/members/{}", admin.user_id),
+        &owner.cookie,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let attacker = app
+        .signup(&format!("remove-{suffix}@evil.example"), "A", "A")
+        .await;
+    assert_eq!(
+        accept(&reissued, &attacker.cookie).await,
+        StatusCode::NOT_FOUND,
+        "a removed admin's invitation is void"
+    );
+    // The attacker never joined the owner's workspace.
+    let joined: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM workspace_members WHERE workspace_id = $1 AND user_id = $2)",
+    )
+    .bind(owner.workspace_id)
+    .bind(attacker.user_id)
+    .fetch_one(&app.state.pool)
+    .await
+    .unwrap();
+    assert!(!joined);
+}
+
+#[tokio::test]
 async fn cleanup_removes_only_expired_data() {
     let app = TestApp::with_config(|c| c.demo_enabled = true).await;
     let suffix = Uuid::new_v4().simple().to_string();
